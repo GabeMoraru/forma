@@ -14,17 +14,7 @@
   import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
   import {HOW} from '../../model/how.ts';
   import {templatesOf} from '../../model/plan.svelte.ts';
-  import {
-    countSets,
-    exHistory,
-    pagesOf,
-    prescribe,
-    prevEntry,
-    setSeq,
-    stepOf,
-    verdict,
-    warmupSets,
-  } from '../../model/select.svelte.ts';
+  import {countSets, exHistory, pagesOf, prescribe, setSeq, stepOf, warmupSets} from '../../model/select.svelte.ts';
   import {loggedSets, saveSess, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Session, SetEntry, SlotView} from '../../model/types.ts';
   import {DEMO} from '../demo/form.ts';
@@ -65,12 +55,6 @@
     2: 'two reps left',
   };
   const warmupLabel = (n: number) => (n ? n + (n > 1 ? ' warm-ups' : ' warm-up') : '');
-  const beatLabel = (current: SetEntry, previous: SetEntry) =>
-    current.load > previous.load
-      ? `+${Math.round((current.load - previous.load) * 10) / 10} lb vs last`
-      : current.reps > previous.reps
-        ? `+${current.reps - previous.reps} rep${current.reps - previous.reps > 1 ? 's' : ''} vs last`
-        : 'Beat last time';
 
   // the rest digits update four times a second while it runs; the ring drains as one CSS animation (app.css)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
@@ -299,9 +283,6 @@
       previousEntry = s.log[slotKey]?.[at.k],
       // updating a set keeps the mark of a rest skipped after it
       entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})};
-    // compared before saving: once today's set is in, the station's history no longer includes the seeded entries
-    const before = prevEntry(at.ex + '@' + s.gym, at.k, s.id),
-      beat_last = before && verdict(entry, before) === 'up' ? beatLabel(entry, before) : undefined;
     s.log[slotKey] ??= [];
     s.log[slotKey][at.k] = entry;
     s.ex = {...s.ex, [at.i]: at.ex};
@@ -310,15 +291,14 @@
     const completed = at.page,
       remaining = pages.findIndex(pageLeft),
       moving_on = !at.done && remaining >= 0;
-    const receipt = `${load} × ${reps} · RIR ${rirLabel(rir)}`,
-      past_failure = rir === PAST_FAILURE;
+    const past_failure = rir === PAST_FAILURE;
     let rest_seconds: number | null = null,
       headline = 'All sets logged';
     if (at.done) {
-      // an update leaves a running rest alone; if the rest follows this very set, its bar shows the new numbers
+      // an update leaves a running rest alone; if the rest follows this very set, it follows the updated entry
       const r = ui.rest;
       if (r?.session_id === s.id && r.logged.slot === slotKey && r.logged.k === at.k)
-        Object.assign(r, {receipt, beat_last, past_failure, logged: {...r.logged, ts: entry.ts}});
+        r.logged = {...r.logged, ts: entry.ts as number};
     } else if (moving_on) {
       // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
       const here = [...at.seq.slice(at.pos + 1), ...at.seq.slice(0, at.pos)].find((x) => !isLogged(x)),
@@ -337,9 +317,6 @@
         seconds: rest_seconds,
         headline,
         nothing_left_to_log: !moving_on,
-        receipt,
-        beat_last,
-        past_failure,
         logged: {slot: slotKey, k: at.k, ts: entry.ts as number},
       });
     toast(
@@ -530,7 +507,7 @@
               <!-- before a pick it says the target; a pick says what it means -->
               <span class={['rirCaption', rv === PAST_FAILURE && 'over', rv == null && 'goalCaption']} use:pulse={rv}>
                 {rv == null
-                  ? 'Target ' + rirLabel(p.rir) + ' · ' + RIR_MEANING[p.rir]
+                  ? `Target ${rirLabel(p.rir)} rep${p.rir === 1 ? '' : 's'} left`
                   : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
               </span>
             </div>
@@ -554,7 +531,7 @@
             {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
             <div
               id="rest"
-              class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
+              class={['restBar', rest.finished && 'done', !rest.ends_at && 'go']}
               in:restIn
               out:restOut
               onintroend={() =>
@@ -587,9 +564,6 @@
                 <b use:pulse={rest.ends_at}>
                   {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
                 </b>
-                <small class={[rest.past_failure && 'over']}>
-                  {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}
-                </small>
               </div>
               {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
                   Skip<small>½ XP</small>

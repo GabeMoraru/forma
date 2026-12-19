@@ -1462,8 +1462,7 @@ h2.fieldLabel {
   color: var(--mint);
 }
 /* a rep past failure: red, so it reads as something not to repeat */
-.rirCaption.over,
-.restText small.over {
+.rirCaption.over {
   color: var(--danger);
   font-weight: 650;
 }
@@ -1599,27 +1598,6 @@ h2.fieldLabel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.restText small {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  font-size: 0.75rem;
-}
-.beatChip {
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: #85efd11f;
-  color: var(--mint);
-  font-weight: 700;
-  animation: beatIn 0.5s 0.15s var(--ease-spring) both;
-}
-@keyframes beatIn {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
 }
 #restSkip {
   flex: none;

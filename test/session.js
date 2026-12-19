@@ -80,7 +80,7 @@ import open, {launch} from './support/app.js';
       return m * 60 + s;
     };
 
-    // log a set: a rest countdown with the receipt; the toast only says so (no button over the controls)
+    // log a set: a rest countdown; the toast only says so (no button over the controls)
     // on a small phone, logging moves to the next screen and brings the rest bar into view, not the top of the page
     await p.setViewportSize({width: 320, height: 568});
     await logSet();
@@ -91,7 +91,6 @@ import open, {launch} from './support/app.js';
     );
     assert.equal(await logged(), 1);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'rest countdown shows');
-    assert.match(await text('#rest small'), /20 × 5 · RIR 1/, 'receipt of the logged set');
     assert.match(await text('#toast'), /logged/);
     assert.equal(await p.locator('#restUndo').count(), 0, 'no Undo');
     assert.equal(await p.locator('#toast.act').count(), 0, 'no toast action while the rest bar shows');
@@ -133,7 +132,7 @@ import open, {launch} from './support/app.js';
     }
     await p.setViewportSize({width: 390, height: 844});
 
-    // updating the logged set (back on its screen) keeps the rest running and shows the new numbers in its bar
+    // updating the logged set (back on its screen) keeps the rest running
     await tap('#prev');
     await p.waitForTimeout(400);
     assert.match(await text('#log'), /Update set/);
@@ -143,7 +142,6 @@ import open, {launch} from './support/app.js';
     assert.equal(await logged(), 1, 'an update adds no set');
     assert.match(await text('#toast'), /updated$/);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'the rest keeps running');
-    assert.match(await text('#rest small'), /20 × 6 · RIR 1/, 'the rest bar shows the updated set');
     await tap('#next');
     await p.waitForTimeout(400);
 
