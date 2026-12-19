@@ -4,7 +4,8 @@
    share/<uid>/requests/<from>     {name, handle, at}: a friend request to <uid>; the two of them read and remove it
    share/<uid>/cheers/<from>_<id>  {from, name, session, label, at}: a friend's cheer on a workout; only the owner reads
    share/<uid>/blocked/<who>       {at}: accounts the owner declined; their requests are refused
-   handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed
+   handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed; name repeats
+                                   the username (older ones hold the name their owner chose before)
    handleOf/<uid>                  {handle}: the one username an account holds, only it reads it */
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
@@ -21,17 +22,16 @@ export interface SharedProfile {
   weekXp: number;
   recent: {id: string; date: string; label: string; sets: number; minutes: number | null}[];
   badges: string[];
-  /** the username (profiles shared before usernames have none) */
+  /** the username, also in name (profiles shared before usernames have none) */
   handle?: string;
 }
 export interface Friend {
   uid: string;
   name: string;
 }
-/** someone behind a username */
+/** someone behind a username: the username is the name they go by */
 export interface Person {
   uid: string;
-  name: string;
   handle: string;
 }
 /** a friend request received */
@@ -133,8 +133,8 @@ export async function readProfile(friendUid: string): Promise<SharedProfile | nu
 /** who has this username; null when nobody does */
 export async function lookUpHandle(handle: string): Promise<Person | null> {
   const {backend} = signedIn();
-  const found = (await backend.getDocument('handles/' + handle)) as {uid?: string; name?: string} | null;
-  return found?.uid ? {uid: found.uid, name: String(found.name ?? ''), handle} : null;
+  const found = (await backend.getDocument('handles/' + handle)) as {uid?: string} | null;
+  return found?.uid ? {uid: found.uid, handle} : null;
 }
 export class HandleTaken extends Error {}
 /** the username this account holds, as the server has it (another device may have changed it) */
@@ -143,9 +143,8 @@ export async function heldHandle(): Promise<string> {
   const held = (await backend.getDocument('handleOf/' + uid)) as {handle?: unknown} | null;
   return isText(held?.handle) ? held.handle : '';
 }
-/** Takes a username (or updates the name on your own) and lets the old one go, in one batch: an account holds one.
-    HandleTaken when someone else has it. */
-export async function claimHandle(handle: string, name: string, previous?: string) {
+/** Takes a username and lets the old one go, in one batch: an account holds one. HandleTaken when someone else has it. */
+export async function claimHandle(handle: string, previous?: string) {
   const {backend, uid} = signedIn();
   if (!validHandle(handle)) throw new Error('Not a username: ' + handle);
   const holder = await lookUpHandle(handle);
@@ -155,7 +154,7 @@ export async function claimHandle(handle: string, name: string, previous?: strin
     stillMine = await Promise.all(old.map(async (h) => (await lookUpHandle(h))?.uid === uid));
   try {
     await backend.writeBatch([
-      {path: 'handles/' + handle, set: {uid, name}},
+      {path: 'handles/' + handle, set: {uid, name: handle}},
       {path: 'handleOf/' + uid, set: {handle}},
       ...old.filter((_, i) => stillMine[i]).map((h) => ({path: 'handles/' + h, delete: true as const})),
     ]);
@@ -169,27 +168,23 @@ export async function claimHandle(handle: string, name: string, previous?: strin
 
 /** a request is good for this long; an older one can no longer make you friends (firestore.rules) */
 export const REQUEST_DAYS = 30;
-/** Asks someone to be friends (or asks again) under your username, with the name it shows (the rules check both
+/** Asks someone to be friends (or asks again) under your username, with the name stored on it (the rules check both
     match). Refused (permission-denied) while they don't share or have declined you. Asking someone you declined
     lets their requests through again. */
 export async function sendRequest(to: string, handle: string) {
   const {backend, uid} = signedIn();
   if (to === uid) throw new Error('That’s you');
-  const mine = await lookUpHandle(handle);
+  const mine = (await backend.getDocument('handles/' + handle)) as {uid?: string; name?: string} | null;
   if (mine?.uid !== uid) throw new Error('Not your username: ' + handle);
   await backend.deleteDocument(`share/${uid}/blocked/${to}`);
-  await backend.setDocument(`share/${to}/requests/${uid}`, {name: mine.name, handle, at: Date.now()});
+  await backend.setDocument(`share/${to}/requests/${uid}`, {name: String(mine.name), handle, at: Date.now()});
 }
 /** their request to you, if one waits */
 export async function requestFrom(them: string): Promise<FriendRequest | null> {
   const {backend, uid} = signedIn();
-  const r = (await backend.getDocument(`share/${uid}/requests/${them}`)) as {
-    name?: unknown;
-    handle?: unknown;
-    at?: unknown;
-  } | null;
+  const r = (await backend.getDocument(`share/${uid}/requests/${them}`)) as {handle?: unknown; at?: unknown} | null;
   return r && Number(r.at) >= Date.now() - REQUEST_DAYS * 864e5
-    ? {uid: them, name: String(r.name ?? ''), handle: String(r.handle ?? ''), at: Number(r.at)}
+    ? {uid: them, handle: String(r.handle ?? ''), at: Number(r.at)}
     : null;
 }
 /** whether a request you sent is still waiting */
@@ -206,8 +201,8 @@ export async function listRequests(): Promise<FriendRequest[]> {
   const {backend, uid} = signedIn(),
     oldest = Date.now() - REQUEST_DAYS * 864e5;
   const all = (await backend.listDocuments(`share/${uid}/requests`)).map((d) => {
-    const r = d.data() as {name?: unknown; handle?: unknown; at?: unknown};
-    return {uid: d.id, name: String(r.name ?? ''), handle: String(r.handle ?? ''), at: Number(r.at) || 0};
+    const r = d.data() as {handle?: unknown; at?: unknown};
+    return {uid: d.id, handle: String(r.handle ?? ''), at: Number(r.at) || 0};
   });
   all
     .filter((r) => r.at < oldest)
@@ -225,7 +220,7 @@ export async function acceptRequest(from: Person, myName: string) {
     [hasTheirs, hasMine] = await Promise.all([backend.getDocument(theirs), backend.getDocument(mine)]);
   await backend.writeBatch([
     ...(hasTheirs ? [] : [{path: theirs, set: {name: myName, since}}]),
-    ...(hasMine ? [] : [{path: mine, set: {name: from.name, since}}]),
+    ...(hasMine ? [] : [{path: mine, set: {name: from.handle, since}}]),
     // theirs to you, and yours to them if you both asked: neither may bring a removed friend back later
     {path: `share/${uid}/requests/${from.uid}`, delete: true},
     {path: `share/${from.uid}/requests/${uid}`, delete: true},

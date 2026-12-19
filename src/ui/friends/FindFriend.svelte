@@ -64,7 +64,7 @@
     const done = await requestFriend(person);
     busy = false;
     if (!done) return;
-    if (done === 'friends') toast(`${person.name} added`);
+    if (done === 'friends') toast(`${person.handle} added`);
     // the card says so for a moment, then the field clears for the next one
     setTimeout(() => {
       if (found?.handle === handle) typed = '';
@@ -106,8 +106,8 @@
     {@const person = result.person}
     {@const status = standingWith(person.uid)}
     <div class="personCard" id="personCard" data-person={person.uid} transition:rise>
-      <span class="avatar" aria-hidden="true">{initial(person.name)}</span>
-      <span class="name">{person.name}<small>@{person.handle}</small></span>
+      <span class="avatar" aria-hidden="true">{initial(person.handle)}</span>
+      <span class="name">{person.handle}</span>
       {#if status === 'new' || status === 'asked'}
         <button class="addPerson" id="sendRequest" disabled={busy} onclick={add}>
           <Icon name={status === 'asked' ? 'check' : 'plus'} size={17} />{status === 'asked' ? 'Accept' : 'Add'}
@@ -127,8 +127,8 @@
     <ul class="peopleList" id="sentList">
       {#each waiting as p (p.uid)}
         <li class="row personRow" data-sent={p.uid} transition:grow>
-          <span class="avatar quiet" aria-hidden="true">{initial(p.name)}</span>
-          <span class="name">{p.name}<small>@{p.handle}</small></span>
+          <span class="avatar quiet" aria-hidden="true">{initial(p.handle)}</span>
+          <span class="name">{p.handle}</span>
           <button class="text" data-cancel={p.uid} disabled={cancelling === p.uid} onclick={() => cancel(p.uid)}>
             Cancel
           </button>

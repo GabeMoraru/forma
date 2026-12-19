@@ -5315,16 +5315,6 @@ dialog .ssPick {
 .switchRow {
   min-height: 64px;
 }
-.shareName {
-  display: block;
-  margin-top: 8px;
-  color: #cbcbd8;
-  font-size: 0.875rem;
-}
-.shareName input {
-  margin-top: 5px;
-  color: white;
-}
 .board {
   padding: 0;
   margin: 0;
@@ -5699,12 +5689,6 @@ dialog .ssPick {
 }
 .badgeChips svg {
   color: var(--violet);
-}
-.friendHandle {
-  margin: -4px 0 10px;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 650;
 }
 .removeFriend {
   display: flex;

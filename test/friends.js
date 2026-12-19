@@ -99,14 +99,12 @@ const docs = {
     assert.equal(await p.locator('.board').count(), 0, 'nothing but the switch while not sharing');
     await tap('#shareToggle');
     await p.waitForSelector('#shareToggle[aria-checked=true]');
-    await p.fill('#shareName', 'Ana');
-    await p.locator('#shareName').press('Enter');
-    await p.locator('#shareName').blur();
     await p.waitForTimeout(900);
     let shared = (await stored())['share/u1'];
     assert(shared, 'sharing publishes the profile');
     const profile = JSON.parse(shared.j);
-    assert.equal(profile.name, 'Ana');
+    assert.equal(profile.name, 'Friend', 'before a username: the Google first name, else Friend');
+    assert.equal(await p.locator('#shareName').count(), 0, 'one name: the username');
     assert.equal(profile.recent[0].label, 'Upper A');
     assert.equal(profile.recent[0].sets, 3);
     assert.equal(profile.recent[0].minutes, 48);
@@ -131,10 +129,13 @@ const docs = {
     await tap('#newHandleSave');
     await p.waitForSelector('#myHandle');
     assert.equal(await p.locator('#myHandle').innerText(), '@ana');
-    assert.deepEqual((await stored())['handles/ana'], {uid: 'u1', name: 'Ana'});
+    assert.deepEqual((await stored())['handles/ana'], {uid: 'u1', name: 'ana'});
     assert.deepEqual((await stored())['handleOf/u1'], {handle: 'ana'}, 'one username per account, named beside it');
     await p.waitForTimeout(900);
-    assert.equal(JSON.parse((await stored())['share/u1'].j).handle, 'ana', 'friends see the username');
+    const named = JSON.parse((await stored())['share/u1'].j);
+    assert.equal(named.handle, 'ana');
+    assert.equal(named.name, 'ana', 'friends see the username as the name');
+    assert.match(await p.locator('.friendRow.me').innerText(), /^1\s*A\s*ana/, 'and so do you');
     assert(await fits(), 'Friends with a username fits 320 px');
 
     // Bea: her own username (Ana's is taken), then finds Ana and asks
@@ -145,8 +146,6 @@ const docs = {
     await sheet('Friends');
     await tap('#shareToggle');
     await p.waitForSelector('#newHandle');
-    await p.fill('#shareName', 'Bea');
-    await p.locator('#shareName').blur();
     await p.fill('#newHandle', 'ana');
     await p.waitForFunction(() => document.getElementById('newHandleStatus').textContent === 'Taken. Try another.');
     assert(await p.locator('#newHandleSave').isDisabled());
@@ -161,7 +160,7 @@ const docs = {
     await p.waitForFunction(() => document.getElementById('findMiss')?.textContent === 'That’s you');
     await p.fill('#findFriend', '@ANA');
     await p.waitForSelector('#personCard[data-person=u1]');
-    assert.match(await p.locator('#personCard').innerText(), /Ana[\s\S]*@ana/);
+    assert.match(await p.locator('#personCard .name').innerText(), /^ana$/);
     assert(await fits(), 'a found person fits 320 px');
     await tap('#sendRequest');
     await p.waitForFunction(() => /Requested/.test(document.querySelector('#personCard .personState')?.textContent));
@@ -173,7 +172,7 @@ const docs = {
 
     // Ana hears about it, and accepts
     await become('u1');
-    await p.waitForFunction(() => /Bea wants to be friends/.test(document.getElementById('toast').textContent));
+    await p.waitForFunction(() => /bea wants to be friends/.test(document.getElementById('toast').textContent));
     assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring while a request waits');
     await tap('#levelBtn');
     await sheet('Progress');
@@ -181,7 +180,7 @@ const docs = {
     await tap('#friendsLink');
     await sheet('Friends');
     await p.waitForSelector('#requests [data-request=u2]');
-    assert.match(await p.locator('[data-request=u2]').innerText(), /Bea[\s\S]*@bea/);
+    assert.match(await p.locator('[data-request=u2] .name').innerText(), /^bea$/);
     assert(await fits(), 'a request fits 320 px');
     await tap('[data-accept=u2]');
     await p.waitForSelector('[data-friend=u2]');
@@ -193,14 +192,14 @@ const docs = {
 
     // Bea hears it was accepted: friends, and nothing waits any more
     await become('u2');
-    await p.waitForFunction(() => /Ana accepted your request/.test(document.getElementById('toast').textContent));
+    await p.waitForFunction(() => /ana accepted your request/.test(document.getElementById('toast').textContent));
     assert.equal(await p.evaluate(() => T.store.cfg.share.sent), undefined);
     await tap('#levelBtn');
     await sheet('Progress');
     await tap('#friendsLink');
     await sheet('Friends');
     await p.waitForSelector('[data-friend=u1]');
-    assert.match(await p.locator('[data-friend=u1]').innerText(), /Ana[\s\S]*Level 1/);
+    assert.match(await p.locator('[data-friend=u1]').innerText(), /ana[\s\S]*Level 1/);
     assert.equal(await p.locator('#sentList').count(), 0);
     // looking Ana up again says you're friends
     await p.fill('#findFriend', 'ana');
@@ -209,8 +208,7 @@ const docs = {
 
     // Bea cheers Ana's workout: the heart fills and stays
     await tap('[data-friend=u1]');
-    await sheet('Ana');
-    assert.equal(await p.locator('.friendHandle').innerText(), '@ana');
+    await sheet('ana');
     await tap(`[data-cheer="${workout.id}"]`);
     await p.waitForSelector(`[data-cheer="${workout.id}"][aria-pressed=true]`);
     assert((await stored())[`share/u1/cheers/u2_${workout.id}`], 'the cheer reaches Ana');
