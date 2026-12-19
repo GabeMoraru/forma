@@ -27,7 +27,11 @@
       {#each labels.phases as [phase, seconds] (phase)}<span style:flex-grow={seconds}><i></i></span>{/each}
     </div>
     <p class="repTempo">
-      {#each labels.phases as [phase, seconds, text] (phase)}<span data-seg={phase} style:flex-grow={seconds}>
+      {#each labels.phases as [phase, seconds, text] (phase)}<span
+          data-seg={phase}
+          style:flex-grow={seconds}
+          style:min-width={text ? 'max-content' : null}
+        >
           {text}
         </span>{/each}
     </p>
