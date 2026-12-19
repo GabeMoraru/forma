@@ -4,11 +4,12 @@
 // visible control there (one click event from page JS, so a button's own :active press and focus styles never
 // count) and follows each tap that opens another screen or sheet without saving anything, up to MAX_DEPTH deep.
 // A tap changed the screen when what is drawn differs once it settles (boxes, text, colors, transforms of every
-// visible element; clocks and endless loops left out). It animated when a WAAPI animation, CSS animation or
-// transition, or View Transition started on something visible (a button's press pulse aside).
+// visible element, on the page: what scrolling alone brings into view is no change; clocks and endless loops left
+// out). It animated when a WAAPI animation, CSS animation or transition, or View Transition started on something
+// visible (a button's press pulse aside), and every element it changed is in, around or pushed along (after one
+// that animates its size) by something that animated: a toast sliding in while the list behind it jumps fails.
 // No-preference motion only: with reduced motion most of this motion is meant to be absent (CLAUDE.md), see motion.js.
-// TAPS_STRICT=1 also fails a tap when part of what it changed sits outside everything that animated (a toast
-// slides in while the list behind it jumps); TAPS_VERBOSE=1 prints every tap.
+// TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
 import {availableParallelism} from 'node:os';
 import open, {launch} from './support/app.js';
@@ -60,7 +61,8 @@ function pageTools({signedIn, perKind}) {
 
   const tools = (window.__taps = {});
   // clocks, demos' captions and other things that change by themselves (found per scene, see markVolatile)
-  const volatile = new WeakSet();
+  const volatile = new WeakSet(),
+    looping = new WeakSet();
   const inVolatile = (el) => {
     for (let n = el; n; n = n.parentElement) if (volatile.has(n)) return true;
     return false;
@@ -75,7 +77,16 @@ function pageTools({signedIn, perKind}) {
   let recording = false;
   let log = [];
   const note = (kind, target, detail) => {
-    if (recording) log.push({kind, target, detail, drawn: kind === 'view-transition' || drawn(target)});
+    // where it sits, for an element that leaves when its animation ends (what follows it moves up)
+    if (recording)
+      log.push({
+        kind,
+        target,
+        detail,
+        drawn: kind === 'view-transition' || drawn(target),
+        parent: target.parentElement,
+        next: target.nextElementSibling,
+      });
   };
   const nativeAnimate = Element.prototype.animate;
   Element.prototype.animate = function (frames, options) {
@@ -155,44 +166,46 @@ function pageTools({signedIn, perKind}) {
     for (const n of el.childNodes) if (n.nodeType === 3) text += n.data;
     return text.trim().replace(/\s+/g, ' ');
   };
-  /** Map signature → {count, el}; `viewport` keeps only what is on screen now. */
-  tools.snapshot = (viewport = true) => {
-    const endless = new Set(
-      document
-        .getAnimations()
-        .filter((a) => a.playState === 'running' && ambient(a))
-        .map((a) => a.effect.target)
-        .filter(Boolean),
-    );
+  /**
+   * Map signature → {count, shown, el, look}: `shown` of them on screen now. Positions are in their scroller
+   * (scrolling moves nothing); on the page, what is pinned (fixed, sticky, or inside one) is where it shows.
+   */
+  tools.snapshot = () => {
+    // what a long loop moves, from the first time it is seen: a few slow glows can end between two snapshots
+    for (const a of document.getAnimations())
+      if (a.playState === 'running' && ambient(a) && a.effect.target) looping.add(a.effect.target);
     const all = document.querySelectorAll('*');
+    // whether or not it overflows now: a sheet that a tap makes overflow keeps the same coordinates
     const scrollers = new Set([document.documentElement]);
-    for (const el of all) {
-      if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) continue;
-      const look = getComputedStyle(el);
-      if (/auto|scroll/.test(look.overflowY + look.overflowX)) scrollers.add(el);
-    }
     const scrollerOf = new Map(),
+      pinned = new Set(),
       skipped = new Set();
     const signatures = new Map();
     for (const el of all) {
       const parent = el.parentElement;
-      if (volatile.has(el) || endless.has(el) || (parent && skipped.has(parent)) || el.tagName === 'CANVAS') {
+      if (volatile.has(el) || looping.has(el) || (parent && skipped.has(parent)) || el.tagName === 'CANVAS') {
         skipped.add(el);
         continue;
       }
       if (parent) scrollerOf.set(el, scrollers.has(parent) ? parent : scrollerOf.get(parent));
       if (['HEAD', 'SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE'].includes(el.tagName)) continue;
+      const look = getComputedStyle(el);
+      if (/auto|scroll/.test(look.overflowY + look.overflowX)) scrollers.add(el);
+      if (pinned.has(parent) || /fixed|sticky/.test(look.position)) pinned.add(el);
       if (!el.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 0 && r.height <= 0) continue;
-      if (viewport && (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth)) continue;
-      const scroller = scrollerOf.get(el) || document.documentElement,
-        origin = scroller === document.documentElement ? {left: 0, top: 0} : scroller.getBoundingClientRect();
-      const look = getComputedStyle(el);
+      const shown = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      // inside a scroller (a sheet): where it is in that; on the page: on the page, unless pinned
+      const inner = scrollerOf.get(el),
+        scroller =
+          inner && inner !== document.documentElement ? inner : pinned.has(el) ? null : document.documentElement,
+        origin =
+          scroller && scroller !== document.documentElement ? scroller.getBoundingClientRect() : {left: 0, top: 0};
       const parts = [
         el.tagName,
-        Math.round(r.left - origin.left + scroller.scrollLeft),
-        Math.round(r.top - origin.top + scroller.scrollTop),
+        Math.round(r.left - origin.left + (scroller?.scrollLeft ?? 0)),
+        Math.round(r.top - origin.top + (scroller?.scrollTop ?? 0)),
         Math.round(r.width),
         Math.round(r.height),
         ownText(el),
@@ -206,9 +219,14 @@ function pageTools({signedIn, perKind}) {
           parts.push(p.content, p.backgroundColor, p.transform, p.opacity);
         }
       const signature = parts.join('|');
-      const seen = signatures.get(signature);
-      if (seen) seen.count++;
-      else signatures.set(signature, {count: 1, el});
+      // the same look anywhere: what moved and changed nothing else
+      const seen = signatures.get(signature) || {count: 0, shown: 0, el, look: [parts[0], ...parts.slice(3)].join('|')};
+      seen.count++;
+      if (shown) {
+        if (!seen.shown) seen.el = el;
+        seen.shown++;
+      }
+      signatures.set(signature, seen);
     }
     return signatures;
   };
@@ -222,21 +240,27 @@ function pageTools({signedIn, perKind}) {
     if (text) d += ` "${text}"`;
     return d;
   };
-  /** what differs between two snapshots: up to a few elements that came and went */
-  tools.difference = (before, after) => {
+  /**
+   * what differs between two snapshots: up to a few elements that came and went. `shownOnly`: only what is on
+   * screen on its side and nowhere on the other (not what scrolling alone brought into view).
+   */
+  tools.difference = (before, after, shownOnly = false) => {
     const changes = [],
       elements = [];
     let count = 0;
     for (const [from, to, sign] of [
       [after, before, '+'],
       [before, after, '−'],
-    ])
-      for (const [signature, {count: n, el}] of from)
-        if (n > (to.get(signature)?.count || 0)) {
+    ]) {
+      // `moved`: its look is on the other side, elsewhere
+      const looks = new Set([...to.values()].map((x) => x.look));
+      for (const [signature, {count: total, shown, el, look}] of from)
+        if ((shownOnly ? shown : total) > (to.get(signature)?.count || 0)) {
           count++;
-          elements.push(el);
+          elements.push({el, moved: looks.has(look)});
           if (changes.length < 6) changes.push(sign + ' ' + tools.describeElement(el));
         }
+    }
     return {count, changes, elements};
   };
   const same = (a, b) => tools.difference(a, b).count === 0;
@@ -255,16 +279,19 @@ function pageTools({signedIn, perKind}) {
       if (times.length > 1 && el.isConnected && el !== document.body && el !== document.documentElement)
         volatile.add(el);
     watchVolatile = null;
-    const paths = [];
-    for (const el of document.querySelectorAll('body *')) if (volatile.has(el)) paths.push(pathOf(el));
-    return paths;
+    volatilePaths = [];
+    for (const el of document.querySelectorAll('body *')) if (volatile.has(el)) volatilePaths.push(pathOf(el));
+    return volatilePaths;
   };
   const pathOf = (el) => {
     if (el.id) return '#' + CSS.escape(el.id);
     if (!el.parentElement || el.parentElement === document.documentElement) return el.tagName.toLowerCase();
     return pathOf(el.parentElement) + '>:nth-child(' + ([...el.parentElement.children].indexOf(el) + 1) + ')';
   };
+  // kept to mark them again after a tap that draws the scene anew (another gym's chip reopens its sheet)
+  let volatilePaths = [];
   tools.markVolatile = (paths) => {
+    volatilePaths = paths;
     for (const path of paths) for (const el of document.querySelectorAll(path)) volatile.add(el);
   };
 
@@ -407,10 +434,11 @@ function pageTools({signedIn, perKind}) {
     document.activeElement?.blur?.();
     await tools.settle(0, 100);
     recording = false;
+    tools.markVolatile(volatilePaths);
     const after = tools.snapshot();
-    const {elements, ...changed} = tools.difference(before, after);
+    const {elements, ...changed} = tools.difference(before, after, true);
     const accepted = log
-      .filter((a) => a.drawn && !inVolatile(a.target))
+      .filter((a) => (a.drawn || drawn(a.target)) && !inVolatile(a.target))
       .filter((a) => !(a.kind === 'waapi' && a.detail.duration <= 0))
       // the press pulse every button gets (installPressFeedback in ui/motion.ts): its icon pops from .82 (from .96 a
       // button without one, on a keyboard press): feedback for the tap, not motion for what it changed
@@ -425,10 +453,31 @@ function pageTools({signedIn, perKind}) {
           ),
       )
       .filter((a) => !(a.kind === 'css-transition' && /^outline/.test(a.detail.property)));
-    // changed elements on screen that no animation touches (not the animated element, inside it or around it)
+    // changed elements on screen that no animation touches (not the animated element, inside it or around it, nor
+    // what an element animating its size pushes along: what follows it)
     const whole = accepted.some((a) => a.kind === 'view-transition');
+    const sizing = /^(height|width|max-height|min-height|margin|padding|block-size|inline-size|grid-template)/;
+    const pushers = accepted.filter((a) =>
+      a.kind === 'waapi'
+        ? a.detail.frames.some((f) =>
+            Object.keys(f).some((k) => sizing.test(k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()))),
+          )
+        : a.kind === 'css-transition' && sizing.test(a.detail.property),
+    );
+    const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING,
+      INSIDE = Node.DOCUMENT_POSITION_CONTAINED_BY;
+    const pushedBy = (a, x) => {
+      if (a.target.isConnected) return a.target.compareDocumentPosition(x) & FOLLOWS;
+      if (a.next?.isConnected) return a.next === x || a.next.contains(x) || a.next.compareDocumentPosition(x) & FOLLOWS;
+      return a.parent?.isConnected && (a.parent.compareDocumentPosition(x) & (FOLLOWS | INSIDE)) === FOLLOWS;
+    };
     const still = elements.filter(
-      (x) => x.isConnected && !whole && !accepted.some((a) => a.target.contains(x) || x.contains(a.target)),
+      ({el: x, moved}) =>
+        x.isConnected &&
+        !whole &&
+        // around it: also where an element that has left was
+        !accepted.some((a) => a.target.contains(x) || x.contains(a.target) || x.contains(a.parent)) &&
+        !(moved && pushers.some((a) => pushedBy(a, x))),
     );
     const animations = accepted.map(
       (a) =>
@@ -439,7 +488,7 @@ function pageTools({signedIn, perKind}) {
     );
     return {
       changed,
-      still: {count: still.length, changes: still.slice(0, 6).map((x) => tools.describeElement(x))},
+      still: {count: still.length, changes: still.slice(0, 6).map(({el}) => tools.describeElement(el))},
       animations: [...new Set(animations)],
       saved: tools.storage() !== storageBefore,
       sheetTitle: tools.sheetTitle(),
@@ -448,8 +497,8 @@ function pageTools({signedIn, perKind}) {
   };
   /** the scene as drawn, whole (not only what is on screen) */
   let reference;
-  tools.keepReference = () => (reference = tools.snapshot(false));
-  tools.atReference = () => same(reference, tools.snapshot(false));
+  tools.keepReference = () => (reference = tools.snapshot());
+  tools.atReference = () => same(reference, tools.snapshot());
 }
 
 (async () => {
@@ -623,9 +672,7 @@ function pageTools({signedIn, perKind}) {
         tapped++;
         const where = scene.name + ' › ' + control.desc;
         const exemption = EXEMPT.find(([s, c]) => s.test(scene.name) && c.test(control.desc));
-        // TAPS_STRICT=1: every changed element must be (in) something that animated, not only something else
-        const strict = process.env.TAPS_STRICT && result.still.count;
-        if (result.changed.count && (!result.animations.length || strict)) {
+        if (result.changed.count && (!result.animations.length || result.still.count)) {
           const shown = result.animations.length ? result.still : result.changed;
           if (exemption) exempted.push(where + ': ' + exemption[2]);
           else

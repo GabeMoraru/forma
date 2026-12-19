@@ -12,6 +12,8 @@ export interface SheetContent {
   onClose?: () => void;
   /** changes with every open, so the same component re-enters */
   serial: number;
+  /** changes with every open but a 'swap' of the same component, which redraws the one already there */
+  mount: number;
 }
 export const sheet = $state({content: null as SheetContent | null, open: false});
 let serial = 0;
@@ -22,13 +24,17 @@ export function openSheet<Props extends Record<string, unknown>>(
   props: NoInfer<Props>,
   options: {arrival?: SheetArrival; onClose?: () => void} = {},
 ) {
+  const arrival = options.arrival ?? 'forward',
+    component = body as unknown as Component<Record<string, unknown>>,
+    redraw = arrival === 'swap' && sheet.open && sheet.content?.body === component;
   sheet.content = {
     title,
-    body: body as unknown as Component<Record<string, unknown>>,
+    body: component,
     props,
-    arrival: options.arrival ?? 'forward',
+    arrival,
     onClose: options.onClose,
     serial: ++serial,
+    mount: redraw ? sheet.content!.mount : serial,
   };
   sheet.open = true;
   // resolves once the sheet shows the new content

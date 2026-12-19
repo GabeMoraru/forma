@@ -76,6 +76,27 @@ export function arrive(
   return animate(element, frames, options);
 }
 
+/**
+ * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
+ * lands, instead of jumping there (FLIP). Without movement under reduced motion.
+ */
+export function glide(
+  elements: Iterable<Element>,
+  change: () => void,
+  options: number | KeyframeAnimationOptions = 300,
+) {
+  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+  change();
+  for (const [element, from] of before) {
+    if (!element.isConnected) continue;
+    const to = element.getBoundingClientRect(),
+      dx = from.left - to.left,
+      dy = from.top - to.top;
+    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
+      animate(element, [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], options);
+  }
+}
+
 let running: ViewTransition | undefined;
 /**
  * Runs `update` (a screen change) as a View Transition where the browser has them: the screen slides by

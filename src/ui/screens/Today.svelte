@@ -69,19 +69,22 @@
     if (early) chooseGym(gymFor(today()), undefined, () => startSess(next));
     else startSess(next);
   }
-  // skipping today (or its Undo) puts another day's workout here: the overview settles in again
-  let overview = $state<HTMLElement>();
+  // skipping today (or its Undo) puts another day's workout here: the overview and its plan settle in again (the
+  // overview's parts: it is display: contents, with no box to move)
+  let overview = $state<HTMLElement>(),
+    planSection = $state<HTMLElement>();
   const redrawn = () =>
-    tick().then(() =>
-      arrive(
-        overview,
-        [
-          {opacity: 0.5, transform: 'translateY(12px)'},
-          {opacity: 1, transform: 'none'},
-        ],
-        340,
-      ),
-    );
+    tick().then(() => {
+      for (const part of [...(overview?.children ?? []), planSection])
+        arrive(
+          part,
+          [
+            {opacity: 0.5, transform: 'translateY(12px)'},
+            {opacity: 1, transform: 'none'},
+          ],
+          340,
+        );
+    });
   // a workout opened today with nothing logged yet can still be skipped: it goes back to not started
   const unloggedToday = $derived(live?.date === today() && !totalLogged(live) ? live : undefined);
   function skipToday() {
@@ -244,7 +247,7 @@
       </div>
     </section>
   </div>
-  <section class="plan">
+  <section class="plan" bind:this={planSection}>
     <div class="heading">
       <h2>Session plan</h2>
       <small class="weekMeter">

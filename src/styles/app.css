@@ -622,6 +622,12 @@ canvas {
 .row:only-child {
   border-radius: 23px;
 }
+/* a row added or removed beside it makes it first, last or alone: its corners round over */
+@media (prefers-reduced-motion: no-preference) {
+  .row {
+    transition: border-radius var(--dur-base) var(--ease-out);
+  }
+}
 .row svg:last-child {
   color: #9694aa;
 }
