@@ -31,7 +31,7 @@
   import {chooseGym} from '../sheets/gymChoice.ts';
   import UpcomingSheet from '../sheets/UpcomingSheet.svelte';
   import {openFriends, openProgress} from '../sheets/index.ts';
-  import {canShare, shareName} from '../../app/friends.svelte.ts';
+  import {canShare} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
   import {arrive} from '../../lib/motion.ts';
   import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
@@ -133,7 +133,7 @@
         id="shareOfferClose"
         aria-label="Not now"
         onclick={() => {
-          store.cfg.share = {name: shareName()};
+          store.cfg.share = {};
           saveCfg();
         }}
       >

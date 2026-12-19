@@ -15,8 +15,10 @@ import type {Cheer, FriendRequest, Person, SharedProfile} from '../services/soci
 const NAME_MAX = 24;
 export const canShare = () => account.signedIn;
 export const sharing = () => account.signedIn && !!store.cfg.share?.on;
-// capped: the default comes from the Google name or the email, and the rules refuse names past 40 characters
-export const shareName = () => (store.cfg.share?.name || account.firstName || 'Friend').slice(0, NAME_MAX);
+/** the name friends see: your username. Before you pick one, the name an older save chose or your Google first name
+    (capped: the rules refuse names past 40 characters) */
+export const shareName = () =>
+  myHandle() || (store.cfg.share?.name || account.firstName || 'Friend').slice(0, NAME_MAX);
 /** true (and says so) with no connection: friends need the server */
 function offline() {
   if (navigator.onLine) return false;
@@ -82,11 +84,11 @@ export async function setSharing(on: boolean): Promise<boolean> {
   const was = store.cfg.share;
   try {
     if (on) {
-      store.cfg.share = {...was, on: 1, name: shareName()};
+      store.cfg.share = {...was, on: 1};
       await social.publishProfile(profile);
       published = JSON.stringify(profile);
     } else {
-      store.cfg.share = {...was, name: shareName()};
+      store.cfg.share = {...was};
       delete store.cfg.share.on;
       clearTimeout(publishTimer);
       await social.unpublishProfile();
@@ -106,15 +108,6 @@ export async function setSharing(on: boolean): Promise<boolean> {
     toast(on ? 'Couldn’t turn on sharing. Try again.' : 'Couldn’t stop sharing. Try again.');
     return false;
   }
-}
-export function setShareName(typed: string) {
-  const name = typed.trim().slice(0, NAME_MAX);
-  if (!name || name === shareName()) return;
-  store.cfg.share = {...store.cfg.share, name};
-  saveCfg();
-  // the name people see when they look up your username
-  const handle = myHandle();
-  if (handle) social.claimHandle(handle, name).catch(() => {});
 }
 
 /* ---------- friends ---------- */
@@ -145,7 +138,7 @@ export async function loadFriends() {
     friends.list = await Promise.all(
       list.map(async (f) => {
         const p = await social.readProfile(f.uid);
-        return {uid: f.uid, name: p?.name || f.name, profile: p};
+        return {uid: f.uid, name: p?.handle || p?.name || f.name, profile: p};
       }),
     );
     friends.loaded = true;
@@ -213,14 +206,14 @@ export async function setHandle(handle: string): Promise<string> {
   if (!navigator.onLine) return 'You’re offline. Try again with a connection.';
   if (handle === myHandle()) return '';
   try {
-    await social.claimHandle(handle, shareName(), myHandle() || undefined);
+    await social.claimHandle(handle, myHandle() || undefined);
   } catch (e) {
     if (e instanceof social.HandleTaken) return 'Taken. Try another.';
     // a slow batch may still have landed (it is all or nothing): then the username is yours
     const holder = await social.lookUpHandle(handle).catch(() => null);
     if (holder?.uid !== account.uid) return 'Couldn’t save. Try again.';
   }
-  store.cfg.share = {...store.cfg.share, name: shareName(), handle};
+  store.cfg.share = {...store.cfg.share, handle};
   saveCfg();
   // requests still waiting carry the old username, which is free now: they are sent again under the new one
   sentRequests().forEach((p) => social.sendRequest(p.uid, handle).catch(() => {}));
@@ -282,7 +275,7 @@ export const requests = $state({incoming: [] as FriendRequest[]});
 /** requests sent that may still wait, newest first */
 export const sentRequests = () => store.cfg.share?.sent ?? [];
 function keepSent(sent: SentRequest[]) {
-  store.cfg.share = {...store.cfg.share, name: shareName(), sent};
+  store.cfg.share = {...store.cfg.share, sent};
   if (!sent.length) delete store.cfg.share.sent;
   saveCfg();
 }
@@ -302,7 +295,7 @@ export async function checkRequests() {
     // the username as the server has it: another device may have changed it
     const held = await social.heldHandle();
     if (held && held !== myHandle()) {
-      store.cfg.share = {...store.cfg.share, name: shareName(), handle: held};
+      store.cfg.share = {...store.cfg.share, handle: held};
       saveCfg();
     }
   } catch {
@@ -315,7 +308,7 @@ export async function checkRequests() {
     sentRequests().map(async (p) => {
       try {
         if (await social.stillFriendOf(p.uid)) {
-          accepted.push(p.name);
+          accepted.push(p.handle);
           forgetSent(p.uid);
         } else if (!(await social.requestWaiting(p.uid))) forgetSent(p.uid);
       } catch {
@@ -330,7 +323,7 @@ export async function checkRequests() {
     news === 1
       ? accepted.length
         ? `${accepted[0]} accepted your request`
-        : `${fresh[0].name} wants to be friends`
+        : `${fresh[0].handle} wants to be friends`
       : !accepted.length
         ? `${fresh.length} friend requests`
         : !fresh.length
@@ -380,7 +373,7 @@ export async function requestFriend(person: Person): Promise<'sent' | 'friends' 
     // the rules refuse it while they don't share (or have declined you; that isn't told)
     toast(
       (e as {code?: string})?.code === 'permission-denied'
-        ? `${person.name} isn’t taking requests right now`
+        ? `${person.handle} isn’t taking requests right now`
         : 'Couldn’t send. Try again.',
     );
     return false;
@@ -412,7 +405,7 @@ export async function acceptRequest(request: FriendRequest): Promise<boolean> {
   forgetSent(request.uid);
   // on the board at once; their progress fills in when it loads
   if (!friends.list.some((f) => f.uid === request.uid))
-    friends.list = [...friends.list, {uid: request.uid, name: request.name, profile: null}];
+    friends.list = [...friends.list, {uid: request.uid, name: request.handle, profile: null}];
   social.readProfile(request.uid).then((profile) => {
     const entry = friends.list.find((f) => f.uid === request.uid);
     if (entry && profile) entry.profile = profile;

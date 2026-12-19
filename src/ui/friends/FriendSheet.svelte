@@ -1,4 +1,4 @@
-<!-- One friend: their username, level, streak and week, recent workouts to cheer, and Remove. -->
+<!-- One friend: their level, streak and week, recent workouts to cheer, and Remove. -->
 <script lang="ts">
   import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
@@ -44,7 +44,6 @@
 </script>
 
 {#if p}
-  {#if p.handle}<p class="friendHandle">@{p.handle}</p>{/if}
   <div class="lvlHero">
     <p class="lvlTitle"><span>Level</span><b>{p.level}</b></p>
     <XpBar to={(p.xp - levelStart(p.level)) / (levelStart(p.level + 1) - levelStart(p.level))} />

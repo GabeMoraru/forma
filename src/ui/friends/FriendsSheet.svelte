@@ -1,5 +1,5 @@
 <!-- Friends: the share switch, friend requests, this week's board (you and your friends by XP this week), adding friends
-     by username, cheers, and your name and username. -->
+     by username, cheers, and your username. -->
 <script lang="ts">
   import {onMount} from 'svelte';
   import {flip} from 'svelte/animate';
@@ -13,7 +13,6 @@
     loadFriends,
     markCheersSeen,
     myHandle,
-    setShareName,
     setSharing,
     shareHandle,
     shareName,
@@ -42,7 +41,7 @@
   onMount(() => {
     // opening Friends answers the "Train with friends" card on Today
     if (!store.cfg.share) {
-      store.cfg.share = {name: shareName()};
+      store.cfg.share = {};
       saveCfg();
     }
     if (sharing()) load();
@@ -118,7 +117,7 @@
     <h3 class="cueHead">Add friends</h3>
     {#if !myHandle()}
       <div class="handleSetup" id="handleSetup" out:grow={{duration: 260}}>
-        <p class="setupLead"><b>Pick a username</b>Friends add you by it, and you add them by theirs.</p>
+        <p class="setupLead"><b>Pick a username</b>Friends see it and add you by it.</p>
         <UsernameField id="newHandle" />
       </div>
     {:else}
@@ -155,17 +154,5 @@
         {/each}
       </ul>
     {/if}
-
-    <h3 class="cueHead">You</h3>
-    <label class="shareName">
-      Name friends see
-      <input
-        id="shareName"
-        maxlength="24"
-        autocomplete="off"
-        value={shareName()}
-        onchange={(e) => setShareName(e.currentTarget.value)}
-      />
-    </label>
   </div>
 {/if}

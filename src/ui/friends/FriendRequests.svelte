@@ -11,7 +11,7 @@
     busy = request.uid;
     const done = accept ? await acceptRequest(request) : await declineRequest(request);
     busy = '';
-    if (done && accept) toast(`${request.name} added`);
+    if (done && accept) toast(`${request.handle} added`);
   }
   const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
 </script>
@@ -24,12 +24,12 @@
     <ul class="peopleList" use:reveal>
       {#each requests.incoming as r (r.uid)}
         <li class="row personRow" data-request={r.uid} transition:grow>
-          <span class="avatar" aria-hidden="true">{initial(r.name)}</span>
-          <span class="name">{r.name}<small>@{r.handle}</small></span>
+          <span class="avatar" aria-hidden="true">{initial(r.handle)}</span>
+          <span class="name">{r.handle}</span>
           <button
             class="round declineBtn"
             data-decline={r.uid}
-            aria-label="Decline {r.name}"
+            aria-label="Decline {r.handle}"
             disabled={busy === r.uid}
             onclick={() => answer(r, false)}
           >
@@ -38,7 +38,7 @@
           <button
             class="round acceptBtn"
             data-accept={r.uid}
-            aria-label="Accept {r.name}"
+            aria-label="Accept {r.handle}"
             disabled={busy === r.uid}
             onclick={() => answer(r, true)}
           >
