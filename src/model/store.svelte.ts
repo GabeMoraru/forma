@@ -27,6 +27,8 @@ export function loadLocal(): boolean {
       const saved = JSON.parse(json) as Partial<AppData>;
       store.sess = saved.sess || {};
       store.cfg = norm(saved.cfg || {});
+      accountCfgCanons = cfgCanons($state.snapshot(store.cfg));
+      restoreUnsent();
       return !!store.cfg.gyms;
     }
   } catch {
@@ -85,10 +87,12 @@ export function saveLocal(): boolean {
 export function resetStore() {
   store.cfg = emptyConfig();
   store.sess = {};
+  accountCfgCanons = {};
 }
 export function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
+    localStorage.removeItem(UNSENT_KEY);
     // the workout that was open (app/resume.svelte.ts) belongs to the same account
     localStorage.removeItem('wp1r');
   } catch {
@@ -96,32 +100,143 @@ export function clearLocal() {
   }
 }
 
+/** JSON with sorted keys, so a synced copy compares equal to the local one */
+export function canon(x: unknown) {
+  return JSON.stringify(x, (_k, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+const cfgCanons = (cfg: object): Record<string, string> =>
+  Object.fromEntries(Object.entries(cfg).map(([key, value]) => [key, canon(value)]));
+
 /** Writes one document ('cfg' or a session id) to the account; set by the sync service once signed in. */
 export type RemoteWriter = (docId: string, value: unknown) => Promise<void>;
 let remote: RemoteWriter | null = null;
-// documents saved before the account connected (the device copy shows first): sent once it does
+/* Documents saved here that the account has not confirmed yet: saved before it connected, on their way, held or
+   refused. Kept beside the device copy, so an app closed before sign-in arrives (or offline) still sends them later.
+   The account's copy of a document in this set never replaces the one here. For cfg, only the top-level keys
+   changed here count: the account's other keys still come in (it may be newer, from another device). */
+const UNSENT_KEY = 'wp1q';
 const unsent = new Set<string>();
+const unsentCfgKeys = new Set<string>();
+/** each top-level cfg key (canon) as the account last had it, to tell which keys this device changed */
+let accountCfgCanons: Record<string, string> = {};
+/** cfg waits for the account's own copy: one saved from a stale device copy would overwrite newer settings */
+let cfgHeldForAccount = true;
+/** false once this device turns out to have no account: saves stay on the device, nothing waits */
+let accountExpected = true;
+/** documents the server refused this visit (Firestore rules): they stay on the device */
+const refused = new Set<string>();
+/** saves started per document, so an older save finishing does not mark a newer one sent */
+const sendsStarted = new Map<string, number>();
+
+function persistUnsent() {
+  try {
+    if (unsent.size) localStorage.setItem(UNSENT_KEY, JSON.stringify({ids: [...unsent], cfgKeys: [...unsentCfgKeys]}));
+    else localStorage.removeItem(UNSENT_KEY);
+  } catch {
+    // no storage: they wait in memory only
+  }
+}
+function restoreUnsent() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(UNSENT_KEY) || 'null') as {ids: string[]; cfgKeys: string[]} | null;
+    saved?.ids.forEach((id) => unsent.add(id));
+    saved?.cfgKeys.forEach((key) => unsentCfgKeys.add(key));
+  } catch {
+    // unreadable: nothing waiting
+  }
+}
+/** this document has changes the account has not confirmed: its synced copy must not replace this one */
+export const hasUnsent = (docId: string) => unsent.has(docId);
+/** documents saved here and not yet in the account (refused ones excluded: they never will be) */
+export const unsentToAccount = () => [...unsent].filter((id) => !refused.has(id)).length;
+
 export function setRemoteWriter(writer: RemoteWriter | null) {
   remote = writer;
   if (!writer) return;
-  const ids = [...unsent];
-  unsent.clear();
-  for (const id of ids) if (id === 'cfg' || store.sess[id]) void save(id);
+  // sessions go now, before the account's copies come in; cfg waits for the account's (releaseCfg)
+  for (const id of [...unsent])
+    if (id === 'cfg') continue;
+    else if (store.sess[id]) void send(id, true);
+    else unsent.delete(id);
+  persistUnsent();
+}
+/** The account's cfg is in (from the server): cfg saves go from now on, starting with any held one. */
+export function releaseCfg() {
+  if (!cfgHeldForAccount) return;
+  cfgHeldForAccount = false;
+  if (remote && unsent.has('cfg')) void send('cfg', true);
 }
 /** Drops saves waiting for an account (the device copy was another account's). */
-export const forgetUnsent = () => unsent.clear();
+export function forgetUnsent() {
+  unsent.clear();
+  unsentCfgKeys.clear();
+  persistUnsent();
+}
+/** This device has no account: saves stay on the device only. */
+export function deviceOnly() {
+  accountExpected = false;
+  forgetUnsent();
+}
+/** Takes in the account's cfg: each top-level key changed there replaces this one's, unless this device changed
+    it too and has not sent it yet. Keys are replaced one by one, so views holding the others keep them.
+    True if anything changed. */
+export function applyAccountCfg(incoming: Config): boolean {
+  const incomingCanons = cfgCanons(incoming),
+    local = $state.snapshot(store.cfg) as Record<string, unknown>,
+    target = store.cfg as unknown as Record<string, unknown>;
+  let changed = false;
+  for (const key of new Set([...Object.keys(incomingCanons), ...Object.keys(local)])) {
+    if (unsentCfgKeys.has(key) || canon(local[key]) === incomingCanons[key]) continue;
+    if (key in incomingCanons) target[key] = (incoming as unknown as Record<string, unknown>)[key];
+    else delete target[key];
+    changed = true;
+  }
+  accountCfgCanons = incomingCanons;
+  return changed;
+}
+function noteCfgChanges() {
+  const now = cfgCanons($state.snapshot(store.cfg));
+  for (const key of new Set([...Object.keys(now), ...Object.keys(accountCfgCanons)]))
+    if (now[key] !== accountCfgCanons[key]) unsentCfgKeys.add(key);
+}
 let warnedDeviceOnly = false;
 async function save(docId: string) {
-  const cached = saveLocal();
-  if (!remote) {
+  if (accountExpected) {
+    if (docId === 'cfg') noteCfgChanges();
     unsent.add(docId);
+  }
+  const cached = saveLocal();
+  if (accountExpected) persistUnsent();
+  if (!remote || (docId === 'cfg' && cfgHeldForAccount)) {
     if (!cached) toast('Storage unavailable. Keep this screen open.');
     return;
   }
+  await send(docId, cached);
+}
+async function send(docId: string, cached: boolean) {
+  const write = remote as RemoteWriter,
+    sendNumber = (sendsStarted.get(docId) ?? 0) + 1;
+  sendsStarted.set(docId, sendNumber);
+  const value = $state.snapshot(docId === 'cfg' ? store.cfg : store.sess[docId]);
   try {
-    await remote(docId, $state.snapshot(docId === 'cfg' ? store.cfg : store.sess[docId]));
+    await write(docId, value);
+    refused.delete(docId);
+    // a newer save of it is still on its way: that one clears it
+    if (sendsStarted.get(docId) !== sendNumber) return;
+    unsent.delete(docId);
+    if (docId === 'cfg') {
+      unsentCfgKeys.clear();
+      accountCfgCanons = cfgCanons(value as Config);
+    }
+    persistUnsent();
   } catch {
-    // when the server refuses writes (Firestore rules) every save fails: say it once per visit
+    // refused (Firestore rules): it stays unsent, so the account's copy never replaces it, and is tried next visit
+    refused.add(docId);
+    // when the server refuses writes every save fails: say it once per visit
     if (!cached) toast('Unable to save. Keep this screen open.');
     else if (!warnedDeviceOnly) {
       warnedDeviceOnly = true;

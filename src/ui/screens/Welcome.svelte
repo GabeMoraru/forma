@@ -1,10 +1,12 @@
 <script lang="ts">
   import {goTo} from '../../app/navigation.ts';
   import {ui} from '../../app/ui.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {pulse} from '../motion.ts';
   import {EQALL} from '../../model/data.ts';
   import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
+  import {onWeb} from '../../services/cloud.svelte.ts';
   import Contours from '../Contours.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
   import {studioGPU} from '../demo/gpu.ts';
@@ -68,6 +70,8 @@
     touch = null;
   }
   function setUp() {
+    // signed in, the account's setup not in yet: starting over would overwrite it
+    if (onWeb() && !ui.serverData) return toast('Waiting for connection');
     store.cfg = {
       ...emptyConfig(),
       gyms: [{id: 'g' + Date.now().toString(36), name: 'My gym', ic: 'home', db: 100, eq: [...EQALL]}],
