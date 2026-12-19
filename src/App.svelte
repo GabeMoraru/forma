@@ -12,7 +12,7 @@
     sharedProfile,
     sharing,
   } from './app/friends.svelte.ts';
-  import {planSettings, settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
+  import {settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
   import {toast} from './lib/feedback.svelte.ts';
   import {saveCfg, saveSess, store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
@@ -31,17 +31,13 @@
   import Welcome from './ui/screens/Welcome.svelte';
   import {openFriends, openGuide} from './ui/sheets/index.ts';
 
-  // each week's target freezes once the account's data is in from the server (a cached copy may be stale);
-  // a week that just ended says how it went
-  // (not during first-run setup: the usual week isn't chosen yet); a change of plan settings re-judges this week
-  let planSeen = '';
+  // the weeks are kept in cfg once the account's data is in from the server (a cached copy may be stale), and again
+  // whenever the plan, a skip or the date changes; a week that just ended says how it went
+  // (not during first-run setup: the usual week isn't chosen yet)
   $effect(() => {
     if (!ui.serverData || !store.cfg.gyms || store.cfg.onboarding) return;
-    const plan = planSettings(),
-      replanned = !!planSeen && plan !== planSeen;
-    planSeen = plan;
     untrack(() => stampPlanned()).forEach((id) => saveSess(id));
-    const ended = settleWeeks(replanned);
+    const ended = settleWeeks();
     if (!ended) return;
     saveCfg();
     const last = ended.at(-1);

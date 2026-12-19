@@ -359,7 +359,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Earn XP',
         points: [
-          `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest.`,
+          `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest. Left and right make one set.`,
           `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged.`,
           `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
         ],
@@ -368,6 +368,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'Streak',
         points: [
           `Train ${WEEK_TARGET} days a week (fewer if your schedule allows fewer). No target on off weeks.`,
+          'Change your plan mid-week and the target follows the days left.',
           `Each week on target: +${Math.round(STREAK_STEP * 100)}% XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
           `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Silent misses reset it.`,
         ],
