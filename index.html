@@ -16,7 +16,22 @@
     <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
-    <!-- the Home Screen app's launch screen, one per iPhone screen size (points, 3x); without one iOS shows white -->
+    <!-- the Home Screen app's launch screen, one per iPhone screen size (points; @2x for 2x screens, else 3x); without one iOS shows white -->
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)"
+      href="/splash/320x568@2x.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)"
+      href="/splash/375x667@2x.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)"
+      href="/splash/375x812.png"
+    />
     <link
       rel="apple-touch-startup-image"
       media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)"
@@ -31,6 +46,21 @@
       rel="apple-touch-startup-image"
       media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)"
       href="/splash/402x874.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)"
+      href="/splash/414x736.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)"
+      href="/splash/414x896@2x.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)"
+      href="/splash/414x896.png"
     />
     <link
       rel="apple-touch-startup-image"
