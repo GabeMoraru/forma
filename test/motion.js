@@ -163,24 +163,28 @@ const shots = process.env.SHOTS;
                 transform: getComputedStyle(panel).transform,
                 animations: panel.getAnimations().filter((a) => a.playState === 'running').length,
               });
-              // synthetic touches (WebKit has no Touch constructor); SheetHost reads touches[0] and timeStamp
-              const touch = (el, type, x, y) => {
+              // synthetic touches (WebKit has no Touch constructor); SheetHost reads touches[0] and timeStamp.
+              // timeStamp is set from the planned schedule: a loaded CI runner can delay timers past SheetHost's
+              // 80ms release cutoff, which would turn a flick into a slow drag
+              const touch = (el, type, x, y, timeStampMs) => {
                 const e = new Event(type, {bubbles: true, cancelable: true});
                 Object.defineProperty(e, 'touches', {value: type === 'touchend' ? [] : [{clientX: x, clientY: y}]});
+                Object.defineProperty(e, 'timeStamp', {value: timeStampMs});
                 el.dispatchEvent(e);
               };
               window.dragSheet = async (dy, steps, stepMs) => {
                 const head = panel.querySelector('.sheetHead'),
                   r = head.getBoundingClientRect(),
                   x = r.left + 30,
-                  y = r.top + 10;
-                touch(head, 'touchstart', x, y);
+                  y = r.top + 10,
+                  startTimeMs = performance.now();
+                touch(head, 'touchstart', x, y, startTimeMs);
                 for (let i = 1; i <= steps; i++) {
                   await new Promise((done) => setTimeout(done, stepMs));
-                  touch(head, 'touchmove', x, y + (dy * i) / steps);
+                  touch(head, 'touchmove', x, y + (dy * i) / steps, startTimeMs + i * stepMs);
                 }
                 await new Promise((done) => requestAnimationFrame(done));
-                touch(head, 'touchend', x, y + dy);
+                touch(head, 'touchend', x, y + dy, startTimeMs + steps * stepMs + 16);
               };
             });
             const sheetState = () => p.evaluate(() => window.sheetState());
