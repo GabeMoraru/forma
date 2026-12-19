@@ -93,10 +93,13 @@ export default function fakeFirebase(seed = {}) {
       if (!mayRead(path)) return fail('permission-denied');
       return Promise.resolve(docs[path] ?? null);
     },
-    listDocuments(path) {
+    listDocuments(path, newestFirst) {
       if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers|requests)$`).test(path))
         return fail('permission-denied');
-      return Promise.resolve(snapshot(path).docs);
+      const all = snapshot(path).docs;
+      if (!newestFirst) return Promise.resolve(all);
+      const value = (d) => d.data()[newestFirst.byField];
+      return Promise.resolve(all.sort((a, b) => value(b) - value(a)).slice(0, newestFirst.maxDocuments));
     },
     deleteDocument(path) {
       if (!mayDelete(path)) return fail('permission-denied');
@@ -137,12 +140,13 @@ export default function fakeFirebase(seed = {}) {
   function mayWrite(path, v, after) {
     const me = current?.uid;
     if (!me) return false;
-    if (path.startsWith('data/users/' + me + '/')) return true;
+    if (path.startsWith('data/users/' + me + '/')) return path.length - ('data/users/' + me + '/').length <= 64;
     if (path === 'share/' + me) return typeof v.j === 'string' && v.j.length < 20000;
     const handle = /^handles\/(.+)$/.exec(path);
     if (handle)
       return (
         /^[a-z][a-z0-9_]{2,19}$/.test(handle[1]) &&
+        !['forma', 'liftforma', 'admin', 'support', 'official'].includes(handle[1]) &&
         (!docs[path] || docs[path].uid === me) &&
         keysOnly(v, ['uid', 'name']) &&
         v.uid === me &&

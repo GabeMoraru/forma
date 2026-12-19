@@ -13,6 +13,11 @@ export interface CollectionSnapshot {
   metadata: {fromCache: boolean};
   docs: SnapshotDoc[];
 }
+/** a collection read from the highest value of byField down, at most maxDocuments */
+export interface NewestFirst {
+  byField: string;
+  maxDocuments: number;
+}
 /** one write of a batch: a document set or deleted */
 export type BatchWrite = {path: string; set: Record<string, unknown>} | {path: string; delete: true};
 export interface SyncBackend {
@@ -31,7 +36,8 @@ export interface SyncBackend {
   setDocument(path: string, value: Record<string, unknown>): Promise<void>;
   /** null when it does not exist; rejects when the rules refuse it */
   getDocument(path: string): Promise<unknown>;
-  listDocuments(path: string): Promise<SnapshotDoc[]>;
+  /** every document of a collection, or with newestFirst only the newest few by a number field */
+  listDocuments(path: string, newestFirst?: NewestFirst): Promise<SnapshotDoc[]>;
   deleteDocument(path: string): Promise<void>;
   /** all of them or none; the rules judge each one seeing the others done (getAfter) */
   writeBatch(writes: BatchWrite[]): Promise<void>;

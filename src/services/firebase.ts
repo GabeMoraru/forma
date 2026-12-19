@@ -19,9 +19,12 @@ import {
   getDoc,
   getDocs,
   initializeFirestore,
+  limit,
   onSnapshot,
+  orderBy,
   persistentLocalCache,
   persistentMultipleTabManager,
+  query,
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
@@ -58,7 +61,14 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
       const snapshot = await getDoc(doc(firestore, path));
       return snapshot.exists() ? snapshot.data() : null;
     },
-    listDocuments: async (path) => (await getDocs(collection(firestore, path))).docs,
+    listDocuments: async (path, newestFirst) =>
+      (
+        await getDocs(
+          newestFirst
+            ? query(collection(firestore, path), orderBy(newestFirst.byField, 'desc'), limit(newestFirst.maxDocuments))
+            : collection(firestore, path),
+        )
+      ).docs,
     deleteDocument: (path) => deleteDoc(doc(firestore, path)),
     writeBatch: (writes) => {
       const batch = writeBatch(firestore);
