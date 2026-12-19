@@ -8,6 +8,7 @@
   import {
     checkCheers,
     checkRequests,
+    cheerName,
     cheers,
     friends,
     loadFriends,
@@ -15,12 +16,12 @@
     myHandle,
     setSharing,
     shareHandle,
-    shareName,
     sharedProfile,
     sharing,
     streakOf,
     weekXpOf,
   } from '../../app/friends.svelte.ts';
+  import {ui} from '../../app/ui.svelte.ts';
   import {reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
   import {grow, pulse, reveal, rise} from '../motion.ts';
@@ -39,8 +40,8 @@
     checkCheers().then(markCheersSeen);
   }
   onMount(() => {
-    // opening Friends answers the "Train with friends" card on Today
-    if (!store.cfg.share) {
+    // opening Friends answers the "Train with friends" card on Today (saved over the server's settings, not a cached copy)
+    if (!store.cfg.share && ui.serverData) {
       store.cfg.share = {};
       saveCfg();
     }
@@ -52,9 +53,12 @@
     if ((await setSharing(on)) && on) load();
     busy = false;
   }
-  // you and your friends, by XP this week
+  // you and your friends, by XP this week; you are "You" until you pick a username
   const board = $derived(
-    [{uid: '', name: shareName(), profile: sharedProfile(), me: true}, ...friends.list.map((f) => ({...f, me: false}))]
+    [
+      {uid: '', name: myHandle() || 'You', profile: sharedProfile(), me: true},
+      ...friends.list.map((f) => ({...f, me: false})),
+    ]
       .map((entry) => ({...entry, xp: entry.me ? (entry.profile?.weekXp ?? 0) : weekXpOf(entry.profile)}))
       .sort((a, b) => b.xp - a.xp || +b.me - +a.me),
   );
@@ -66,7 +70,7 @@
   <span class="rank" use:pulse={i}>{i + 1}</span>
   <span class="avatar" aria-hidden="true">{initial(entry.name)}</span>
   <span class="name">
-    {entry.name}{#if entry.me}<em>&nbsp;(you)</em>{/if}
+    {entry.name}{#if entry.me && myHandle()}<em>&nbsp;(you)</em>{/if}
     <small>
       {entry.profile
         ? `Level ${entry.profile.level}` + (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')
@@ -147,7 +151,7 @@
       <ul class="cheerList" use:reveal>
         {#each cheers.list.slice(0, 6) as c (c.from + c.session)}
           <li>
-            <Icon name="heart" size={16} /><span><b>{c.name}</b> cheered your {c.label}</span><small>
+            <Icon name="heart" size={16} /><span><b>{cheerName(c)}</b> cheered your {c.label}</span><small>
               {weekdayAndDayOfMonth(dateKey(new Date(c.at)))}
             </small>
           </li>

@@ -36,8 +36,10 @@
       confirmRemove = true;
       return;
     }
+    // the name before it goes: removing takes them off the list
+    const removedName = friend?.name || 'Friend';
     if (await removeFriend(uid)) {
-      toast(`${friend?.name || 'Friend'} removed`);
+      toast(`${removedName} removed`);
       openFriends('back');
     }
   }

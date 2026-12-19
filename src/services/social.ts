@@ -7,6 +7,7 @@
    handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed; name repeats
                                    the username (older ones hold the name their owner chose before)
    handleOf/<uid>                  {handle}: the one username an account holds, only it reads it */
+import {levelOf, multiplierFor, POINTS, STREAK_MAX_WEEKS, WEEK_TARGET} from '../model/points.svelte.ts';
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
 
@@ -46,11 +47,14 @@ export interface Cheer {
   at: number;
 }
 
-// firestore.rules checks the same pattern
+// firestore.rules checks the same pattern and refuses the same reserved names
 export const HANDLE_MIN = 3;
 export const HANDLE_MAX = 20;
 const HANDLE_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
-export const validHandle = (handle: string) => HANDLE_PATTERN.test(handle);
+/** usernames that would pass for the app itself: nobody may take them */
+export const RESERVED_HANDLES = ['forma', 'liftforma', 'admin', 'support', 'official'];
+export const reservedHandle = (handle: string) => RESERVED_HANDLES.includes(handle);
+export const validHandle = (handle: string) => HANDLE_PATTERN.test(handle) && !reservedHandle(handle);
 /** what was typed as a username: lower case, no @, only letters, digits and _ */
 export const normalizeHandle = (typed: string) =>
   typed
@@ -72,7 +76,7 @@ function signedIn(): {backend: Documents; uid: string} {
     backend: {
       setDocument: (path, value) => within(sync.setDocument(path, value)),
       getDocument: (path) => within(sync.getDocument(path)),
-      listDocuments: (path) => within(sync.listDocuments(path)),
+      listDocuments: (path, newestFirst) => within(sync.listDocuments(path, newestFirst)),
       deleteDocument: (path) => within(sync.deleteDocument(path)),
       writeBatch: (writes) => within(sync.writeBatch(writes)),
     },
@@ -88,7 +92,22 @@ export async function unpublishProfile() {
 }
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isText = (x: unknown): x is string => typeof x === 'string';
-/** a shared profile as another account wrote it: null unless every field has the shape the screens read */
+/** a whole number from lowest to highest */
+const clampWhole = (x: number, lowest: number, highest: number) => Math.min(highest, Math.max(lowest, Math.round(x)));
+/** far more than any planned workout holds: a shared count past it is made up */
+const MAX_SETS_PER_WORKOUT = 100;
+/** workouts a friend's profile lists (the app shares its last 5) */
+const MAX_RECENT_SHARED = 5;
+/** the most XP one day's workout can earn: every set, finishing, every set done, the week's target and a block's end,
+    at the top streak bonus (one workout a day) */
+const MAX_XP_PER_WORKOUT = Math.round(
+  (MAX_SETS_PER_WORKOUT * POINTS.set + POINTS.finish + POINTS.allSets + POINTS.week + POINTS.block) *
+    multiplierFor(STREAK_MAX_WEEKS),
+);
+/** A shared profile as another account wrote it: null unless every field has the shape the screens read. The rules
+    can't check what's inside, so what can't be true is cut back to what can: the level is the XP's, the streak no
+    longer than the best, a week's XP no more than its workouts could earn, and each workout and badge listed once
+    (the screens key them). */
 export function parseProfile(json: string): SharedProfile | null {
   let p: Partial<SharedProfile>;
   try {
@@ -117,7 +136,33 @@ export function parseProfile(json: string): SharedProfile | null {
     Array.isArray(p.badges) &&
     p.badges.every(isText) &&
     (p.handle === undefined || isText(p.handle));
-  return fine ? (p as SharedProfile) : null;
+  if (!fine) return null;
+  const shared = p as SharedProfile,
+    xp = Math.max(0, Math.round(shared.xp)),
+    best = Math.max(0, Math.round(shared.best)),
+    workoutsThisWeek = clampWhole(shared.week.done, 0, 7);
+  return {
+    ...shared,
+    xp,
+    level: levelOf(xp),
+    best,
+    streak: clampWhole(shared.streak, 0, best),
+    week: {
+      monday: shared.week.monday,
+      done: workoutsThisWeek,
+      target: clampWhole(shared.week.target, 0, WEEK_TARGET),
+    },
+    weekXp: clampWhole(shared.weekXp, 0, Math.min(xp, workoutsThisWeek * MAX_XP_PER_WORKOUT)),
+    recent: shared.recent
+      .filter((w, i) => shared.recent.findIndex((other) => other.id === w.id) === i)
+      .slice(0, MAX_RECENT_SHARED)
+      .map((w) => ({
+        ...w,
+        sets: clampWhole(w.sets, 0, MAX_SETS_PER_WORKOUT),
+        minutes: w.minutes === null ? null : clampWhole(w.minutes, 1, 24 * 60),
+      })),
+    badges: [...new Set(shared.badges)],
+  };
 }
 /** a friend's profile; null while they don't share (or the rules refuse it, or it is malformed) */
 export async function readProfile(friendUid: string): Promise<SharedProfile | null> {
@@ -135,6 +180,13 @@ export async function lookUpHandle(handle: string): Promise<Person | null> {
   const {backend} = signedIn();
   const found = (await backend.getDocument('handles/' + handle)) as {uid?: string} | null;
   return found?.uid ? {uid: found.uid, handle} : null;
+}
+/** Older usernames also hold the name their owner chose before, readable by anyone who looks the username up: it
+    becomes the username. */
+export async function tidyHandleName(handle: string) {
+  const {backend, uid} = signedIn();
+  const held = (await backend.getDocument('handles/' + handle)) as {uid?: unknown; name?: unknown} | null;
+  if (held?.uid === uid && held.name !== handle) await backend.setDocument('handles/' + handle, {uid, name: handle});
 }
 export class HandleTaken extends Error {}
 /** the username this account holds, as the server has it (another device may have changed it) */
@@ -187,10 +239,15 @@ export async function requestFrom(them: string): Promise<FriendRequest | null> {
     ? {uid: them, handle: String(r.handle ?? ''), at: Number(r.at)}
     : null;
 }
-/** whether a request you sent is still waiting */
+/** whether a request you sent is still waiting; one too old to accept is taken back */
 export async function requestWaiting(to: string): Promise<boolean> {
-  const {backend, uid} = signedIn();
-  return !!(await backend.getDocument(`share/${to}/requests/${uid}`));
+  const {backend, uid} = signedIn(),
+    path = `share/${to}/requests/${uid}`,
+    sent = (await backend.getDocument(path)) as {at?: unknown} | null;
+  if (!sent) return false;
+  if (Number(sent.at) >= Date.now() - REQUEST_DAYS * 864e5) return true;
+  await backend.deleteDocument(path);
+  return false;
 }
 export async function cancelRequest(to: string) {
   const {backend, uid} = signedIn();
@@ -241,14 +298,14 @@ export async function listFriends(): Promise<Friend[]> {
     name: String((d.data() as {name?: unknown}).name ?? ''),
   }));
 }
-/** Both sides go, and any request between you: coming back takes a new request. */
+/** Both sides go, and any request between you, in one batch: coming back takes a new request. */
 export async function removeFriend(friendUid: string) {
   const {backend, uid} = signedIn();
-  await Promise.all([
-    backend.deleteDocument(`share/${uid}/friends/${friendUid}`),
-    backend.deleteDocument(`share/${friendUid}/friends/${uid}`),
-    backend.deleteDocument(`share/${uid}/requests/${friendUid}`),
-    backend.deleteDocument(`share/${friendUid}/requests/${uid}`),
+  await backend.writeBatch([
+    {path: `share/${uid}/friends/${friendUid}`, delete: true},
+    {path: `share/${friendUid}/friends/${uid}`, delete: true},
+    {path: `share/${uid}/requests/${friendUid}`, delete: true},
+    {path: `share/${friendUid}/requests/${uid}`, delete: true},
   ]);
 }
 
@@ -269,11 +326,14 @@ export async function stillFriendOf(friendUid: string): Promise<boolean> {
   return !!(await backend.getDocument(`share/${friendUid}/friends/${uid}`).catch(() => null));
 }
 const CHEERS_KEPT_DAYS = 30;
-/** Cheers received, newest first. A time ahead of this clock reads as now; cheers older than a month are cleared. */
+/** cheers read at a time: the screens show far fewer */
+const CHEERS_READ = 50;
+/** The newest cheers received, newest first. A time ahead of this clock reads as now; cheers older than a month are
+    cleared. */
 export async function listCheers(): Promise<Cheer[]> {
   const {backend, uid} = signedIn(),
     now = Date.now(),
-    docs = await backend.listDocuments(`share/${uid}/cheers`),
+    docs = await backend.listDocuments(`share/${uid}/cheers`, {byField: 'at', maxDocuments: CHEERS_READ}),
     old = docs.filter((d) => (d.data() as Cheer).at < now - CHEERS_KEPT_DAYS * 864e5);
   old.forEach((d) => backend.deleteDocument(`share/${uid}/cheers/${d.id}`).catch(() => {}));
   return docs
