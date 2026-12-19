@@ -1,6 +1,6 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
 import {fmtL} from '../lib/format.ts';
-import {BASE, EX, ORDER, STEP, TPL, rirLabel} from './data.ts';
+import {BASE, EX, MUSC, ORDER, STEP, TPL, rirLabel} from './data.ts';
 import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {
@@ -26,9 +26,11 @@ const candidates = (x: SlotExercise, g?: string): string[] =>
   typeof x === 'string' ? [x] : Array.isArray(x) ? x : [g ? x[g] : '', ...Object.values(x)].filter(Boolean);
 /** a slot's first-choice exercise */
 export const primaryExercise = (sl: Slot) => candidates(sl.ex)[0];
-const hasEq = (G: Gym, r: string | string[]) => (Array.isArray(r) ? r.some((x) => G.eq.includes(x)) : G.eq.includes(r));
-const avail = (ex: string, G: Gym) => (EX[ex].q || []).every((r) => hasEq(G, r));
-function fillIn(x: string, G: Gym, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
+type Equipped = Pick<Gym, 'eq'>;
+const hasEq = (G: Equipped, r: string | string[]) =>
+  Array.isArray(r) ? r.some((x) => G.eq.includes(x)) : G.eq.includes(r);
+const avail = (ex: string, G: Equipped) => (EX[ex].q || []).every((r) => hasEq(G, r));
+function fillIn(x: string, G: Equipped, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
   const e = EX[x],
     pool = [...(ROLEX[ROLEOF[x]] || []), ...Object.keys(EX).filter((k) => EX[k].g === e.g)],
     ok = (k: string) => !used.has(k) && avail(k, G) && !!EX[k].c === !!e.c;
@@ -50,7 +52,8 @@ function dayEx(slots: Slot[], g: string, avoid?: Set<string | null> | null): (st
 }
 /* Each workout has one version per gym: what that gym's equipment allows. Fill-ins avoid what the previous block used
  at the same gym, so variation between mesocycles holds at every gym. A block's versions freeze on its first session;
- a frozen exercise the gym can no longer do falls back to the live pick. One-off visits are never frozen. */
+ a frozen exercise the gym can no longer do, or one the slot now prefers less than an exercise the gym has again (a
+ machine back in order), falls back to the live pick. One-off visits are never frozen. */
 type Version = Partial<Record<TemplateId, (string | null)[]>>;
 function verLive(b: Block, g: string): Version {
   const bs = blocks(),
@@ -66,12 +69,21 @@ function computeVersion(b: Block, g: string): Version {
   let live: Version | null = null;
   const L = () => (live ??= verLive(b, g));
   if (!frozen || !G) return L();
+  // a preference ranked above the frozen pick (any, for a fill-in) that the gym has now takes the slot back
+  const outranked = (x: string, slot: Slot) => {
+    const preferences = candidates(slot.ex, g),
+      rank = preferences.indexOf(x);
+    return (rank < 0 ? preferences : preferences.slice(0, rank)).some((e) => EX[e] && avail(e, G));
+  };
   return Object.fromEntries(
     (Object.keys(b.tpl) as TemplateId[]).map((d) => {
-      const f = frozen[d] || [];
+      const f = frozen[d] || [],
+        slots = b.tpl[d].slots;
       return [
         d,
-        f.length === b.tpl[d].slots.length ? f.map((x, i) => (x && EX[x] && avail(x, G) ? x : L()[d]![i])) : L()[d],
+        f.length === slots.length
+          ? f.map((x, i) => (x && EX[x] && avail(x, G) && !outranked(x, slots[i]) ? x : L()[d]![i]))
+          : L()[d],
       ];
     }),
   ) as Version;
@@ -93,7 +105,12 @@ export function verOf(b: Block, g: string): Version {
   if (!blocks().includes(b)) return computeVersion(b, g);
   const k = b.id + '@' + g;
   let cached = versionCache.get(k);
-  if (!cached) versionCache.set(k, (cached = new CachedVersion(b.id, g)));
+  // created outside whatever component reads it first: a derived owned by a screen goes stale once that screen closes
+  if (!cached)
+    $effect.root(() => {
+      versionCache.set(k, (cached = new CachedVersion(b.id, g)));
+    });
+  if (!cached) throw new Error('version cache not created for ' + k);
   return cached.value;
 }
 /** stores block b's version at every gym; true if anything new was frozen */
@@ -165,6 +182,8 @@ export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetE
   }
   return null;
 }
+/** reps above the range a load climbs, when a weight step is too big to land in it, before the weight goes up */
+export const REP_BRIDGE = 4;
 function choose(
   S: number,
   t: number,
@@ -186,7 +205,26 @@ function choose(
     L -= step;
     r = repsAt(L);
   }
-  return {load: Math.round(L * 10) / 10, reps: Math.max(lo, Math.min(L + step > mx ? hi + 4 : hi, r)), rir: t};
+  return {
+    load: Math.round(L * 10) / 10,
+    reps: Math.max(lo, Math.min(L + step > mx ? hi + REP_BRIDGE : hi, r)),
+    rir: t,
+  };
+}
+/* The target from one logged set, its strength scaled by `factor` (today's fatigue, a push, another gym). A set with
+ no load (bodyweight) has no strength to read, so its reps carry the change at the same load. */
+function fromSet(
+  x: SetEntry,
+  factor: number,
+  t: number,
+  lo: number,
+  hi: number,
+  step: number,
+  mx: number,
+): {load: number; reps: number; rir: number} {
+  if (x.load > 0) return choose(strength(x.load, x.reps, x.rir) * factor, t, lo, hi, step, x.load, mx);
+  const reps = Math.floor((factor * (1 + 0.025 * (x.reps + x.rir)) - 1) / 0.025 - t + 1e-6);
+  return {load: 0, reps: Math.max(lo, Math.min(hi, reps)), rir: t};
 }
 const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
 const repsAdded = (n: number) => (n > 0 ? '+' + n + ' rep' + (n > 1 ? 's' : '') + ', ' : '');
@@ -204,27 +242,35 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const prior = slot.sides ? (setIdx > 1 ? todayLog[setIdx - 2] : null) : setIdx > 0 ? todayLog[setIdx - 1] : null;
   const last = prevEntry(key, setIdx, id);
   if (prior) {
-    const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
     // later sets follow today's: the one before (on this side, for a set done per side)
     return {
-      ...choose(S0, t, lo, hi, step, prior.load, mx),
+      ...fromSet(prior, 0.97, t, lo, hi, step, mx),
       why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
     };
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
-    const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : 1.025);
-    let p = choose(S0, t, lo, hi, step, last.load, mx);
+    const push = ph.acc ? 1 : 1.025;
+    let p = fromSet(last, push, t, lo, hi, step, mx);
     const was = 'Last time ' + logLabel(last) + ' · ';
     if (ph.acc) return {...p, why: was + 'easy week, no push', last};
     // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range.
     // A rep past failure (RIR +1) is not a full rep, so it doesn't count toward the top.
-    const bridge = last.reps + Math.min(0, last.rir) >= hi && p.load <= last.load;
+    const fullReps = last.reps + Math.min(0, last.rir),
+      bridge = fullReps >= hi && p.load <= last.load;
     if (bridge) {
-      const q = choose(S0, t, lo, hi, step, last.load + step, mx);
-      // a step too big to land in range (light weights): add reps above the range until it fits
-      p = q.load > last.load ? q : choose(S0, t, lo, hi + 4, step, last.load, mx);
+      const heavier = last.load + step,
+        q =
+          last.load > 0 ? choose(strength(last.load, last.reps, last.rir) * push, t, lo, hi, step, heavier, mx) : null;
+      // a step too big to land in range (light weights, or none yet): add reps above the range, then take the step
+      // from the bottom of the range
+      p =
+        q && q.load > last.load
+          ? q
+          : fullReps >= hi + REP_BRIDGE && heavier <= mx
+            ? {load: heavier, reps: lo, rir: t}
+            : fromSet(last, push, t, lo, hi + REP_BRIDGE, step, mx);
     }
     let why =
       p.load > last.load
@@ -232,7 +278,9 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
         : p.load < last.load
           ? was + 'too heavy, go lighter'
           : bridge && p.reps > hi
-            ? was + repsAdded(p.reps - last.reps) + 'weight step too big'
+            ? was +
+              repsAdded(p.reps - last.reps) +
+              (last.load > 0 ? 'weight step too big (Machine setup sets it)' : 'reps first')
             : was + 'beat it';
     if (t < last.rir && p.load === last.load && p.reps <= hi) why = was + 'harder RIR target this week';
     return {...p, why, last};
@@ -246,7 +294,7 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
     if (src) {
       const x = src.e.sets[setIdx] || src.e.sets[0];
       return {
-        ...choose(strength(x.load, x.reps, x.rir) * 0.9, t, lo, hi, step, x.load, mx),
+        ...fromSet(x, 0.9, t, lo, hi, step, mx),
         why: 'Estimate: 10% under ' + gymName(src.id),
       };
     }
@@ -437,7 +485,7 @@ const REG: Record<string, string> = {
   preach: 'short head',
   preachU: 'short head',
   elbowDB: 'short head',
-  cableCurl: 'long head',
+  cableCurl: 'both heads',
   inclineCurl: 'long head',
   dbcurl: 'both heads',
   curlSL: 'lengthened',
@@ -475,6 +523,22 @@ function pickPair(r: string, used: Set<string>): [string, string] {
     }),
   );
   return best;
+}
+/** muscle groups no planned exercise can train with this equipment: every option of every role for them, and its
+ same-muscle fill-in, needs something missing (as `dayEx` drops it). A compound leg press, squat or hack squat takes
+ the adductor set, so it covers adductors. */
+export function untrainedGroups(equipment: string[]): MuscleGroup[] {
+  const G: Equipped = {eq: equipment},
+    trained = new Set<MuscleGroup>();
+  for (const [role, options] of Object.entries(POOL))
+    for (const option of options) {
+      const preferences = optEx(option);
+      if (preferences.some((e) => avail(e, G)) || fillIn(preferences[0], G, new Set())) {
+        trained.add(EX[preferences[0]].g);
+        if (role === 'quadC') trained.add('adductors');
+      }
+    }
+  return (Object.keys(MUSC) as MuscleGroup[]).filter((group) => !trained.has(group));
 }
 /** a generated block's four workouts, focused on f1 (primary) and f2 (secondary), varied from the previous block */
 export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates): Templates {

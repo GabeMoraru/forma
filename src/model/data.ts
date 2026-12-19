@@ -141,7 +141,7 @@ export const EX: Record<string, Exercise> = {
     g: 'biceps',
     n: 'Bilateral machine preacher curl',
     eq: 'stack',
-    m: 'Biceps, brachioradialis',
+    m: 'Biceps, brachialis',
     tempo: '2000',
   },
   dbcurl: {g: 'biceps', n: 'Standing alternating DB curl', eq: 'db', m: 'Biceps', tempo: '2000'},
@@ -175,7 +175,7 @@ export const EX: Record<string, Exercise> = {
   },
   legext: {g: 'quads', n: 'Bilateral leg extension', eq: 'stack', m: 'Quads', tempo: '2000'},
   legextU: {g: 'quads', n: 'Unilateral leg extension', eq: 'stack', m: 'Quads', tempo: '2000', uni: 1},
-  curlS: {g: 'hams', n: 'Seated leg curl (leaned back)', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
+  curlS: {g: 'hams', n: 'Seated leg curl (lean forward)', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
   curlL: {g: 'hams', n: 'Lying leg curl', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
   legpress: {c: 1, g: 'quads', n: 'Machine leg press (slow)', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
   adduct: {g: 'adductors', n: 'Seated adduction machine', eq: 'stack', m: 'Adductors', tempo: '4100'},
@@ -220,7 +220,7 @@ export const EX: Record<string, Exercise> = {
     uni: 1,
   },
   crossExt: {g: 'triceps', n: 'Cable cross-body extension', eq: 'cable', m: 'Triceps', tempo: '2000', uni: 1},
-  cableCurl: {g: 'biceps', n: 'Standing face-forward cable curl', eq: 'cable', m: 'Biceps (long head)', tempo: '2000'},
+  cableCurl: {g: 'biceps', n: 'Standing face-forward cable curl', eq: 'cable', m: 'Biceps', tempo: '2000'},
   toepressB: {g: 'calves', n: 'Bilateral toe press (leg press, straight leg)', eq: 'plate', m: 'Calves', tempo: '4100'},
   smithSquat: {c: 1, g: 'quads', n: 'Smith machine squat (feet forward)', eq: 'smith', m: 'Quads', tempo: '3000'},
   uniPecFly: {g: 'chest', n: 'Seated unilateral pec fly machine', eq: 'stack', m: 'Chest', tempo: '3100', uni: 1},
@@ -266,8 +266,10 @@ export const EX: Record<string, Exercise> = {
   pushEZ: {g: 'triceps', n: 'Standing EZ-bar pushdown', eq: 'cable', m: 'Triceps', tempo: '2000'},
 };
 // equipment each exercise needs; an inner array means any one of them
+// FLAT: an adjustable bench, or the flat bench press station's bench
 const LP = ['legpress', 'lpPlate'],
-  CBL = ['cable', 'cable2'];
+  CBL = ['cable', 'cable2'],
+  FLAT = ['bench', 'bbBench'];
 Object.entries<Requirement[]>({
   pecfly: ['pecdeck'],
   uniPecFly: ['pecdeck'],
@@ -282,7 +284,7 @@ Object.entries<Requirement[]>({
   latC: [CBL],
   revcurl: [CBL],
   crunchC: [CBL],
-  wrist: ['db', 'bench'],
+  wrist: ['db', FLAT],
   cableFly: ['cable2'],
   uniPull: [CBL],
   cableRear: [CBL],
@@ -298,7 +300,7 @@ Object.entries<Requirement[]>({
   latDB: ['db', 'bench'],
   elbowDB: ['db', 'bench'],
   inclineCurl: ['db', 'bench'],
-  dbBench: ['db', 'bench'],
+  dbBench: ['db', FLAT],
   inclineDB: ['db', 'bench'],
   pulldown: ['pulldown'],
   pulldownN: ['pulldown'],
@@ -313,7 +315,7 @@ Object.entries<Requirement[]>({
   plateLP: ['lpPlate'],
   hack: ['hack'],
   adduct: ['adduct'],
-  neck: ['bench'],
+  neck: [FLAT],
   convpress: ['convpress'],
   smithInc: ['smith', 'bench'],
   smithShrug: ['smith'],

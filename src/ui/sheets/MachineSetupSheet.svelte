@@ -1,8 +1,10 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
+  import {EX} from '../../model/data.ts';
   import {stepOf} from '../../model/select.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
+  import {DEMO} from '../demo/form.ts';
   import {SETUP_LABELS} from './setupLabels.ts';
 
   let {station, back}: {station: string; back?: () => void} = $props();
@@ -15,7 +17,25 @@
     Handle: 'e.g. Rope',
     Other: 'e.g. Feet high',
   };
-  const fields = $derived({Seat: '', Back: '', Pad: '', Cable: '', Handle: '', Other: '', ...store.cfg.setup[station]});
+  // only the settings this station has (from its demo's setup), plus any saved before
+  const settingsOfStation = $derived.by(() => {
+    const exercise = station.split('@')[0],
+      spec = DEMO[exercise],
+      machine = EX[exercise].eq === 'stack' || EX[exercise].eq === 'plate',
+      cable = !!spec?.cable || EX[exercise].eq === 'cable';
+    if (!spec) return ['Seat', 'Back', 'Pad', 'Cable', 'Handle', 'Other'];
+    return [
+      ...(spec.seat ? ['Seat'] : []),
+      ...(spec.back ? ['Back'] : []),
+      ...(machine || spec.chest ? ['Pad'] : []),
+      ...(cable ? ['Cable', 'Handle'] : []),
+      'Other',
+    ];
+  });
+  const fields = $derived({
+    ...Object.fromEntries(settingsOfStation.map((field) => [field, ''])),
+    ...store.cfg.setup[station],
+  });
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
