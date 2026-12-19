@@ -32,13 +32,14 @@ jobs:
           retention-days: 1
   test:
     runs-on: ubuntu-latest
-    # test files split over three runners (node --test-shard); CPU is the limit (test/support/app.js)
+    # test files split over four runners (node --test-shard); CPU is the limit (test/support/app.js): a runner has 4 vCPUs,
+    # so 3 files at a time (local `npm test` runs 6); the slowest, taps.js (~3 min), then shares its runner with light files
     strategy:
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/playwright
       # npm test, one shard of it
-      - run: node --test --test-global-setup=test/support/setup.js --test-concurrency=6 --test-shard=${{ matrix.shard }}/3 "test/*.js"
+      - run: node --test --test-global-setup=test/support/setup.js --test-concurrency=3 --test-shard=${{ matrix.shard }}/4 "test/*.js"
