@@ -2,7 +2,7 @@
   import {tick} from 'svelte';
   import type {Action} from 'svelte/action';
   import {cubicOut} from 'svelte/easing';
-  import {slide} from 'svelte/transition';
+  import {fade, slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
   import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
@@ -187,6 +187,9 @@
   {@const L = ui.draft[id + 'L'] ?? done?.load ?? p.load ?? ''}
   {@const R = ui.draft[id + 'R'] ?? done?.reps ?? p.reps}
   {@const rv = ui.draft[id + 'I'] ?? done?.rir}
+  {@const restHere = !!rest && rest.page === pageIndex}
+  {@const gated = resting && restHere && !done}
+  {@const restLeft = rest?.ends_at && !rest.finished ? Math.max(0, rest.ends_at - now) : 0}
   {@const count = totalLogged(s)}
   {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
@@ -293,6 +296,7 @@
       moving_on = !at.done && remaining >= 0;
     const past_failure = rir === PAST_FAILURE;
     let rest_seconds: number | null = null,
+      rest_page = at.page,
       headline = 'All sets logged';
     if (at.done) {
       // an update leaves a running rest alone; if the rest follows this very set, it follows the updated entry
@@ -303,7 +307,8 @@
       // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
       const here = [...at.seq.slice(at.pos + 1), ...at.seq.slice(0, at.pos)].find((x) => !isLogged(x)),
         following = pages.findIndex((q, n) => n > at.page && pageLeft(q));
-      move(here ? at.page : following < 0 ? remaining : following, here ? at.seq.indexOf(here) : undefined, at.ei);
+      rest_page = here ? at.page : following < 0 ? remaining : following;
+      move(rest_page, here ? at.seq.indexOf(here) : undefined, at.ei);
       // a superset's A goes straight to B; everything else rests
       const straightToPartner = at.pair && here && here.e !== at.ei && at.ei === 0;
       // between the two sides of a set: that exercise's own rest, even inside a superset
@@ -318,6 +323,7 @@
         headline,
         nothing_left_to_log: !moving_on,
         logged: {slot: slotKey, k: at.k, ts: entry.ts as number},
+        page: rest_page,
       });
     toast(
       past_failure
@@ -376,7 +382,20 @@
     <button class="round" id="back" aria-label="Back to Today" onclick={() => goTo('today')}>
       <Icon name="left" />
     </button>
-    <span id="dayName">{templatesOf(s)[s.tpl].name}</span><button
+    <!-- away from the screen the rest leads into, its countdown rides in the header; a tap goes back -->
+    <span class="sbarMid">
+      {#if resting && rest && !restHere}
+        <button id="restChip" transition:fade={{duration: 150}} onclick={() => move(rest.page)}>
+          {@render restRing(rest.ends_at!, rest.total_ms)}<b>{timeLabel(Math.ceil(restLeft / 1000))}</b><span
+            class="visuallyHidden"
+          >
+            rest: back to the next set
+          </span>
+        </button>
+      {:else}
+        <span id="dayName" transition:fade={{duration: 150}}>{templatesOf(s)[s.tpl].name}</span>
+      {/if}
+    </span><button
       class="text"
       id="finish"
       onclick={() => {
@@ -498,7 +517,7 @@
           </div>
         {/if}
         <div id="entry">
-          <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
+          <div class={['setFields', gated && 'gated']} inert={gated}>
             <div class="steps">
               {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
             </div>
@@ -527,8 +546,7 @@
               {/each}
             </div>
           </div>
-          {#if rest}
-            {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
+          {#if rest && restHere}
             <div
               id="rest"
               class={['restBar', rest.finished && 'done', !rest.ends_at && 'go']}
@@ -541,20 +559,7 @@
                   ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
             >
               {#if rest.ends_at}
-                <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
-                  <circle cx="22" cy="22" r="19" />
-                  {#key ringSync}
-                    <circle
-                      class="drain"
-                      cx="22"
-                      cy="22"
-                      r="19"
-                      pathLength="1"
-                      style:animation-duration="{rest.total_ms}ms"
-                      style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
-                    />
-                  {/key}
-                </svg>
+                {@render restRing(rest.ends_at, rest.total_ms)}
               {:else}
                 <span class="restGo" aria-hidden="true">
                   <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
@@ -562,7 +567,7 @@
               {/if}
               <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
                 <b use:pulse={rest.ends_at}>
-                  {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
+                  {rest.ends_at ? timeLabel(Math.ceil(restLeft / 1000)) : rest.headline}
                 </b>
               </div>
               {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
@@ -570,10 +575,10 @@
                 </button>{/if}
             </div>
           {/if}
-          <button class="primary" id="log" disabled={resting && !done} onclick={log}>
-            {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon
-                name="check"
-              />{done ? 'Update set' : 'Log set'}{/if}
+          <button class="primary" id="log" disabled={gated} onclick={log}>
+            {#if gated}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
+                ? 'Update set'
+                : 'Log set'}{/if}
           </button>
         </div>
       </div>
@@ -617,6 +622,23 @@
       </button>
     </div>
   </article>
+
+  {#snippet restRing(ends_at: number, total_ms: number)}
+    <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="19" />
+      {#key ringSync}
+        <circle
+          class="drain"
+          cx="22"
+          cy="22"
+          r="19"
+          pathLength="1"
+          style:animation-duration="{total_ms}ms"
+          style:animation-delay="{ends_at - total_ms - Date.now()}ms"
+        />
+      {/key}
+    </svg>
+  {/snippet}
 
   {#snippet stepper(t: 'L' | 'R', label: string, value: string | number, target: number | null | undefined)}
     {@const shown = String(value).trim()}

@@ -49,6 +49,8 @@ export function restoreResume() {
   ui.draft = saved.draft;
   endRest();
   // a rest that had already run out and was folding away stays gone
-  if (saved.rest?.session_id === id && !saved.rest.finished) resumeRest(saved.rest);
+  // (saved before rests knew their screen: the screen that was open)
+  if (saved.rest?.session_id === id && !saved.rest.finished)
+    resumeRest({...saved.rest, page: saved.rest.page ?? saved.session.page});
   ui.view = 'sess';
 }

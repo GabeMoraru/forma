@@ -133,17 +133,25 @@ import open, {launch} from './support/app.js';
     await p.setViewportSize({width: 390, height: 844});
 
     // updating the logged set (back on its screen) keeps the rest running
+    // the bar belongs to the next set's screen: elsewhere the countdown rides in the header, and nothing is gated
     await tap('#prev');
     await p.waitForTimeout(400);
+    assert.equal(await p.locator('#rest').count(), 0, 'the rest bar stays on the next set’s screen');
+    assert.match(await text('#restChip b'), /^\d+:\d\d$/, 'the header shows the countdown instead');
+    assert.equal(await p.locator('#dayName').count(), 0, 'in place of the title');
+    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'another screen is not gated');
     assert.match(await text('#log'), /Update set/);
     await p.fill('#R', '6');
     await tap('#log');
     await p.waitForTimeout(300);
     assert.equal(await logged(), 1, 'an update adds no set');
     assert.match(await text('#toast'), /updated$/);
-    assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'the rest keeps running');
-    await tap('#next');
+    assert.match(await text('#restChip b'), /^\d+:\d\d$/, 'the rest keeps running');
+    // the chip goes back to the next set
+    await tap('#restChip');
     await p.waitForTimeout(400);
+    assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'back on the next set’s screen: the bar');
+    assert.equal(await p.locator('#restChip').count(), 0, 'and the chip gives way to the title');
 
     // Skip ends the rest and unlocks the next set
     await tap('#restSkip');
