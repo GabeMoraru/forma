@@ -106,7 +106,7 @@ group('bbBench dbBench', 'press', [57, 21], 'S', 'G', 'Mid chest', {
 });
 group('shoulderPress', 'over', [8, 5], 'S', 'G', 'Soft elbows', {seat: 1, back: 1, t: -8});
 group('pecfly uniPecFly', 'fly', [6, 57], 'S', 'G', 'Midline', {seat: 1, back: 1, grip: 'up', gripView: [62, 14]});
-group('cableFly', 'fly', [36, 8], 'S', 'G', 'Chest', {cable: 'Knee height', grip: 'sup'});
+group('cableFly', 'fly', [36, 8], 'S', 'G', 'Chest', {cable: 'Knee height', grip: 'neu'});
 group('revFly', 'fly', [150, 32], 'S', 'G', 'Shoulder line', {seat: 1, chest: 1, grip: 'down', gripView: [150, 45]});
 group('cableRear', 'fly', [174, 48], 'S', 'G', '75°', {cable: 'Shoulder', grip: 'up'});
 group('rowH', 'row', [89, 10], 'S', 'E', '90°', {t: 50, chest: 1, alt: [180, 50]});
