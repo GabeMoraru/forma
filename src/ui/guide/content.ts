@@ -287,6 +287,7 @@ export const GUIDE: GuideSection[] = [
           'Exercises are picked from each gym’s equipment, and stay fixed there for the whole block.',
           'Missing a machine? A same-muscle fill-in takes its place.',
           'Nothing fits a muscle? Its exercises drop. The gym’s page lists those muscles.',
+          'A workout with nothing left at that gym is skipped there.',
         ],
       },
       {
