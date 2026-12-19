@@ -1167,6 +1167,40 @@ details[open] ol {
   font-weight: 550;
   letter-spacing: -0.025em;
 }
+/* the title and, away from the rest's screen, the rest chip share one spot and cross-fade */
+.sbarMid {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.sbarMid > * {
+  grid-area: 1 / 1;
+}
+#restChip {
+  gap: 7px;
+  padding: 0 14px 0 8px;
+  border-radius: 22px;
+  background: var(--surface-deep);
+  box-shadow: inset 0 0 0 1px #85efd126;
+}
+#restChip:active {
+  transform: scale(0.96);
+}
+#restChip .restRing {
+  width: 24px;
+  height: 24px;
+}
+#restChip .restRing circle {
+  stroke-width: 6;
+}
+#restChip b {
+  font:
+    600 1rem/1 Unbounded,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  color: var(--mint);
+}
 .track {
   display: flex;
   gap: 5px;

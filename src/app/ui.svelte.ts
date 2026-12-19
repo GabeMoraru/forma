@@ -25,6 +25,8 @@ export interface RestState {
   /** true once nothing is left to log after this set (it was an update, or the last set): the bar shows a check */
   nothing_left_to_log: boolean;
   logged: LoggedSet;
+  /** the session screen the rest leads into: its bar shows there, gating that set; other screens show a header chip */
+  page: number;
 }
 
 export const ui = $state({
