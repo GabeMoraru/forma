@@ -134,6 +134,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'How many more full reps you could do when you stop.',
           'RIR 2: stop with 2 clean reps left. RIR 0: the next full rep would fail.',
+          'Most people guess high. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
           'Log it honestly. The next target is built on it.',
         ],
       },

@@ -508,9 +508,7 @@
             <div class="fieldRow">
               <span class="fieldLabel" id="rirLabel">RIR</span>
               <span class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-                {rv == null
-                  ? 'Gun to your head, how many more?'
-                  : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+                {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
               </span>
             </div>
             <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>
