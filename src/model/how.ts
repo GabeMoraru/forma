@@ -46,7 +46,7 @@ export const HOW: Record<string, FormNotes> = {
     d: ['Elbows out in a Y, deep stretch behind the head', 'Lock out fully overhead'],
   },
   preacher: {
-    w: 'Brachioradialis, biceps · brachialis',
+    w: 'Biceps · brachialis',
     s: ['Align elbows with the machine pivot', 'Armpits tight on the pad'],
     d: ['Curl to about 90°, a little past is fine', 'Lower to straight or nearly straight arms'],
   },
@@ -102,7 +102,7 @@ export const HOW: Record<string, FormNotes> = {
   },
   curlS: {
     w: 'Hamstrings',
-    s: ['Lean back; feet turned out slightly'],
+    s: ['Lean slightly forward; feet turned out slightly'],
     d: ['Toes pointed up', 'Curl to 90°, control the way back'],
   },
   curlL: {

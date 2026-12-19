@@ -1,6 +1,7 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
 import {LEN, LONG_REST_SECONDS, REST_SECONDS, UNILATERAL_REST_SECONDS} from '../../model/plan.svelte.ts';
+import {REP_BRIDGE} from '../../model/select.svelte.ts';
 import {POINTS, SKIPS_EXCUSED, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
 
 export interface GuidePart {
@@ -78,8 +79,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Effort',
         points: [
-          'RIR starts at 1-2 and reaches 0 near the end of the block.',
-          'Free-weight compounds stop at 0-1: failure there costs too much fatigue.',
+          'RIR starts at 2 and reaches 0 near the end of the block.',
+          'Free-weight and Smith compounds stop at 0-1: failure there costs too much fatigue.',
         ],
       },
       {
@@ -188,6 +189,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'Reps climb until you reach the top of the range.',
           'Then the weight goes up and the reps drop back.',
+          `Light weights: reps go up to ${REP_BRIDGE} past the range, then the weight goes up.`,
           'Your last session shows next to each set.',
         ],
       },
@@ -284,6 +286,7 @@ export const GUIDE: GuideSection[] = [
           'Each gym keeps its own history and targets.',
           'Exercises are picked from each gym’s equipment, and stay fixed there for the whole block.',
           'Missing a machine? A same-muscle fill-in takes its place.',
+          'Nothing fits a muscle? Its exercises drop. The gym’s page lists those muscles.',
         ],
       },
       {
@@ -402,7 +405,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Planning',
         points: [
-          `Block: ${LEN} weeks of training with one focus.`,
+          `Block: ${LEN} weeks of training with its own focus muscles.`,
           'Easy week: the first week of a block, lighter.',
           'Off week: a week with no lifting between blocks.',
           'Focus: the muscles a block favors.',

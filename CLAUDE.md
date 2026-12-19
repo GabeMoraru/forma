@@ -9,7 +9,7 @@ Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both)
 ## State and UI
 
 - `store` (`model/store.svelte.ts`) = `{cfg, sess}` deep `$state`. Mutate in place, then `saveCfg()` / `saveSess(id)`. Persisted shapes: `model/types.ts`. Old saves migrate in `norm()`.
-- Runes only in `.svelte` / `.svelte.ts`. Never write state inside a `$derived` or template. Model caches are module-level `$derived`.
+- Runes only in `.svelte` / `.svelte.ts`. Never write state inside a `$derived` or template. Model caches are module-level `$derived` (or made in `$effect.root`: a derived first read by a screen dies with it).
 - Unsaved UI state: `ui` (`app/ui.svelte.ts`). Date: `lib/clock.svelte.ts` (reactive).
 - Today↔Session is a View Transition (`goTo`): `ui.view` changes a frame later.
 - Sheets: `openSheet(title, Component, props, {arrival, onClose})`. Rest timer: `startRest`/`endRest` (`app/session.ts`); its bar shows the logged set (no Undo; updating a set keeps the rest running). While it runs the next set's fields are inert and Log set is disabled (Skip ends it early; no added time). iOS pauses a hidden app: timing reads `Date.now()` against `ends_at` and is measured again on `visibilitychange`; `ui.rest` is plain data so `app/resume.svelte.ts` can save the open workout (screen, drafts, rest) when hidden and reopen it after iOS closes the app. No vibration (iOS has none).

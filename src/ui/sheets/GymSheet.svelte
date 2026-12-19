@@ -3,11 +3,12 @@
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
-  import {EQALL} from '../../model/data.ts';
+  import {EQALL, MUSC} from '../../model/data.ts';
+  import {untrainedGroups} from '../../model/select.svelte.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
-  import {pulse} from '../motion.ts';
+  import {grow, pulse} from '../motion.ts';
   import EquipmentChecks from '../parts/EquipmentChecks.svelte';
   import RemoveGymSheet from './RemoveGymSheet.svelte';
 
@@ -25,8 +26,20 @@
   let iconButton: HTMLButtonElement;
   let form: HTMLFormElement;
   let all = $state(true);
+  let equipment = $state([...gym.eq]);
+  // muscles this equipment can't train: their exercises drop from every workout here
+  const untrained = $derived(
+    untrainedGroups(equipment)
+      .map((group) => MUSC[group])
+      .join(', '),
+  );
   const boxes = () => [...form.querySelectorAll<HTMLInputElement>('[name=eq]')];
-  const updateEquipment = () => (all = boxes().every((box) => box.checked));
+  function updateEquipment() {
+    all = boxes().every((box) => box.checked);
+    equipment = boxes()
+      .filter((box) => box.checked)
+      .map((box) => box.value);
+  }
   onMount(updateEquipment);
 
   function toggleAll() {
@@ -43,7 +56,14 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     const f = new FormData(form);
-    Object.assign(gym, {
+    // a synced save can replace the gym list while the sheet is open: edit the gym saved now, not the one read at open
+    const target = old ? gymById(gym.id) : gym;
+    if (!target) {
+      closeSheet();
+      toast('This gym was removed');
+      return;
+    }
+    Object.assign(target, {
       name: String(f.get('name')).trim() || 'Gym',
       ic,
       db: Number(f.get('db')) || 100,
@@ -84,6 +104,9 @@
     </button>
   </div>
   <EquipmentChecks checked={gym.eq} />
+  {#if untrained}
+    <p class="note gymGaps" id="gymGaps" transition:grow use:pulse={untrained}>Can’t train here: {untrained}.</p>
+  {/if}
   <button class="primary">Save gym</button>
   {#if old && gyms().length > 1}
     <button

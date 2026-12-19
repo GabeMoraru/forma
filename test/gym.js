@@ -124,6 +124,72 @@ const check = (ok, name, info = '') => {
     'per-gym versions freeze and drop exercises the gym can no longer do',
     JSON.stringify(fz),
   );
+  // a fill-in frozen while its machine was missing gives the slot back once the gym has the machine again
+  const back = await p.evaluate(async () => {
+    const st = T.store,
+      b = T.curBlock(),
+      G = st.cfg.gyms.find((g) => g.id === 'home');
+    delete st.cfg.ver[b.id].home;
+    T.freezeVer(b);
+    const frozen = Object.values(st.cfg.ver[b.id].home).flat();
+    G.eq.push('preacher');
+    await new Promise((res) => queueMicrotask(res));
+    return {frozen: frozen.includes('preacher'), now: Object.values(T.verOf(b, 'home')).flat().includes('preacher')};
+  });
+  check(!back.frozen && back.now, 'a machine back in the gym replaces its frozen fill-in', JSON.stringify(back));
+  // the equipment edited from Gyms reaches Today and the next workout without a reload
+  const q = await b.newPage();
+  await q.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
+  await q.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
+  await open(q, {settleMs: 400});
+  const nextExercises = () => q.evaluate(() => T.slotsOf(T.preview(T.plan(1)[0])).map((x) => x.ex));
+  const rowText = () => q.locator('[data-ex]').allInnerTexts();
+  const first = (await nextExercises())[0];
+  const shown = await q.evaluate((ex) => T.shortName(ex), first);
+  const firstShown = (await rowText()).some((t) => t.includes(shown));
+  const needs = await q.evaluate((ex) => T.EX[ex].q.flat(), first);
+  await q.click('#date');
+  await q.click('#gd');
+  await q.click('[data-gid=home]');
+  for (const id of needs) await q.uncheck(`#gymForm [name=eq][value=${id}]`);
+  await q.click('#gymForm .primary');
+  await q.locator('#tabs [data-view=today]').click();
+  await q.waitForSelector('#place');
+  await q.waitForTimeout(300);
+  const after = await nextExercises(),
+    rows = await rowText();
+  check(
+    firstShown && !after.includes(first) && rows.length && !rows.some((t) => t.includes(shown)),
+    'equipment edited in Gyms reaches Today without a reload',
+    JSON.stringify({first, shown, firstShown, after, rows}),
+  );
+  // the gym's page names the muscles its equipment can't train
+  const gaps = await q.evaluate(() => ({
+    all: T.untrainedGroups(T.EQALL),
+    noAdductor: T.untrainedGroups(T.EQALL.filter((x) => x !== 'adduct')),
+    dbOnly: T.untrainedGroups(['db']),
+  }));
+  check(
+    !gaps.all.length &&
+      !gaps.noAdductor.length &&
+      ['back', 'quads', 'triceps', 'hams'].every((g) => gaps.dbOnly.includes(g)) &&
+      !gaps.dbOnly.includes('biceps'),
+    'muscles a gym cannot train: none with everything, the leg press covers adductors, most with dumbbells only',
+    JSON.stringify(gaps),
+  );
+  await q.evaluate(() => T.openGymSheet('home'));
+  await q.waitForSelector('#gymForm');
+  const gapText = () => q.locator('#gymGaps').allInnerTexts();
+  while ((await q.locator('#toggleEq').innerText()) !== 'Clear all') await q.click('#toggleEq');
+  const everything = await gapText();
+  await q.click('#toggleEq');
+  await q.check('#gymForm [name=eq][value=db]');
+  const dumbbells = (await gapText()).join();
+  check(
+    !everything.length && /Can’t train here: .*Quads/.test(dumbbells) && !/Biceps/.test(dumbbells),
+    'the gym sheet warns which muscles its equipment cannot train',
+    JSON.stringify({everything, dumbbells}),
+  );
   await b.close();
   process.exit(fail ? 1 : 0);
 })();
