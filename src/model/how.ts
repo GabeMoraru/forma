@@ -153,7 +153,7 @@ export const HOW: Record<string, FormNotes> = {
   },
   cableFly: {
     w: 'Upper chest · front delts',
-    s: ['Cables at knee height, step forward slightly'],
+    s: ['Cables at knee height, palms facing in, step forward'],
     d: ['Sweep up and in, arms straightening', 'Elbows bend to 90° in the stretch'],
   },
   cableRow: {
