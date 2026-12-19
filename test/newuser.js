@@ -84,6 +84,11 @@ const check = (ok, name, info) => {
           who + ': their setup is back after a reload',
           s,
         );
+        if (!canWrite)
+          check(
+            (await p.evaluate(() => JSON.parse(localStorage.getItem('wp1q') || '{}').ids || [])).includes('cfg'),
+            'refused: the refused setup waits to be sent again',
+          );
         check(!errors.length, who + ': no page errors', errors);
       }),
     );

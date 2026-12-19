@@ -27,6 +27,10 @@ export interface SyncBackend {
   signInWithRedirect(): Promise<unknown>;
   getRedirectResult(): Promise<unknown>;
   signOut(): Promise<void>;
+  /** resolves once every write made so far reached the server (never, while offline) */
+  waitForPendingWrites(): Promise<void>;
+  /** deletes this device's cache of the documents (after sign-out); the backend is unusable afterwards */
+  clearCache(): Promise<void>;
   watchCollection(
     path: string,
     next: (snapshot: CollectionSnapshot) => void,

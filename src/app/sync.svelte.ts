@@ -1,9 +1,14 @@
 /* Boot and sync: the device copy first, then the account's documents as they change. */
 import {toast} from '../lib/feedback.svelte.ts';
 import {
+  applyAccountCfg,
+  canon,
+  deviceOnly,
   forgetUnsent,
+  hasUnsent,
   loadLocal,
   norm,
+  releaseCfg,
   resetStore,
   saveCfg,
   saveLocal,
@@ -18,31 +23,47 @@ import {ui} from './ui.svelte.ts';
 /** the signed-in account's documents, once connected */
 export let account: AccountDocs | null = null;
 
-// JSON with sorted keys, so a synced copy compares equal to the local one
-function canon(x: unknown) {
-  return JSON.stringify(x, (_k, v) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
-}
 const ready = () => {
   ui.booting = false;
   if (store.cfg.gyms) restoreResume();
 };
+/** the device copy belongs to the account signing in and holds a setup: shown before the account's data comes */
+let known = false;
+
+/** Runs `retry` once the app is in front and online again (or after a while). */
+function retryWhenBack(retry: () => void, afterMs: number) {
+  const again = () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    clearTimeout(timer);
+    removeEventListener('online', again);
+    document.removeEventListener('visibilitychange', again);
+    retry();
+  };
+  const timer = setTimeout(again, afterMs);
+  addEventListener('online', again);
+  document.addEventListener('visibilitychange', again);
+}
 
 export async function startSync() {
   // asks Safari not to clear the sign-in and the device copy when space runs low
   navigator.storage?.persist?.().catch(() => {});
   // on the web the device copy belongs to one account: it shows at once if one signed in here before (no wait for
   // Firebase to load), and goes if sign-in turns out to be another account
-  const web = onWeb();
-  let known = web && !deviceAccount() ? false : loadLocal();
+  known = onWeb() && !deviceAccount() ? false : loadLocal();
   ui.booting = !known;
   // the open workout comes back with the device copy, not a sync later
   if (known) ready();
+  await connect();
+}
+
+// a device with nothing to show keeps the logo until the account's data comes: the setup screen would start over
+// and overwrite the account's setup
+const WAITING = 'Waiting for connection';
+
+async function connect() {
+  let docs: AccountDocs | null;
   try {
-    const docs = await cloudConnect((sameAccount) => {
+    docs = await cloudConnect((sameAccount) => {
       // already showing: in memory it is newer than or equal to the device copy
       if (sameAccount) known ||= loadLocal();
       else if (known) {
@@ -52,45 +73,67 @@ export async function startSync() {
       }
       ui.booting = !known;
     });
-    if (!docs) {
-      ui.serverData = true;
-      return ready();
-    }
-    account = docs;
-    setRemoteWriter(docs.write);
-    const timer = setTimeout(() => {
-      toast('Working from this device for now');
-      ready();
-    }, 10000);
+  } catch {
+    // Firebase failed to load (offline launch): saves wait on the device, sign-in is tried again
+    toast(ui.booting ? WAITING : 'Working from this device for now');
+    retryWhenBack(connect, 30000);
+    return;
+  }
+  if (!docs) {
+    deviceOnly();
+    ui.serverData = true;
+    return ready();
+  }
+  account = docs;
+  // saves made before sign-in go first, so the account's older copies never replace them
+  setRemoteWriter(docs.write);
+  watchAccount(docs);
+}
+
+function watchAccount(docs: AccountDocs) {
+  const timer = setTimeout(() => toast(ui.booting ? WAITING : 'Working from this device for now'), 10000);
+  // each document's JSON as last taken in: a snapshot repeats every document, most of them unchanged
+  const lastTaken: Record<string, string> = {};
+  let failures = 0;
+  const watch = () =>
     docs.watch(
       (incoming, fromCache) => {
-        clearTimeout(timer);
+        // an empty cache (first launch on this device) is no answer yet
         if (fromCache && !incoming.length) return;
-        let hasCfg = false;
-        for (const {id, value} of incoming) {
+        clearTimeout(timer);
+        failures = 0;
+        let changed = false,
+          hasCfg = false;
+        for (const {id, json} of incoming) {
           if (id === 'widget') continue;
+          if (id === 'cfg') hasCfg = true;
+          if (lastTaken[id] === json) continue;
           // only what changed is replaced, so an echo of our own save redraws nothing
-          if (id === 'cfg') {
-            hasCfg = true;
-            if (canon(value) !== canon(store.cfg)) store.cfg = norm(value as Partial<Config>);
-          } else if (!(ui.view === 'sess' && id === ui.session.id) && canon(value) !== canon(store.sess[id]))
-            store.sess[id] = value as Session;
+          if (id === 'cfg') changed = applyAccountCfg(norm(JSON.parse(json) as Partial<Config>)) || changed;
+          else if (hasUnsent(id) || (ui.view === 'sess' && id === ui.session.id)) continue;
+          else {
+            const value = JSON.parse(json) as Session;
+            if (canon(value) !== canon(store.sess[id])) {
+              store.sess[id] = value;
+              changed = true;
+            }
+          }
+          lastTaken[id] = json;
         }
-        // a setup made on this device before the first sync
-        if (!hasCfg && !fromCache && store.cfg.gyms) saveCfg();
-        saveLocal();
-        if (!fromCache) ui.serverData = true;
-        ready();
+        if (changed) saveLocal();
+        if (!fromCache && !ui.serverData) {
+          ui.serverData = true;
+          releaseCfg();
+          // a setup on this device the account does not have yet
+          if (!hasCfg && store.cfg.gyms && !hasUnsent('cfg')) saveCfg();
+        }
+        if (!fromCache || store.cfg.gyms) ready();
       },
       () => {
-        clearTimeout(timer);
-        toast('Sync paused; saving on this device');
-        ready();
+        // the listener stops on an error: listen again later
+        toast(ui.booting ? WAITING : 'Sync paused; saving on this device');
+        retryWhenBack(watch, Math.min(60000, 5000 * 2 ** failures++));
       },
     );
-  } catch {
-    if (web && !known) loadLocal();
-    if (!web) ui.serverData = true;
-    ready();
-  }
+  watch();
 }
