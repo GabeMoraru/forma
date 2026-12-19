@@ -3,6 +3,7 @@ import {mount} from 'svelte';
 import App from './App.svelte';
 import {takeLinkedHandle} from './app/friends.svelte.ts';
 import {startSync} from './app/sync.svelte.ts';
+import {reloadOnNewBuild} from './app/update.ts';
 import {installPressFeedback} from './ui/motion.ts';
 
 // dev server only: ?fresh forgets everything this address saved (data, sign-in, Firestore cache), for a first run
@@ -16,6 +17,9 @@ installPressFeedback();
 takeLinkedHandle();
 mount(App, {target: document.body});
 startSync();
+
+// production only: a new deploy reaches an app iOS kept paused (app/update.ts)
+if (import.meta.env.PROD && import.meta.env.MODE !== 'test') reloadOnNewBuild();
 
 // production only: offline launch and cached files (public/sw.js); the dev server and test build stay uncached
 if (import.meta.env.PROD && import.meta.env.MODE !== 'test' && 'serviceWorker' in navigator)
