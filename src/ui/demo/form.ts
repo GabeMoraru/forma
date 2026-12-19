@@ -151,7 +151,7 @@ specs.cableCurl.grip = 'sup';
 specs.elbowDB.stop = 'Full curl';
 group('wrist', 'wrist', [49, 27], 'W', 'G', 'Curl', {seat: 1, t: 32, alt: [105, 12], grip: 'sup'});
 group('legext legextU curlS', 'knee', [72, 9], 'K', 'A', 'Straight', {seat: 1, back: 1, t: -10});
-Object.assign(specs.curlS, {t: -25, stop: '90°'});
+Object.assign(specs.curlS, {t: 15, stop: '90°'});
 group('curlL', 'knee', [109, 9], 'K', 'A', '90°', {t: 90, alt: [148, 21]});
 group('toepress toepressB', 'calf', [95, 5], 'A', 'toe', 'Neutral', {t: -45, seat: 1, back: 1, alt: [129, 11]});
 group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
