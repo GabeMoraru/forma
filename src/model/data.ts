@@ -12,7 +12,7 @@ import type {
 } from './types.ts';
 /* ---------- program data ---------- */
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-/** the RIR pick for a rep past failure (shown as "+1") */
+/** the RIR pick for a rep past failure (shown as "Fail") */
 export const PAST_FAILURE = -1;
 export const RIRS: {v: number; l: string}[] = [
   {v: PAST_FAILURE, l: 'Fail'},
