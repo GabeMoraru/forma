@@ -143,7 +143,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'No partial reps, forced reps or half reps at the end of a set.',
           'They add fatigue, not growth, and blur what you logged.',
-          'Logged +1? It turns red: stop a rep sooner next time.',
+          'Logged Fail? It turns red: stop a rep sooner next time.',
         ],
       },
       {

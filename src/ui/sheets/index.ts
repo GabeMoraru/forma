@@ -34,12 +34,15 @@ export function openSlotSheet(session: Session, index: number, pick = 0, arrival
     {arrival},
   );
 }
-/** In Safari on an iPhone or iPad (not opened from the Home Screen): how to add Forma to the Home Screen */
-export function offerHomeScreen() {
+/** in Safari on an iPhone or iPad, not opened from the Home Screen: Forma can be added to it */
+export function canAddToHomeScreen() {
   const agent = navigator.userAgent,
     iOS = /iP(hone|ad|od)/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
-  if (!iOS || (navigator as Navigator & {standalone?: boolean}).standalone) return;
-  openSheet('Add to Home Screen', InstallSheet, {});
+  return iOS && !(navigator as Navigator & {standalone?: boolean}).standalone;
+}
+/** where Forma can be added to the Home Screen: how to */
+export function offerHomeScreen() {
+  if (canAddToHomeScreen()) openSheet('Add to Home Screen', InstallSheet, {});
 }
 /* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
    so they open offline too. */
@@ -93,10 +96,14 @@ export async function openProgress(arrival: SheetArrival = 'forward') {
   const {default: ProgressSheet} = await loadLazySheet(loadProgressSheet);
   return openSheet('Progress', ProgressSheet, {}, {arrival});
 }
-/** sharing, your username, friend requests, this week's board and cheers; Back returns to Progress */
-export async function openFriends(arrival: SheetArrival = 'forward') {
+// where Friends' Back leads: the sheet it was opened from, if any (else it shows Close); kept while a friend's sheet is open
+let friendsBack: (() => void) | undefined;
+/** sharing, your username, friend requests, this week's board and cheers; Back returns to `back` (Progress), else Close */
+export async function openFriends(arrival: SheetArrival = 'forward', back?: () => void) {
+  // coming back from a friend's sheet keeps where Friends itself was opened from
+  if (arrival !== 'back') friendsBack = back;
   const {default: FriendsSheet} = await loadLazySheet(loadFriendsSheet);
-  return openSheet('Friends', FriendsSheet, {}, {arrival, onClose: () => openProgress('back')});
+  return openSheet('Friends', FriendsSheet, {}, {arrival, onClose: friendsBack});
 }
 /** one friend's progress; Back returns to Friends */
 export async function openFriend(uid: string, arrival: SheetArrival = 'forward') {

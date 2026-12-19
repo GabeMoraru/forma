@@ -1,4 +1,4 @@
-// Run with Playwright. Check touch targets in a workout.
+// Run with Playwright. Check touch targets in a workout, the plan's dates, and a launch screen for every iPhone size.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -21,6 +21,42 @@ import open, {launch} from './support/app.js';
         const tap = (selector) => p.locator(selector).first().tap();
         const fits = async () => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await fits();
+        // the Home Screen app's launch screen: one per iPhone size (points × scale), each exactly that many pixels
+        const launchScreens = await p.evaluate(() =>
+          Promise.all(
+            [...document.querySelectorAll('link[rel=apple-touch-startup-image]')].map(async (link) => {
+              const [w, h, scale] = link.media.match(/\d+/g).map(Number),
+                image = new Image();
+              image.src = link.href;
+              await image.decode();
+              return {
+                size: `${w}x${h}@${scale}`,
+                exact: image.naturalWidth === w * scale && image.naturalHeight === h * scale,
+              };
+            }),
+          ),
+        );
+        assert(
+          launchScreens.every((x) => x.exact),
+          'launch screen sizes: ' + JSON.stringify(launchScreens),
+        );
+        const sizes = launchScreens.map((x) => x.size);
+        for (const size of [
+          '320x568@2',
+          '375x667@2',
+          '375x812@3',
+          '390x844@3',
+          '393x852@3',
+          '402x874@3',
+          '414x736@3',
+          '414x896@2',
+          '414x896@3',
+          '420x912@3',
+          '428x926@3',
+          '430x932@3',
+          '440x956@3',
+        ])
+          assert(sizes.includes(size), 'no launch screen for ' + size);
         await tap('#sampleNext');
         assert.equal(await p.locator('#sample canvas').getAttribute('data-rep'), 'hack');
         await tap('#go');
@@ -38,6 +74,20 @@ import open, {launch} from './support/app.js';
         assert.equal(await tabsShown(), false, 'no tab bar on the onboarding schedule');
         await tap('#viewPlan');
         assert.equal(await tabsShown(), true, 'tab bar once onboarding ends');
+        // the plan: Block 1 first; a block after an Off week starts the day after it, not at its first workout
+        await tap('[data-view=week]');
+        const plan = await p.evaluate(() => {
+          const rows = [...document.querySelectorAll('.timeline .tl:not(.dead) .name')],
+            [first, second] = T.timeline();
+          return {
+            first: rows[0].firstChild.textContent.trim(),
+            secondDates: rows[1].querySelector('small').textContent.trim(),
+            dayAfterOffWeek: T.shortDate(T.add(first.dead[1], 1)),
+            secondFirstWorkout: second.a,
+          };
+        });
+        assert.match(plan.first, /^Block 1 · .+ focus$/);
+        assert(plan.secondDates.startsWith(plan.dayAfterOffWeek + ' – '), 'block 2 dates: ' + JSON.stringify(plan));
         await tap('[data-view=hist]');
         await p.selectOption('#muscleFilter', {index: 1});
         await p.fill('#query', 'no such exercise');
@@ -57,6 +107,8 @@ import open, {launch} from './support/app.js';
         assert.match(await p.locator('meta[name=viewport]').getAttribute('content'), /maximum-scale=1\b/);
         await p.fill('#L', '20');
         await p.fill('#R', '5');
+        // before a pick, RIR says its target
+        assert.match(await p.locator('.rirCaption').innerText(), /^Target \d/);
         await tap('[data-rir]');
         await tap('#log');
         await fits();

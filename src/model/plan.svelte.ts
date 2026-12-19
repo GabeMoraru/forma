@@ -33,7 +33,7 @@ function computeBlocks(): Block[] {
     const tpl: Templates = store.cfg.frozen?.[id] || autoTpl(r.f1, r.f2, out.at(-1)?.tpl);
     out.push({
       id,
-      name: 'Mesocycle ' + ((legacy ? 5 : 1) + k),
+      name: 'Block ' + ((legacy ? 5 : 1) + k),
       gen: 1,
       len: LEN,
       f1: r.f1,
