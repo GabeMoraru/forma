@@ -1,5 +1,5 @@
 /* Offline launch from the Home Screen, and no network round trip for files that never change.
-   Registered by src/main.ts in production builds; test/build.js launches offline through it. Leaves alone: other sites (Firebase, Google), sign-in's /__/ helper.
+   Registered by src/main.ts in production builds; test/build.js launches offline through it. Leaves alone: other sites (Firebase, Google), sign-in's /__/ helper, no-store requests.
    - pages: the network first, the last copy when offline
    - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are dropped
    - everything else here (fonts, icons, manifest): the cached copy at once, refreshed in the background */
@@ -16,6 +16,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request,
     url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/__/')) return;
+  // the app's check for a new deploy (src/app/update.ts) asks the network
+  if (request.cache === 'no-store') return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(event));
   else if (url.pathname.includes('/assets/')) event.respondWith(cacheFirst(event));
   else event.respondWith(staleWhileRevalidate(event));
