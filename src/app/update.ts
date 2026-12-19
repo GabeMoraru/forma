@@ -47,8 +47,10 @@ async function reloadIfNewBuild() {
 /** Production bundles: reload onto a new deploy when this page's lazy code is gone from the server, or when the app
     returns from a long time in the background (not during a workout). */
 export function watchForNewBuild() {
-  // a lazy chunk (Guide, Progress, Friends) this build named was replaced by the deploy: the import 404s
-  addEventListener('vite:preloadError', reloadForNewBuild);
+  // a lazy chunk (Guide, Progress, Friends) this build named was replaced by the deploy: the import 404s. A weak
+  // signal fails imports too (the Firebase chunk, sheets warmed while idle), so reload only when the live page
+  // really loads another build; the failed import itself stays the caller's to report or retry
+  addEventListener('vite:preloadError', () => void reloadIfNewBuild().catch(() => {}));
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {

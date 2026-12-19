@@ -211,6 +211,23 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert.deepEqual((await weeks())[2].slice(1, 6), [4, 3, 3, 'held', 2], 'the late skip is excused');
     assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18']), [4, 3, 3], 'and final');
 
+    // a workout carried past midnight into the next week (sets logged, not finished): its week waits for it
+    const beforeFriday = [
+      ...TRAINED.slice(0, 4),
+      ...['11', '12', '14', '15', '18', '19', '21'].map((d) => '2027-01-' + d),
+    ];
+    await at('2027-01-22');
+    await seed(cfg(), beforeFriday);
+    const [fridayId, friday] = Object.entries(sessions([...beforeFriday, '2027-01-22'])).at(-1);
+    await p.evaluate(([id, x]) => (T.store.sess[id] = {...x, done: false, finished: undefined}), [fridayId, friday]);
+    await at('2027-01-25');
+    assert.equal((await weeks())[2][4], 'open', 'its week stays open while the workout is');
+    assert.equal(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18'].length), 2, 'and is not sealed');
+    await p.evaluate((id) => Object.assign(T.store.sess[id], {done: true, finished: Date.now()}), fridayId);
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks())[2].slice(3, 5), [4, 'hit'], 'finishing it the next morning counts');
+    assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18']), [4, 4, 4], 'then it is sealed');
+
     // a block ending mid-week (its deload starts) re-judges the week even when this launch never saw the old plan
     // (the target was kept by an earlier launch or another device), and the finish sheet already pays the week
     const liftDates = [];

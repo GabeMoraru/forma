@@ -43,6 +43,15 @@ const write = async (uid, path, data) =>
       body: JSON.stringify({fields: fields(data)}),
     })
   ).ok;
+/** writes past the rules (the emulator's owner token), for data from before a rule */
+const seed = async (path, data) =>
+  (
+    await fetch(`${documents}/${path}`, {
+      method: 'PATCH',
+      headers: {Authorization: 'Bearer owner', 'Content-Type': 'application/json'},
+      body: JSON.stringify({fields: fields(data)}),
+    })
+  ).ok;
 const read = async (uid, path) => (await fetch(`${documents}/${path}`, {headers: headers(uid)})).status !== 403;
 const remove = async (uid, path) => (await fetch(`${documents}/${path}`, {method: 'DELETE', headers: headers(uid)})).ok;
 /** a batch: [path, data] sets, [path] deletes */
@@ -104,6 +113,14 @@ const cases = [
   ['someone else’s handleOf', () => read('bea', 'handleOf/ana'), false],
   ['a reserved username', () => claim('cy', 'admin', 'Cy'), false],
   ['the app’s name', () => claim('dee', 'forma', 'Dee'), false],
+  [
+    'a reserved username held from before stays its holder’s',
+    () =>
+      seed('handles/support', {uid: 'eve', name: 'Eve'})
+        .then(() => seed('handleOf/eve', {handle: 'support'}))
+        .then(() => write('eve', 'handles/support', {uid: 'eve', name: 'support'})),
+    true,
+  ],
   // an older username's stored name becomes the username (src/services/social.ts tidyHandleName)
   ['ana’s username takes its own name', () => write('ana', 'handles/ana', {uid: 'ana', name: 'ana'}), true],
   ['someone else renames it', () => write('bea', 'handles/ana', {uid: 'ana', name: 'x'}), false],

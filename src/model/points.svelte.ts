@@ -7,7 +7,7 @@ import {add, monday} from '../lib/dates.ts';
 import {blockEnd, blocks, slotAt} from './plan.svelte.ts';
 import {DEAD} from './schedule.svelte.ts';
 import {countSets} from './select.svelte.ts';
-import {dayMode, doneList, isVisit, store} from './store.svelte.ts';
+import {dayMode, doneList, isVisit, liveSession, store} from './store.svelte.ts';
 import type {DateKey, Session, SetEntry} from './types.ts';
 
 /** XP per event, before the streak bonus */
@@ -126,7 +126,8 @@ const allWeeks = $derived.by(() => {
     first = done[0]?.date ?? today(),
     now = monday(today()),
     trained = new Set(done.map((s) => s.date)),
-    days = daysIn(done);
+    days = daysIn(done),
+    stillOpen = weekWithOpenWorkout();
   const out: Week[] = [];
   let streak = 0;
   // from the first workout's week (this week at the latest: a workout dated ahead of this device's clock waits)
@@ -147,7 +148,7 @@ const allWeeks = $derived.by(() => {
         ? 'rest'
         : count >= target
           ? 'hit'
-          : m === now && !sealed
+          : (m === now || m === stillOpen) && !sealed
             ? 'open'
             : excused < target && count >= excused
               ? 'held'
@@ -158,6 +159,12 @@ const allWeeks = $derived.by(() => {
   }
   return out;
 });
+/** the week of a workout still open from an earlier day (carried past midnight with sets logged): that week stays
+    open until it is finished, so finishing it counts */
+const weekWithOpenWorkout = () => {
+  const date = liveSession()?.date;
+  return date && date < today() ? monday(date) : undefined;
+};
 /** every week from the first workout's to this one, oldest first */
 export const weeks = (): Week[] => allWeeks;
 
@@ -182,15 +189,18 @@ export function settleWeeks(): Week[] | null {
   const now = monday(today()),
     final = store.cfg.weeksFinal,
     firstTime = !store.cfg.weekTargets,
+    stillOpen = weekWithOpenWorkout(),
     all = weeks(),
     targets = {...store.cfg.weekTargets},
     ended: Week[] = [];
   let changed = false;
   for (const w of all) {
     if (store.cfg.weekTargets?.[w.monday]?.length === 3) continue;
-    const entry: [number, number] | [number, number, number] =
-      w.monday < now ? [w.target, w.excused, w.done] : [w.target, w.excused];
-    if (w.monday < now) ended.push(w);
+    const over = w.monday < now && w.monday !== stillOpen;
+    const entry: [number, number] | [number, number, number] = over
+      ? [w.target, w.excused, w.done]
+      : [w.target, w.excused];
+    if (over) ended.push(w);
     if (sameNumbers(targets[w.monday], entry)) continue;
     targets[w.monday] = entry;
     changed = true;
@@ -204,7 +214,8 @@ export function settleWeeks(): Week[] | null {
   }
   if (!changed) return null;
   store.cfg.weekTargets = targets;
-  const lastEnded = ended.at(-1)?.monday;
+  // weeksFinal stops short of a week still open: older 2-number entries up to it count as sealed
+  const lastEnded = ended.filter((w) => !stillOpen || w.monday < stillOpen).at(-1)?.monday;
   if (lastEnded && lastEnded > (final ?? '')) store.cfg.weeksFinal = lastEnded;
   return firstTime ? [] : ended.filter((w) => w.monday > (final ?? ''));
 }

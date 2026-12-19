@@ -287,6 +287,21 @@ export function nextTpl(): TemplateId {
 }
 export const loggedSets = (s: Session, i: number) => (s.log[s.tpl + ':' + i] || []).filter(Boolean).length;
 export const totalLogged = (s: Pick<Session, 'log'>) => Object.values(s.log).flat().filter(Boolean).length;
+/** How long a finished workout took, in minutes (null when unknown): from the start to the finish, but a workout left
+    open (carried into the next day) counts from shortly before its first logged set to shortly after its last. */
+export function workoutMinutes(s: Pick<Session, 'log' | 'started' | 'finished'>): number | null {
+  if (!s.started || !s.finished) return null;
+  const {started, finished} = s,
+    setTimes = Object.values(s.log)
+      .flat()
+      .map((x) => x?.ts)
+      // a set time outside the workout's own span is not a time to measure by
+      .filter((ts): ts is number => !!ts && ts >= started && ts <= finished),
+    timeAroundSetsMs = 15 * 60000,
+    startedAt = setTimes.length ? Math.max(started, Math.min(...setTimes) - timeAroundSetsMs) : started,
+    finishedAt = setTimes.length ? Math.min(finished, Math.max(...setTimes) + timeAroundSetsMs) : finished;
+  return Math.max(1, Math.round((finishedAt - startedAt) / 60000));
+}
 const hasLoggedSets = (s: Session) => Object.values(s.log || {}).some((x) => Array.isArray(x) && x.some(Boolean));
 /** a started session is live if it is today's or has sets logged; one opened on an earlier day and never logged is ignored */
 export const liveSession = (): Session | undefined =>

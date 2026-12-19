@@ -16,6 +16,7 @@ import {
   store,
   totalLogged,
   trainedOn,
+  workoutMinutes,
 } from '../model/store.svelte.ts';
 import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
@@ -169,15 +170,6 @@ export function finish(s: Session) {
   s.done = true;
   s.finished = Date.now();
   saveSess(s.id);
-  // the time it took: from the start to the finish, but a workout left open (carried into the next day) counts from
-  // shortly before its first logged set to shortly after its last
-  const setTimes = Object.values(s.log)
-      .flat()
-      .map((x) => x?.ts)
-      .filter((ts): ts is number => !!ts),
-    timeAroundSetsMs = 15 * 60000,
-    startedAt = setTimes.length ? Math.max(s.started ?? 0, Math.min(...setTimes) - timeAroundSetsMs) : s.started,
-    finishedAt = setTimes.length ? Math.min(s.finished, Math.max(...setTimes) + timeAroundSetsMs) : s.finished;
   goTo('today');
   openSheet(templatesOf(s)[s.tpl].name + ' complete', CompleteSheet, {
     sets: totalLogged(s),
@@ -186,7 +178,7 @@ export function finish(s: Session) {
     same,
     down,
     volume: Math.round(volume),
-    minutes: startedAt ? Math.max(1, Math.round((finishedAt - startedAt) / 60000)) : null,
+    minutes: workoutMinutes(s),
     next: nextWorkout(),
     earned: sessionPoints(s.id) ?? null,
     xpBefore,

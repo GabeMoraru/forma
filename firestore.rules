@@ -97,8 +97,8 @@ service cloud.firestore {
 
     // A username: looked up by its exact name (never listed), held by one account. handleOf/<uid> names the one an
     // account holds, written in the same batch: a new username needs it to point there, and it only moves on once the
-    // old username is let go (src/services/social.ts claimHandle). Names that pass for the app are nobody's
-    // (social.ts RESERVED_HANDLES).
+    // old username is let go (src/services/social.ts claimHandle). Names that pass for the app can't be taken
+    // (social.ts RESERVED_HANDLES); an account that held one before keeps it.
     match /handles/{handle} {
       allow get: if signedIn();
       allow delete: if signedIn() && resource.data.uid == request.auth.uid
@@ -106,7 +106,7 @@ service cloud.firestore {
           || getAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid)).data.handle != handle);
       allow create, update: if signedIn()
         && handle.matches('[a-z][a-z0-9_]{2,19}')
-        && !(handle in ['forma', 'liftforma', 'admin', 'support', 'official'])
+        && (!(handle in ['forma', 'liftforma', 'admin', 'support', 'official']) || resource != null)
         && (resource == null || resource.data.uid == request.auth.uid)
         && request.resource.data.keys().hasOnly(['uid', 'name'])
         && request.resource.data.uid == request.auth.uid

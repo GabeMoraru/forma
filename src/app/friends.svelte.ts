@@ -6,7 +6,7 @@ import {add, monday} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
 import {templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
-import {doneList, saveCfg, store, totalLogged} from '../model/store.svelte.ts';
+import {doneList, saveCfg, store, totalLogged, workoutMinutes} from '../model/store.svelte.ts';
 import type {SentRequest} from '../model/types.ts';
 import {account} from '../services/cloud.svelte.ts';
 import * as social from '../services/social.ts';
@@ -41,7 +41,7 @@ const profile = $derived.by((): SharedProfile => {
       date: s.date,
       label: templatesOf(s)[s.tpl].name,
       sets: totalLogged(s),
-      minutes: s.started && s.finished ? Math.max(1, Math.round((s.finished - s.started) / 60000)) : null,
+      minutes: workoutMinutes(s),
     }));
   doneList().forEach((s) => {
     if (monday(s.date) === week) weekXp += sessionPoints(s.id)?.total ?? 0;
@@ -231,10 +231,10 @@ export async function suggestHandle(): Promise<string> {
 }
 /** Takes a username, letting the old one go. The message says why not, '' when it worked. */
 export async function setHandle(handle: string): Promise<string> {
+  if (handle === myHandle()) return '';
   const problem = handleProblem(handle);
   if (problem) return problem;
   if (!navigator.onLine) return 'You’re offline. Try again with a connection.';
-  if (handle === myHandle()) return '';
   try {
     await social.claimHandle(handle, myHandle() || undefined);
   } catch (e) {
