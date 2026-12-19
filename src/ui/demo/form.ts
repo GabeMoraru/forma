@@ -1,5 +1,5 @@
 import {EX} from '../../model/data.ts';
-import {animate, reducedMotion} from '../../lib/motion.ts';
+import {animate, EASE, glide, reducedMotion} from '../../lib/motion.ts';
 import {iconSvg} from '../icons.ts';
 import {studioGPU} from './gpu.ts';
 import {formStudio, type AthleteModel, type Limb, type Vec3} from './studio.ts';
@@ -1141,6 +1141,20 @@ export function mountDemo(el: HTMLElement): () => void {
   } catch {
     sizing.observe(canvas);
   }
+  // the key's path entry renamed (the side camera shows the elbow's path): it ticks in, the others slide over
+  const pathLabel = el.querySelector<HTMLElement>('.dmPath')!;
+  function setPathLabel(text: string) {
+    if (pathLabel.textContent === text) return;
+    glide(el.querySelectorAll('.dmKey span:not(.dmPath)'), () => (pathLabel.textContent = text));
+    animate(
+      pathLabel,
+      [
+        {opacity: 0.4, transform: 'scale(.94)'},
+        {opacity: 1, transform: 'none'},
+      ],
+      {duration: 300, easing: EASE.spring},
+    );
+  }
   function paint() {
     const x = phase(time);
     showTempo();
@@ -1154,7 +1168,7 @@ export function mountDemo(el: HTMLElement): () => void {
     if (dirty) {
       const alt = preset === 1 && !flight;
       draw = scene(angle, alt, show, !flight && !coast && preset !== -1);
-      el.querySelector('.dmPath')!.textContent = names[alt && d.alt && d.move === 'press' ? 'E' : d.path] + ' path';
+      setPathLabel(names[alt && d.alt && d.move === 'press' ? 'E' : d.path] + ' path');
       dirty = false;
       prev = null;
     }
@@ -1325,10 +1339,34 @@ export function mountDemo(el: HTMLElement): () => void {
   };
   main.addEventListener('click', () => snap(0));
   view.addEventListener('click', () => snap(1));
+  // the guides' entries in the key shrink away (or pop back in, CSS), and the entries that stay (the target
+  // muscles) slide over to make room or close the gap
+  let hidingGuides: Animation[] = [];
+  const toggleGuideKey = () =>
+    glide(el.querySelectorAll('.dmKey .dmTarget'), () => el.classList.toggle('clean', !show));
   guides.addEventListener('click', () => {
     guides.setAttribute('aria-pressed', String((show = !show)));
-    el.classList.toggle('clean', !show);
     redraw();
+    hidingGuides.forEach((a) => a.cancel());
+    hidingGuides = show
+      ? []
+      : [...el.querySelectorAll('.dmKey span:not(.dmTarget)')].flatMap(
+          (entry) =>
+            animate(entry, [{opacity: 1}, {opacity: 0, transform: 'scale(.8)'}], {
+              duration: 160,
+              easing: EASE.in,
+              fill: 'forwards',
+            }) ?? [],
+        );
+    if (!hidingGuides.length) return toggleGuideKey();
+    Promise.all(hidingGuides.map((a) => a.finished)).then(
+      () => {
+        hidingGuides.forEach((a) => a.cancel());
+        hidingGuides = [];
+        toggleGuideKey();
+      },
+      () => {},
+    );
   });
   function dispose() {
     if (disposed) return;

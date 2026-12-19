@@ -291,7 +291,7 @@
           <button id="shClose" class="round" aria-label="Close" onclick={closeSheet}><Icon name="close" /></button>
         {/if}
       </div>
-      {#key shown.arrival === 'swap' ? shown.body : shown.serial}
+      {#key shown.mount}
         <Body {...shown.props} />
       {/key}
     </div>
