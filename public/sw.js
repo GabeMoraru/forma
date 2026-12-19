@@ -1,13 +1,17 @@
 /* Offline launch from the Home Screen, and no network round trip for files that never change.
-   Registered by src/main.ts in production builds; test/build.js launches offline through it. Leaves alone: other sites (Firebase, Google), sign-in's /__/ helper.
-   - pages: the network first, the last copy when offline
-   - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are dropped
+   Registered by src/main.ts in production builds; test/build.js launches offline through it. Leaves alone: other sites (Firebase, Google), sign-in's /__/ helper,
+   and requests made with cache: 'no-store' (src/app/update.ts asks the server which build is live).
+   - pages: the network first; the last copy when offline, or when the network takes over NAVIGATION_TIMEOUT_MS (it still refreshes the copy)
+   - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are dropped,
+     unless the cached page still uses them
    - everything else here (fonts, icons, manifest): the cached copy at once, refreshed in the background */
 const CACHE = 'forma';
 // one copy per URL: a server's Vary (Origin, Accept-Encoding) would make module and font requests miss
 const ANY = {ignoreVary: true};
 const KEEP_MS = 30 * 864e5,
   DAY_MS = 864e5;
+// on a weak signal a launch shows the last copy instead of a blank screen
+const NAVIGATION_TIMEOUT_MS = 2500;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -15,7 +19,13 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('fetch', (event) => {
   const request = event.request,
     url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/__/')) return;
+  if (
+    request.method !== 'GET' ||
+    request.cache === 'no-store' ||
+    url.origin !== location.origin ||
+    url.pathname.includes('/__/')
+  )
+    return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(event));
   else if (url.pathname.includes('/assets/')) event.respondWith(cacheFirst(event));
   else event.respondWith(staleWhileRevalidate(event));
@@ -51,22 +61,22 @@ const stamped = async (response) => {
 
 async function networkFirst(event) {
   const cache = await caches.open(CACHE);
-  try {
-    const response = await fetch(event.request);
-    if (usable(response)) {
-      // one copy of the page whatever its query (?code=… invite links)
-      const page = new URL(event.request.url);
-      page.search = '';
-      event.waitUntil(cache.put(page.href, await stamped(response.clone())).then(prune));
-    }
+  // one copy of the page whatever its query (?code=… invite links)
+  const page = new URL(event.request.url);
+  page.search = '';
+  let saved = Promise.resolve();
+  const fromNetwork = fetch(event.request).then((response) => {
+    // cloned before the page reads the body; saved even when the cached copy was shown first
+    if (usable(response)) saved = stamped(response.clone()).then((copy) => cache.put(page.href, copy).then(prune));
     return response;
-  } catch (error) {
-    const page = new URL(event.request.url);
-    page.search = '';
-    const cached = await cache.match(page.href, ANY);
-    if (cached) return cached;
-    throw error;
-  }
+  });
+  event.waitUntil(fromNetwork.then(() => saved).catch(() => {}));
+  const cached = await cache.match(page.href, ANY);
+  if (!cached) return fromNetwork;
+  return Promise.race([
+    fromNetwork.catch(() => cached),
+    new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, cached)),
+  ]);
 }
 
 async function cacheFirst(event) {
@@ -96,12 +106,38 @@ async function staleWhileRevalidate(event) {
   return cached;
 }
 
-/** drops hashed assets not used for KEEP_MS: older builds' files */
+/** drops hashed assets not used for KEEP_MS (older builds' files), except those the cached page still loads:
+    after a long break a launch's own files may not be stamped again yet, and the next offline launch needs them */
 async function prune() {
   const cache = await caches.open(CACHE);
+  const expired = [];
   for (const request of await cache.keys()) {
     if (!new URL(request.url).pathname.includes('/assets/')) continue;
     const response = await cache.match(request, ANY);
-    if (Date.now() - Number(response?.headers.get('x-cached-at') ?? 0) > KEEP_MS) await cache.delete(request);
+    if (Date.now() - Number(response?.headers.get('x-cached-at') ?? 0) > KEEP_MS) expired.push(request);
   }
+  if (!expired.length) return;
+  const used = await namesInUse(cache);
+  for (const request of expired) if (!used.has(fileName(request.url))) await cache.delete(request);
+}
+const fileName = (href) => new URL(href).pathname.split('/').pop();
+/** the file names the cached pages refer to, and those their cached scripts and styles refer to in turn
+    (the entry script names every lazy chunk) */
+async function namesInUse(cache) {
+  const byName = new Map(),
+    texts = [];
+  for (const request of await cache.keys()) {
+    byName.set(fileName(request.url), request);
+    const response = await cache.match(request, ANY);
+    if (response?.headers.get('content-type')?.includes('text/html')) texts.push(await response.text());
+  }
+  const used = new Set();
+  while (texts.length)
+    for (const name of texts.pop().match(/[\w.-]+\.(?:js|css|woff2?|png|svg|webp)\b/g) ?? []) {
+      if (used.has(name)) continue;
+      used.add(name);
+      const response = /\.(?:js|css)$/.test(name) && byName.has(name) && (await cache.match(byName.get(name), ANY));
+      if (response) texts.push(await response.text());
+    }
+  return used;
 }

@@ -27,9 +27,9 @@ npm run format                        # apply Prettier
 | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, screen, toast, sheet)                                               |
 | `src/model/`                    | typed domain: catalog, reactive store and saving, blocks, scheduling, exercise selection, prescription |
-| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, boot and sync                          |
+| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, boot, sync, reload onto a new deploy   |
 | `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion                |
-| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`) and the Firebase SDK behind it (`firebase.ts`)                    |
+| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), the Firebase SDK behind it (`firebase.ts`), minus `re2js` (stub) |
 | `src/lib/`                      | dates, clock, formatting, motion and feedback helpers                                                  |
 | `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is           |
 
