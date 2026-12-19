@@ -24,13 +24,7 @@ export interface RestState {
   headline: string;
   /** true once nothing is left to log after this set (it was an update, or the last set): the bar shows a check */
   nothing_left_to_log: boolean;
-  /** what was just logged, e.g. "100 × 6 · RIR 1-2" */
-  receipt: string;
   logged: LoggedSet;
-  /** set only when the set beat last time, e.g. "+5 lb vs last" */
-  beat_last?: string;
-  /** set when the set went a rep past failure: the receipt shows in red */
-  past_failure?: boolean;
 }
 
 export const ui = $state({
