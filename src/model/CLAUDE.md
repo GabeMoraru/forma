@@ -16,7 +16,7 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 
 ## Gyms
 
-- `cfg.gyms` (≤3): `eq` ids from `EQ`, `db` = heaviest dumbbell. `EX[k].q` = needed equipment (inner array = any of; `CBL` = either tower, `cable2` = dual tower only).
+- `cfg.gyms` (≤3): `eq` ids from `EQ`, `db` = heaviest dumbbell. `EX[k].q` = needed equipment (inner array = any of; `CBL` = either tower, `cable2` = dual tower only). Each `EQ` id names an exercise that needs it in `EQUIPMENT_DEMO_EXERCISE` (its demo in the equipment list).
 - `dayEx()`: first available preference (`VAR`), else a same-role fill-in (`ROLEX`) not repeated that day, else dropped. Logging pins the exercise in `s.ex`.
 - `verOf(block, gym)` = per-gym exercises; fill-ins avoid the previous block's picks there. `freezeVer()` stores them in `cfg.ver` on first session.
 - Only today's session can switch gym (`chooseGym`); locked after the first set. "Other gym" = one-off `cfg.visits['x_'+date]` (own equipment and history; first sets estimated 10% under your gyms). Test: `gym.js`.

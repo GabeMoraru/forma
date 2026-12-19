@@ -65,6 +65,34 @@ export const EQ: [string, Record<string, string>][] = [
   ],
 ];
 export const EQALL = EQ.flatMap(([, o]) => Object.keys(o));
+/** equipment id -> the exercise whose demo shows it (setup's preview, for users who don't know a machine's name) */
+export const EQUIPMENT_DEMO_EXERCISE: Record<string, string> = {
+  db: 'dbcurl',
+  bench: 'inclineDB',
+  bbBench: 'bbBench',
+  bbIncline: 'inclineBB',
+  smith: 'smithSquat',
+  cable: 'pushdown',
+  cable2: 'cableFly',
+  cableRow: 'cableRow',
+  convpress: 'convpress',
+  inclinePress: 'incline',
+  pecdeck: 'pecfly',
+  shoulder: 'shoulderPress',
+  pulldown: 'pulldown',
+  csrow: 'rowW',
+  tbar: 'rowH',
+  latRaise: 'latM',
+  preacher: 'preacher',
+  crunch: 'crunchM',
+  legpress: 'legpressM',
+  lpPlate: 'plateLP',
+  hack: 'hack',
+  legext: 'legext',
+  curlLying: 'curlL',
+  curlSeated: 'curlS',
+  adduct: 'adduct',
+};
 // the first user's two gyms (also the migration for data saved before gyms were editable)
 const WORK = [
   'db',

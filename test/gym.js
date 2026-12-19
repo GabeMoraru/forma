@@ -29,6 +29,28 @@ const check = (ok, name, info = '') => {
   await p.click('#place');
   check((await p.locator('[data-gym=""]').count()) === 1, 'switch offers Other gym');
   await p.click('[data-gym=""]');
+  // equipment demos: every machine shows an exercise that needs it; one opens at a time, without ticking its box
+  const demoMap = await p.evaluate(() =>
+    T.EQALL.filter((id) => !(T.EX[T.EQUIPMENT_DEMO_EXERCISE[id]]?.q || []).flat().includes(id)),
+  );
+  check(demoMap.length === 0, 'every machine has a demo exercise that uses it', JSON.stringify(demoMap));
+  const tbarChecked = await p.isChecked('[name=eq][value=tbar]');
+  await p.click('.showMachine[data-eq=tbar]');
+  check(
+    (await p.locator('.machineDemo[data-eq=tbar] canvas[data-rep=rowH]').count()) === 1 &&
+      (await p.isChecked('[name=eq][value=tbar]')) === tbarChecked,
+    'play button opens the machine demo and leaves its box alone',
+  );
+  await p.click('.showMachine[data-eq=pecdeck]');
+  await p.waitForTimeout(150);
+  check(
+    (await p.locator('.machineDemo').count()) === 1 &&
+      (await p.locator('.machineDemo[data-eq=pecdeck] canvas[data-rep=pecfly]').count()) === 1,
+    'opening another machine closes the first',
+  );
+  await p.click('.showMachine[data-eq=pecdeck]');
+  await p.waitForTimeout(150);
+  check((await p.locator('.machineDemo').count()) === 0, 'tapping play again closes it');
   await p.uncheck('[name=eq][value=tbar]');
   await p.click('#visitForm .primary');
   await p.waitForTimeout(200);
