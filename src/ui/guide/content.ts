@@ -131,6 +131,14 @@ export const GUIDE: GuideSection[] = [
         ],
       },
       {
+        heading: 'Intensity is the point',
+        points: [
+          '1-2 sets of 4-6 looks like little. It is enough only if every set is near your true limit.',
+          'Most people stop well short of failure and think they are close. Push until the reps slow on their own.',
+          'Hard, not sloppy: every rep controlled, full range, same form as the first.',
+        ],
+      },
+      {
         heading: 'RIR: reps in reserve',
         points: [
           'How many more full reps you could do when you stop.',
