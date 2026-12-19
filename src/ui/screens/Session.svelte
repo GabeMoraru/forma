@@ -489,7 +489,9 @@
           {/each}
         </div>
         <p class="rirCaption" use:pulse={rv}>
-          {rv == null ? 'How many more reps could you do?' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+          {rv == null
+            ? 'Gun to your head, how many more reps? Most guess too many.'
+            : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
         </p>
         {#if rest}
           {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
