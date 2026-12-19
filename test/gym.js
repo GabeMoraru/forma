@@ -51,6 +51,21 @@ const check = (ok, name, info = '') => {
   await p.click('.showMachine[data-eq=pecdeck]');
   await p.waitForTimeout(150);
   check((await p.locator('.machineDemo').count()) === 0, 'tapping play again closes it');
+  // the last machine's demo opens below the sheet's edge: the sheet scrolls it into view
+  await p.click('.showMachine[data-eq=adduct]');
+  await p.waitForTimeout(600);
+  const adductorDemo = await p.evaluate(() => {
+    const sheet = document.querySelector('dialog').getBoundingClientRect(),
+      demo = document.querySelector('.machineDemo[data-eq=adduct]').getBoundingClientRect();
+    return {demoBottom: Math.round(demo.bottom), sheetBottom: Math.round(sheet.bottom)};
+  });
+  check(
+    adductorDemo.demoBottom <= adductorDemo.sheetBottom,
+    'an opened demo scrolls into view',
+    JSON.stringify(adductorDemo),
+  );
+  await p.click('.showMachine[data-eq=adduct]');
+  await p.waitForTimeout(150);
   await p.uncheck('[name=eq][value=tbar]');
   await p.click('#visitForm .primary');
   await p.waitForTimeout(200);
