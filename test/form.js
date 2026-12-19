@@ -43,6 +43,22 @@ import open, {launch} from './support/app.js';
       }
       return keys.length;
     });
+    // Thumbnails keep the last frame of the 12 most recent exercises; an evicted canvas off the page frees its bitmap.
+    const thumbs = await plain.evaluate(() => {
+      const thumb = (key) => {
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = 'width:60px;height:60px';
+        document.body.append(canvas);
+        T.repPreview(canvas, key);
+        return canvas;
+      };
+      const keys = Object.keys(T.EX),
+        gone = thumb(keys[0]);
+      gone.remove();
+      const kept = keys.slice(1, 1 + T.LAST_THUMBS_KEPT).map(thumb);
+      return {size: T.lastThumb.size, gone: gone.width, kept: kept.every((canvas) => canvas.width > 0)};
+    });
+    assert.deepEqual(thumbs, {size: 12, gone: 0, kept: true});
     await plain.close();
     console.log('Rendered both preset views for ' + count + ' exercises');
     await p.evaluate(() => T.demoSheet('incline'));
@@ -75,8 +91,13 @@ import open, {launch} from './support/app.js';
     // A double tap also returns to the main camera; the orbit hint has stepped back after the drag.
     await p.keyboard.press('ArrowLeft');
     await p.waitForSelector('.dmMain[aria-pressed=false]');
-    await canvas.click({position: {x: width / 2, y: height / 2}});
-    await canvas.click({position: {x: width / 2, y: height / 2}});
+    // A finger's tap jitters a pixel or two: still a tap, even after the camera left its presets.
+    for (const jitter of [1, 2]) {
+      await p.mouse.move(x + width / 2, y + height / 2);
+      await p.mouse.down();
+      await p.mouse.move(x + width / 2 + jitter, y + height / 2 + 1);
+      await p.mouse.up();
+    }
     await p.waitForSelector('.dmMain[aria-pressed=true]');
     assert.equal(await p.locator('.dmOrbit > span').evaluate((s) => getComputedStyle(s).opacity), '0.4');
     await p.locator('.dmGuides').click();

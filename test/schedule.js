@@ -2,6 +2,26 @@
 // Loads index.html with its internals exposed and checks plan() against fixed dates.
 import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
+const ORDER = ['UA', 'LA', 'UB', 'LB'];
+const dateKey = (d) =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
+// a usual week of lift days (0 = Sunday) at the home gym
+const week = (liftDays, gym = 'home') =>
+  [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: gym, s: liftDays.includes(d) ? 'pref' : 'rest'}));
+const fresh = (more) => ({gyms: GYMS, on: {}, skip: {}, keep: {}, steps: {}, gym: {}, setup: {}, eqv: 2, ...more});
+// n finished workouts in queue order on the given weekdays, the last on `last`
+function history(n, last, weekdays) {
+  const dates = [];
+  for (const d = new Date(last + 'T12:00:00'); dates.length < n; d.setDate(d.getDate() - 1))
+    if (weekdays.includes(d.getDay())) dates.unshift(dateKey(d));
+  return Object.fromEntries(
+    dates.map((date, i) => {
+      const tpl = ORDER[i % 4],
+        id = 's_' + date + '_' + tpl;
+      return [id, {id, tpl, date, gym: 'home', log: {}, done: true, finished: i + 1, blk: 'a1', micro: 1 + (i >> 2)}];
+    }),
+  );
+}
 const CASES = [
   {
     name: 'two workouts on Monday count as one day: the week still holds Tue, Thu and Fri',
@@ -251,6 +271,49 @@ CASES.push(
     },
     sess: {},
     want: ['2026-12-19 UB', '2026-12-22 LB', '2026-12-23 UA', '2026-12-26 LA'],
+  },
+  {
+    name: 'one lift day a week and that Monday is No lift: the plan carries on from the Monday after',
+    now: '2026-12-17T12:00:00',
+    cfg: fresh({days: week([1]), skip: {'2026-12-21': 1}}),
+    sess: {},
+    want: ['2026-12-28 UA', '2027-01-04 LA', '2027-01-11 UB'],
+  },
+  {
+    name: '7-day dead week before each generated block: the block ends Mon 21, the next one starts Tue 29',
+    now: '2026-12-21T12:00:00',
+    cfg: fresh({days: week([1, 2, 4, 5])}),
+    sess: history(47, '2026-12-18', [1, 2, 4, 5]),
+    want: ['2026-12-21 LB', '2026-12-29 UA', '2026-12-31 LA', '2027-01-01 UB', '2027-01-04 LB'],
+  },
+  {
+    name: 'forced dates inside the dead week never move the block’s last workout',
+    now: '2026-12-21T12:00:00',
+    cfg: fresh({days: week([1, 2, 4, 5]), on: {'2026-12-22': 1, '2026-12-23': 1}}),
+    sess: history(47, '2026-12-18', [1, 2, 4, 5]),
+    want: ['2026-12-21 LB', '2026-12-29 UA', '2026-12-31 LA', '2027-01-01 UB', '2027-01-04 LB'],
+  },
+  {
+    name: 'a workout with no exercises at the gym is passed over (dumbbells only: Lower A and B), the queue moves on',
+    now: '2026-12-19T12:00:00',
+    cfg: fresh({
+      days: week([0, 1, 2, 3, 4, 5, 6], 'g1'),
+      gyms: [{id: 'g1', name: 'Home', ic: 'home', db: 50, eq: ['db']}],
+    }),
+    sess: {
+      's_2026-12-18_UA': {
+        id: 's_2026-12-18_UA',
+        tpl: 'UA',
+        date: '2026-12-18',
+        gym: 'g1',
+        log: {},
+        done: true,
+        finished: 1,
+        blk: 'a1',
+        micro: 1,
+      },
+    },
+    want: ['2026-12-19 UB', '2026-12-21 UA', '2026-12-22 UB', '2026-12-24 UA'],
   },
 );
 (async () => {

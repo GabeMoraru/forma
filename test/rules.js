@@ -43,6 +43,15 @@ const write = async (uid, path, data) =>
       body: JSON.stringify({fields: fields(data)}),
     })
   ).ok;
+/** writes past the rules (the emulator's owner token), for data from before a rule */
+const seed = async (path, data) =>
+  (
+    await fetch(`${documents}/${path}`, {
+      method: 'PATCH',
+      headers: {Authorization: 'Bearer owner', 'Content-Type': 'application/json'},
+      body: JSON.stringify({fields: fields(data)}),
+    })
+  ).ok;
 const read = async (uid, path) => (await fetch(`${documents}/${path}`, {headers: headers(uid)})).status !== 403;
 const remove = async (uid, path) => (await fetch(`${documents}/${path}`, {method: 'DELETE', headers: headers(uid)})).ok;
 /** a batch: [path, data] sets, [path] deletes */
@@ -56,6 +65,21 @@ const batch = async (uid, writes) =>
           const name = `projects/${PROJECT}/databases/(default)/documents/${path}`;
           return data ? {update: {name, fields: fields(data)}} : {delete: name};
         }),
+      }),
+    })
+  ).ok;
+/** true when the rules allow reading a collection's newest documents by a field (src/services/social.ts listCheers) */
+const newest = async (uid, parent, collectionId, field) =>
+  (
+    await fetch(`${documents}/${parent}:runQuery`, {
+      method: 'POST',
+      headers: headers(uid),
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{collectionId}],
+          orderBy: [{field: {fieldPath: field}, direction: 'DESCENDING'}],
+          limit: 50,
+        },
       }),
     })
   ).ok;
@@ -87,11 +111,35 @@ const cases = [
   ['looked up by name', () => read('bea', 'handles/ana'), true],
   ['listing usernames', () => read('bea', 'handles'), false],
   ['someone else’s handleOf', () => read('bea', 'handleOf/ana'), false],
+  ['a reserved username', () => claim('cy', 'admin', 'Cy'), false],
+  ['the app’s name', () => claim('dee', 'forma', 'Dee'), false],
+  [
+    'a reserved username held from before stays its holder’s',
+    () =>
+      seed('handles/support', {uid: 'eve', name: 'Eve'})
+        .then(() => seed('handleOf/eve', {handle: 'support'}))
+        .then(() => write('eve', 'handles/support', {uid: 'eve', name: 'support'})),
+    true,
+  ],
+  // an older username's stored name becomes the username (src/services/social.ts tidyHandleName)
+  ['ana’s username takes its own name', () => write('ana', 'handles/ana', {uid: 'ana', name: 'ana'}), true],
+  ['someone else renames it', () => write('bea', 'handles/ana', {uid: 'ana', name: 'x'}), false],
+  // the account's own documents
+  ['ana saves her settings', () => write('ana', 'data/users/ana/cfg', {j: '{}'}), true],
+  ['and a workout', () => write('ana', 'data/users/ana/s_2026-12-17_UA', {j: '{}'}), true],
+  ['a document named past 64 characters', () => write('ana', 'data/users/ana/' + 'x'.repeat(65), {j: '{}'}), false],
+  ['into someone else’s', () => write('bea', 'data/users/ana/cfg', {j: '{}'}), false],
+  ['reading someone else’s', () => read('bea', 'data/users/ana/cfg'), false],
   // requests: under your own username and name, only to someone sharing
   ['a request to someone not sharing', () => write('bea', 'share/ana/requests/bea', request('Bea', 'bea')), false],
   ['ana shares', () => write('ana', 'share/ana', {j: '{}'}), true],
   ['under another’s username', () => write('bea', 'share/ana/requests/bea', request('Bea', 'ana')), false],
   ['under another name', () => write('bea', 'share/ana/requests/bea', request('Elon', 'bea')), false],
+  [
+    'dated more than a day ahead',
+    () => write('bea', 'share/ana/requests/bea', request('Bea', 'bea', now + 2 * 864e5)),
+    false,
+  ],
   ['bea asks ana', () => write('bea', 'share/ana/requests/bea', request('Bea', 'bea')), true],
   ['and asks again', () => write('bea', 'share/ana/requests/bea', request('Bea', 'bea')), true],
   ['a forged request', () => write('cy', 'share/ana/requests/bea', request('Bea', 'bea')), false],
@@ -113,6 +161,33 @@ const cases = [
       ]),
     true,
   ],
+  // cheers: from a friend, on a workout; the owner reads the newest
+  [
+    'bea cheers ana’s workout',
+    () =>
+      write('bea', 'share/ana/cheers/bea_s_2026-12-17_UA', {
+        from: 'bea',
+        name: 'bea',
+        session: 's_2026-12-17_UA',
+        label: 'Upper A',
+        at: now,
+      }),
+    true,
+  ],
+  [
+    'cy cheers, not a friend',
+    () =>
+      write('cy', 'share/ana/cheers/cy_s_2026-12-17_UA', {
+        from: 'cy',
+        name: 'cy',
+        session: 's_2026-12-17_UA',
+        label: 'Upper A',
+        at: now,
+      }),
+    false,
+  ],
+  ['ana reads her newest cheers', () => newest('ana', 'share/ana', 'cheers', 'at'), true],
+  ['bea reads them', () => newest('bea', 'share/ana', 'cheers', 'at'), false],
   [
     'back in once removed',
     () =>
@@ -121,6 +196,18 @@ const cases = [
       ),
     false,
   ],
+  [
+    'ana removes the rest, in one batch',
+    () =>
+      batch('ana', [
+        ['share/ana/friends/bea'],
+        ['share/bea/friends/ana'],
+        ['share/ana/requests/bea'],
+        ['share/bea/requests/ana'],
+      ]),
+    true,
+  ],
+  ['cy removes them from each other', () => batch('cy', [['share/ana/friends/bea'], ['share/bea/friends/ana']]), false],
   // expired requests make no friends
   ['cy shares', () => write('cy', 'share/cy', {j: '{}'}), true],
   ['an old request', () => write('bea', 'share/cy/requests/bea', request('Bea', 'bea', now - 40 * 864e5)), true],

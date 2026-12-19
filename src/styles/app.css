@@ -274,17 +274,6 @@ main {
 .setTabs [aria-pressed='true'] svg {
   animation: pop 0.34s var(--curve);
 }
-#blkBtn {
-  border-radius: 24px;
-  padding: 0 14px;
-  background: var(--surface);
-  font-size: 0.875rem;
-  border: 1px solid var(--line);
-  gap: 9px;
-}
-#blkBtn svg:first-child {
-  color: var(--violet);
-}
 main {
   flex-grow: 1;
   padding-top: 22px;
@@ -706,10 +695,10 @@ td small {
     display: none;
   }
 }
-/* the target muscle breathes a soft violet glow (none with reduced motion) */
+/* the target muscle breathes a soft violet glow twice, then rests (a filter repaints every frame; none with reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
   .muscle .hot {
-    animation: muscleGlow 2.8s ease-in-out infinite alternate;
+    animation: muscleGlow 2.8s ease-in-out 4 alternate;
   }
 }
 @keyframes muscleGlow {
@@ -798,13 +787,13 @@ td small {
   border-radius: 50%;
   background: white;
   box-shadow: 0 2px 6px #0004;
-  transition: left var(--dur-base) var(--ease-spring);
+  transition: transform var(--dur-base) var(--ease-spring);
 }
 [role='switch'][aria-checked='true']:before {
   background: #9c83fa;
 }
 [role='switch'][aria-checked='true'] i {
-  left: 24px;
+  transform: translateX(20px);
 }
 .tools {
   margin: 24px 0 18px;
@@ -1084,6 +1073,10 @@ dialog .row + .row:before {
 }
 dialog .note {
   margin-top: 5px;
+}
+/* the muscles a gym's equipment can't train */
+.gymGaps {
+  color: var(--warn);
 }
 .target {
   margin-top: 18px;
@@ -1463,6 +1456,10 @@ h2.fieldLabel {
   text-align: right;
   color: var(--muted);
   min-height: 1.4em;
+}
+/* before a pick: the target, in the goal ring's mint */
+.rirCaption.goalCaption {
+  color: var(--mint);
 }
 /* a rep past failure: red, so it reads as something not to repeat */
 .rirCaption.over,
@@ -1937,12 +1934,6 @@ h2.fieldLabel {
   }
   .brand svg {
     width: 31px;
-  }
-  #blkBtn {
-    font-size: 0.8125rem;
-    gap: 6px;
-    padding: 0 11px;
-    min-height: 40px;
   }
   #tabs {
     position: fixed;
@@ -2614,13 +2605,6 @@ a.primary {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-}
-.planEx {
-  min-height: 0;
-  font-weight: 450;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 3px 0;
 }
 select {
   background: var(--raised);
@@ -3522,6 +3506,17 @@ main.setup section {
   }
 }
 @media (max-width: 370px) {
+  /* seven days across a 320 px screen: thinner frame and gaps, so a day and its "No lift" fit */
+  .cal .surface {
+    padding: 6px;
+  }
+  .calGrid,
+  .calHead {
+    gap: 3px;
+  }
+  .cd small {
+    font-size: 0.6875rem;
+  }
   .wk.row {
     gap: 6px;
     padding-inline: 8px;
@@ -4336,6 +4331,13 @@ dialog .ssPick {
 .authCard .primary {
   margin: 0;
   justify-content: center;
+}
+/* sign-in only works with a Google account: said before the tap, not after it fails */
+.authNote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
 }
 /* stays in the tree (role=status announces it), takes no room until there is a message */
 .authMsg:empty {
@@ -5748,6 +5750,13 @@ dialog .ssPick {
 }
 .friendsLink {
   margin: 0 0 4px;
+}
+/* Schedule, in Safari: the Add to Home Screen guide again */
+.homeScreenOffer {
+  margin-top: 26px;
+}
+.homeScreenOffer .row {
+  min-height: 64px;
 }
 /* Today: this week against its target */
 .weekChip {

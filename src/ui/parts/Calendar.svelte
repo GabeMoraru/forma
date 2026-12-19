@@ -4,6 +4,7 @@
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {add, nice, pd} from '../../lib/dates.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {TPL} from '../../model/data.ts';
   import {toggleDay} from '../../model/schedule.svelte.ts';
@@ -42,7 +43,8 @@
             : dayMode(d) === 'pref' || store.cfg.on[d]
               ? 'free'
               : 'rest';
-      return {d, k, it, state, fixed: d < t || !!done || active};
+      // the dead week before a block is the deload: the planner never trains there
+      return {d, k, it, state, fixed: d < t || !!done || active || state === 'dead'};
     });
   });
 
@@ -99,7 +101,8 @@
     tapped = d;
     // only this tap's own redraw treats the day as the tapped one
     setTimeout(() => (tapped = null), 0);
-    toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest');
+    if (!toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest'))
+      return toast('That would be 3 days in a row');
     saveCfg();
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
   }
@@ -153,6 +156,6 @@
           <span class="k {k}"></span>{l}
         </span>{/each}
     </p>
-    <p class="calHint">Tap a day to change it.</p>
+    <p class="calHint">UA = Upper A, LB = Lower B. Tap a day to change it.</p>
   </div>
 </section>

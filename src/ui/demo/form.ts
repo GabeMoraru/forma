@@ -151,7 +151,7 @@ specs.cableCurl.grip = 'sup';
 specs.elbowDB.stop = 'Full curl';
 group('wrist', 'wrist', [49, 27], 'W', 'G', 'Curl', {seat: 1, t: 32, alt: [105, 12], grip: 'sup'});
 group('legext legextU curlS', 'knee', [72, 9], 'K', 'A', 'Straight', {seat: 1, back: 1, t: -10});
-Object.assign(specs.curlS, {t: -25, stop: '90°'});
+Object.assign(specs.curlS, {t: 15, stop: '90°'});
 group('curlL', 'knee', [109, 9], 'K', 'A', '90°', {t: 90, alt: [148, 21]});
 group('toepress toepressB', 'calf', [95, 5], 'A', 'toe', 'Neutral', {t: -45, seat: 1, back: 1, alt: [129, 11]});
 group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
@@ -309,7 +309,7 @@ function pose(key: string, u: number, swap = false): Pose {
     if (has('squat')) {
       reach(hack ? at(at(S, F, 13), R, 7) : at(at(C, F, -8), R, 43), at(F, mul(U, -1), 2));
     } else if (off && !sled && !has('knee')) {
-      if (is('dbcurl')) swing(up(174), up(170));
+      if (is('dbcurl')) swing(arc(up(174), R, 8), up(170));
       else swing(arc(mul(Y, -1), R, 9), up(seat ? 110 : 171));
     } else if (has('press')) {
       const machine = d.bench == null || is('incline'),
@@ -384,7 +384,9 @@ function pose(key: string, u: number, swap = false): Pose {
         bar(at(S, Z, -11), at(roller, Z, -9), 2, frame);
       }
     } else if (has('front')) {
-      swing(up(176 - 94 * u), arc(up(168 - 87 * u), R, -10));
+      // Abducted enough that the dumbbells pass outside the thighs, narrowing at the top.
+      const abduction = 18 - 8 * u;
+      swing(arc(up(176 - 94 * u), R, abduction), arc(up(168 - 87 * u), R, abduction - 10));
     } else if (has('extend')) {
       const turn = (a: Vec3, b: Vec3, t: number) => {
         const n = unit(a),
@@ -394,7 +396,7 @@ function pose(key: string, u: number, swap = false): Pose {
       };
       if (is('crossExt')) {
         const ua = arc(mul(Y, -1), arc(R, Z, 20), 45),
-          fa0 = unit(sub(at(C, R, -18), at(S, ua, 32)));
+          fa0 = unit(sub(at(at(C, R, -18), F, 30), at(S, ua, 32)));
         swing(ua, turn(fa0, ua, u));
         pulley([-64, 112, 22], G);
       } else if (is('ohext')) {
@@ -403,14 +405,19 @@ function pose(key: string, u: number, swap = false): Pose {
           fa0 = unit(at(at(mul(U, -0.55), F, -1), R, -0.3));
         swing(ua, turn(fa0, ua, u));
       } else {
-        swing(up(178), up(61 + 117 * u));
+        // A bar's ends would pass through the thighs at lockout, so bar variants stop just in front.
+        if (is('pushEZ', 'pushEZs')) swing(up(173), up(61 + 102 * u));
+        else swing(up(178), up(61 + 117 * u));
         if (is('pushdown')) pulley([s * 19, 104, 51], G);
       }
     } else if (has('curl')) {
       const support = is('preacher', 'preacherU', 'elbowDB'),
         a = support ? 136 : is('inclineCurl') ? 182 : 174,
         end = is('elbowDB') ? a - 132 : a - 90;
-      swing(up(a), up(a - 4 + (end - a + 4) * u));
+      // Free dumbbells pass just outside the thighs (on the incline, the hips too, so the wrists turn out).
+      const abduction = is('inclineCurl') ? 10 : is('dbcurl') ? 8 : 0,
+        wristOut = is('inclineCurl') ? 20 * Math.min(1, 1.6 * u) : 0;
+      swing(arc(up(a), R, abduction), arc(up(a - 4 + (end - a + 4) * u), R, wristOut));
       if (support) block(at(at(S, up(a), 3), front(a), 7), at(at(E, up(a), 6), front(a), 7), 11, 3);
     } else if (has('wrist')) {
       E = at(S, up(176), 32);
@@ -1002,7 +1009,7 @@ function phasesOf(key: string): [Phase, number, string][] {
   const {period, lift, hold, lower, tempo} = cadence(key),
     [e, p, c, q] = tempo;
   return [
-    ['lift', lift, c ? `Lift ${c}s` : 'Controlled Lift'],
+    ['lift', lift, c ? `Lift ${c}s` : 'Lift'],
     ['hold', hold, q ? `Squeeze ${q}s` : ''],
     ['lower', lower, `Lower ${e}s`],
     ['pause', period - lift - hold - lower, p ? `Stretch ${p}s` : ''],
@@ -1137,6 +1144,13 @@ export function mountDemo(el: HTMLElement): () => void {
   function paint() {
     const x = phase(time);
     showTempo();
+    if (limited && studioGPU()) {
+      // WebGL is back (iOS restores a lost context): full resolution again.
+      limited = false;
+      slowFrames = 0;
+      scene = resize(pixelWidth(canvas.clientWidth));
+      dirty = true;
+    }
     if (dirty) {
       const alt = preset === 1 && !flight;
       draw = scene(angle, alt, show, !flight && !coast && preset !== -1);
@@ -1263,7 +1277,8 @@ export function mountDemo(el: HTMLElement): () => void {
     if (!drag || ev.pointerId !== drag.id) return;
     const x = ev.clientX - drag.x,
       y = ev.clientY - drag.y;
-    if (Math.hypot(x, y) < 3 && preset !== -1) return;
+    // A finger jitters a few pixels on a tap; it only becomes a drag past that.
+    if (!drag.moved && Math.hypot(x, y) < 3) return;
     const target: Angle = [drag.angle[0] - x * drag.scale, drag.angle[1] + y * drag.scale],
       dt = ev.timeStamp - drag.at;
     if (dt > 0) {
@@ -1349,8 +1364,20 @@ interface PreviewState {
 const SWAY_DEGREES = 14,
   SWAY_SECONDS = 9;
 const previewState = new WeakMap<HTMLCanvasElement, PreviewState>();
-// the last thumbnail drawn per exercise, copied into a redrawn row's new canvas so it never shows blank
-const lastThumb = new Map<string, HTMLCanvasElement>();
+// the last thumbnail drawn per exercise, copied into a redrawn row's new canvas so it never shows blank;
+// least recently used first, capped so scrolling a long list does not keep every detached canvas
+export const lastThumb = new Map<string, HTMLCanvasElement>(),
+  LAST_THUMBS_KEPT = 12;
+function keepLastThumb(key: string, canvas: HTMLCanvasElement) {
+  lastThumb.delete(key);
+  lastThumb.set(key, canvas);
+  for (const [oldestKey, oldestCanvas] of lastThumb) {
+    if (lastThumb.size <= LAST_THUMBS_KEPT) break;
+    lastThumb.delete(oldestKey);
+    // a canvas no longer on the page is held only here: free its bitmap
+    if (!oldestCanvas.isConnected) oldestCanvas.width = 0;
+  }
+}
 let previewObserver: IntersectionObserver | undefined;
 const drawn = new Set<HTMLCanvasElement>(),
   moving = new Set<HTMLCanvasElement>(),
@@ -1490,7 +1517,7 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
   const old = lastThumb.get(key),
     filled = !!old && old !== canvas && old.width === canvas.width && old.height === canvas.height;
   if (filled) canvas.getContext('2d')!.drawImage(old, 0, 0);
-  lastThumb.set(key, canvas);
+  keepLastThumb(key, canvas);
   const state: PreviewState = {
     key,
     seen: false,

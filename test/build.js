@@ -1,48 +1,154 @@
-// The production bundle (what GitHub Pages serves) boots without errors, and again offline through its service worker;
-// a new deploy reaches an app that comes back from the background.
+// The production bundle (what GitHub Pages serves): boots without errors, launches offline through its service worker
+// (public/sw.js) and opens its lazy sheets there, and moves onto a new deploy (src/app/update.ts): on return from the
+// background, and when a lazy sheet's code is gone.
 // Run: node test/build.js
-// The other tests use the dev server, which loads modules one by one; the bundle orders them itself.
+// The other tests use the test build (window.T, no service worker); this one boots the bundle as published.
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {extname, join} from 'node:path';
 import {chromium} from 'playwright';
-import {build, preview} from 'vite';
+import {build} from 'vite';
 
-const outDir = mkdtempSync(join(tmpdir(), 'forma-dist-'));
-await build({logLevel: 'error', build: {outDir, emptyOutDir: true}});
-// served under a sub-path, like the GitHub Pages project URL
-const server = await preview({
+// two deploys: the same app, its scripts under new names (as any code change gives them)
+const currentDir = mkdtempSync(join(tmpdir(), 'forma-dist-')),
+  nextDir = mkdtempSync(join(tmpdir(), 'forma-dist-next-'));
+await build({logLevel: 'error', build: {outDir: currentDir, emptyOutDir: true}});
+const nextNames = 'assets/[name]-next-[hash].js';
+await build({
   logLevel: 'error',
-  base: '/exercise-planner/',
-  build: {outDir},
-  preview: {host: '127.0.0.1', port: 0},
+  build: {
+    outDir: nextDir,
+    emptyOutDir: true,
+    rolldownOptions: {output: {entryFileNames: nextNames, chunkFileNames: nextNames}},
+  },
 });
+const LAZY_SHEET_CHUNK = /^(GuideSheet|GuideSection|content|ProgressSheet|FriendsSheet|FriendSheet)-.+\.js$/;
+const lazySheetChunks = readdirSync(join(currentDir, 'assets')).filter((name) => LAZY_SHEET_CHUNK.test(name));
+assert.equal(lazySheetChunks.length, 6, `lazy sheet chunks: ${lazySheetChunks}`);
+
+// a static host like GitHub Pages: a missing file is a 404, and a deploy swaps every file at once.
+// Served under a sub-path: the build's relative URLs (vite.config.ts base './') work at liftforma.com/ and under any path.
+const BASE = '/forma/';
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json'};
+let servedDir = currentDir,
+  pageDelayMs = 0,
+  delayedPagesInFlight = 0;
+const server = createServer(async (request, response) => {
+  let path = decodeURIComponent(new URL(request.url, 'http://host').pathname);
+  if (!path.startsWith(BASE)) return response.writeHead(404).end();
+  path = path.slice(BASE.length) || 'index.html';
+  const type = TYPES[extname(path)];
+  if (type === 'text/html' && pageDelayMs) {
+    delayedPagesInFlight++;
+    await new Promise((resolve) => setTimeout(resolve, pageDelayMs));
+    delayedPagesInFlight--;
+  }
+  const file = join(servedDir, path);
+  if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+  response.writeHead(200, {'content-type': type ?? 'application/octet-stream'}).end(readFileSync(file));
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const appUrl = `http://127.0.0.1:${server.address().port}${BASE}`;
+/** the entry script the open page loaded: its name tells the two deploys apart */
+const entryScript = (page) => page.locator('script[type="module"][src]').getAttribute('src');
+const cachedPaths = (page) =>
+  page.evaluate(async () => (await (await caches.open('forma')).keys()).map((r) => new URL(r.url).pathname));
+
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({viewport: {width: 390, height: 844}});
+  const context = await browser.newContext({viewport: {width: 390, height: 844}});
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('requestfailed', (r) => errors.push('failed ' + r.url()));
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(appUrl);
   // "Set up my gym" appears once the device copy is read (a loading line shows first)
   await page.click('#go');
   await page.waitForSelector('main.setup', {timeout: 5000});
   await page.waitForTimeout(300);
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
-  // the service worker (public/sw.js) caches what the first load fetched: the next launch works offline
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await caches.open('forma').then((c) => c.keys())).length >= 4);
-  await page.context().setOffline(true);
-  await page.reload();
-  await page.waitForSelector('main', {timeout: 5000});
-  assert.deepEqual(errors, []);
-  console.log('Passed offline launch');
 
-  // src/app/update.ts: coming back from the background, the app reloads once the server's page names another build
-  await page.context().setOffline(false);
-  const entry = () => page.evaluate(() => document.querySelector('script[type="module"][src]').getAttribute('src'));
+  // the service worker caches what the first load fetched, then every lazy sheet once the app is idle
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  // (page.waitForFunction would take the async check's promise as truthy at once)
+  for (const giveUpAt = Date.now() + 15000; ; await page.waitForTimeout(100)) {
+    const cachedNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
+    if (lazySheetChunks.every((name) => cachedNames.includes(name))) break;
+    assert.ok(Date.now() < giveUpAt, `lazy sheets cached in 15 s; cached: ${cachedNames}`);
+  }
+  // sign-in's helper is never cached, fetched or listed by a page
+  await page.evaluate(async () => {
+    await fetch('./__/auth/handler.js');
+    navigator.serviceWorker.controller.postMessage({cache: [new URL('./__/auth/iframe.js', location.href).href]});
+  });
+  await page.waitForTimeout(500);
+  assert.deepEqual(
+    (await cachedPaths(page)).filter((path) => path.includes('/__/')),
+    [],
+  );
+  console.log('Passed service worker caches the lazy sheets, never /__/');
+
+  await context.setOffline(true);
+  await page.reload();
+  // a slow CI runner can take several seconds to boot from the cache
+  await page.waitForSelector('#guideBtn', {timeout: 15000});
+  // sheets whose code was never opened online: the Guide's contents, then a section
+  await page.click('#guideBtn');
+  await page.waitForSelector('#guideList .guideRow', {timeout: 5000});
+  await page.locator('.guideRow').first().click();
+  await page.waitForSelector('dialog[open] .guideLead', {timeout: 5000});
+  assert.deepEqual(errors, []);
+  console.log('Passed offline launch opens the Guide');
+
+  // a weak signal: the page answers late, so the launch shows the cached copy
+  await context.setOffline(false);
+  pageDelayMs = 10_000;
+  const launchStartedAt = Date.now();
+  await page.reload({waitUntil: 'commit'});
+  await page.waitForSelector('#guideBtn', {timeout: 8000});
+  assert.ok(Date.now() - launchStartedAt < 8000);
+  pageDelayMs = 0;
+  // the late page still refreshes the cached copy; until it lands, the browser holds the next load of that page
+  for (const giveUpAt = Date.now() + 15000; delayedPagesInFlight; await page.waitForTimeout(100))
+    assert.ok(Date.now() < giveUpAt, 'the late page lands');
+  console.log('Passed slow network launches from the cache');
+
+  // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy sheets included)
+  await page.evaluate(async (base) => {
+    const cache = await caches.open('forma'),
+      longAgo = String(Date.now() - 31 * 864e5);
+    const aged = async (response) => {
+      const headers = new Headers(response.headers);
+      headers.set('x-cached-at', longAgo);
+      return new Response(await response.blob(), {headers});
+    };
+    for (const request of await cache.keys())
+      if (request.url.includes('/assets/')) await cache.put(request, await aged(await cache.match(request)));
+    await cache.put(
+      base + 'assets/older-build.js',
+      await aged(new Response('', {headers: {'content-type': 'text/javascript'}})),
+    );
+  }, new URL(appUrl).href);
+  // any navigation online prunes; one that doesn't boot the app, so no launch stamps its files again first
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.src = './manifest.webmanifest';
+    document.body.append(frame);
+  });
+  for (const giveUpAt = Date.now() + 10000; ; await page.waitForTimeout(100)) {
+    if (!(await cachedPaths(page)).some((path) => path.endsWith('/older-build.js'))) break;
+    assert.ok(Date.now() < giveUpAt, 'an older build is pruned');
+  }
+  const keptNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
+  for (const name of [...lazySheetChunks, (await entryScript(page)).split('/').pop()])
+    assert.ok(keptNames.includes(name), `${name} kept`);
+  console.log('Passed prune drops only older builds');
+
+  // back from the background: the app reloads once the server's page names another build, never under a tap since
+  // the return
   const comeBack = (tap) =>
     page.evaluate((tap) => {
       window.stillHere = true;
@@ -53,30 +159,46 @@ try {
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => window.stillHere), true);
   };
-  await comeBack(false);
-  await stays();
-  const indexPath = join(outDir, 'index.html'),
-    running = await entry();
-  const deploy = async (n) => {
-    const deployed = running + '?deploy=' + n;
-    writeFileSync(indexPath, readFileSync(indexPath, 'utf8').replace(/(<script[^>]+src=")[^"]+/, `$1${deployed}`));
-    return deployed;
-  };
-  const reloadsInto = async (deployed) => {
+  const reloadsOnto = async (next) => {
     await Promise.all([page.waitForEvent('load'), comeBack(false)]);
-    assert.equal(await entry(), deployed);
+    (next ? assert.match : assert.doesNotMatch)(await entryScript(page), /-next-/);
     await page.waitForSelector('main', {timeout: 5000});
   };
+  await comeBack(false);
+  await stays();
   // the first return after a deploy: the service worker still holds the old page, so the check must reach the network
-  await reloadsInto(await deploy(2));
+  servedDir = nextDir;
+  await reloadsOnto(true);
+  // (its lazy sheets cached first: once idle the new build loads them, and a deploy before that would reload it too)
+  for (const giveUpAt = Date.now() + 15000; ; await page.waitForTimeout(100)) {
+    const cachedNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
+    if (cachedNames.filter((name) => LAZY_SHEET_CHUNK.test(name) && name.includes('-next-')).length === 6) break;
+    assert.ok(Date.now() < giveUpAt, 'the new build caches its lazy sheets');
+  }
   // a tap since coming back: no reload under the finger, the next return tries again
-  const next = await deploy(3);
+  servedDir = currentDir;
   await comeBack(true);
   await stays();
-  await reloadsInto(next);
-  assert.deepEqual(errors, []);
+  await reloadsOnto(false);
   console.log('Passed new deploy on return');
+  await context.close();
+
+  // a deploy while the app is open, before the worker cached its lazy sheets (or with none: a first visit)
+  const openDuringDeploy = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'});
+  const deployPage = await openDuringDeploy.newPage();
+  await deployPage.goto(appUrl);
+  await deployPage.waitForSelector('#howItWorks');
+  assert.doesNotMatch(await entryScript(deployPage), /-next-/);
+  servedDir = nextDir;
+  // the Guide's code is gone from the server: the app reloads onto the new build, and the next tap opens it
+  await Promise.all([deployPage.waitForEvent('load'), deployPage.click('#howItWorks')]);
+  assert.match(await entryScript(deployPage), /-next-/);
+  await deployPage.click('#howItWorks');
+  await deployPage.waitForSelector('dialog[open] #sheetTitle', {timeout: 5000});
+  console.log('Passed deploy while open: a lazy sheet reloads onto the new build');
 } finally {
   await browser.close();
-  server.httpServer.close();
+  server.closeAllConnections();
+  server.close();
+  for (const dir of [currentDir, nextDir]) rmSync(dir, {recursive: true, force: true});
 }

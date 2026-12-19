@@ -64,8 +64,47 @@ const check = (ok, name, info = '') => {
     'step too big: add a rep first',
     JSON.stringify(r),
   );
+  r = await rx({load: 60, reps: 9, rir: 1});
+  check(r.load === 60 && r.reps === 10, 'rep bridge climbs up to 4 over the range', JSON.stringify(r));
+  // 4 over the range: the bridge is done, the weight goes up a step from the bottom of the range
   r = await rx({load: 60, reps: 10, rir: 1});
-  check(r.load === 60 && r.reps === 10, 'rep bridge stops at 4 over the range', JSON.stringify(r));
+  check(
+    r.load === 70 && r.reps === 4 && /add weight/.test(r.why),
+    'after the rep bridge, add weight',
+    JSON.stringify(r),
+  );
+  // no load (bodyweight neck curl): reps carry the progress, never NaN, then a plate goes on
+  const neck = (sets) =>
+    p.evaluate((sets) => {
+      const st = T.store,
+        s = {id: 't', tpl: 'LA', date: '2026-12-19', gym: 'home', log: {}, blk: 'm4', micro: 9},
+        i = T.templatesOf(s).LA.slots.findIndex((_, k) => T.exAt(s, k) === 'neck');
+      st.sess.h = {
+        id: 'h',
+        tpl: 'LA',
+        date: '2026-12-16',
+        gym: 'home',
+        done: true,
+        blk: 'm4',
+        micro: 8,
+        ex: {[i]: 'neck'},
+        log: {['LA:' + i]: sets},
+      };
+      s.log = {['LA:' + i]: [sets[0]]};
+      return {i, range: T.slotAt(s, i).range, first: T.prescribe({...s, log: {}}, i, 0), second: T.prescribe(s, i, 1)};
+    }, sets);
+  r = await neck([{load: 0, reps: 10, rir: 1}]);
+  check(
+    r.i >= 0 && r.first.load === 0 && r.first.reps === 11 && Number.isFinite(r.second.reps) && r.second.load === 0,
+    'bodyweight: one more rep, no NaN',
+    JSON.stringify(r),
+  );
+  r = await neck([{load: 0, reps: 16, rir: 1}]);
+  check(
+    r.first.load === 5 && r.first.reps === r.range[0],
+    'bodyweight past the rep bridge: add a plate',
+    JSON.stringify(r),
+  );
   // a rep past failure is not a full rep: 6 @ +1 is 5 full reps, not the top of the range
   r = await rx({load: 230, reps: 6, rir: -1});
   check(

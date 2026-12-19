@@ -4,6 +4,11 @@
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
 // seed.authAfter = ms: sign-in state arrives that much later (Firebase still loading).
 // seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
+// seed.watchAfter = ms: the first snapshot (cache or server) comes that late (default 10).
+// seed.connectFailures = n: the first n connects fail (Firebase failed to load), per page load.
+// Like Firestore, a refused write shows in snapshots at once and is rolled back when the server refuses it;
+// window.refuseWrites refuses the account's writes from then on, window.writesHang never sends them (offline),
+// window.signOutError makes sign-out fail. Sign-out's cache clear sets sessionStorage fbCacheCleared.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
   if (!sessionStorage.getItem('fbSeeded')) {
@@ -17,6 +22,7 @@ export default function fakeFirebase(seed = {}) {
     docs = load('fbDocs'),
     listeners = [],
     subs = [];
+  let connectFailures = seed.connectFailures ?? 0;
   let current = sessionStorage.getItem('fbUser')
     ? {uid: sessionStorage.getItem('fbUser'), email: accounts[sessionStorage.getItem('fbUser')]?.email}
     : null;
@@ -39,9 +45,9 @@ export default function fakeFirebase(seed = {}) {
   };
   // while the server has not answered (seed.serverAfter), every snapshot, echoes of local writes too, is the cache's
   let offline = false;
-  const snapshot = (path, fromCache = offline) => ({
+  const snapshot = (path, fromCache = offline, view = docs) => ({
     metadata: {fromCache},
-    docs: Object.entries(docs)
+    docs: Object.entries(view)
       .filter(([k]) => k.slice(0, k.lastIndexOf('/')) === path)
       .map(([k, v]) => ({id: k.split('/').pop(), data: () => v})),
   });
@@ -50,6 +56,7 @@ export default function fakeFirebase(seed = {}) {
       return current;
     },
     onAuthStateChanged(cb) {
+      if (connectFailures-- > 0) throw new Error('Failed to fetch dynamically imported module');
       listeners.push(cb);
       setTimeout(() => cb(current), seed.authAfter ?? 10);
       return () => {};
@@ -61,22 +68,39 @@ export default function fakeFirebase(seed = {}) {
       return google();
     },
     getRedirectResult: () => Promise.resolve({user: null}),
-    signOut: () => Promise.resolve(become(null)),
+    signOut: () => (window.signOutError ? fail(window.signOutError) : Promise.resolve(become(null))),
+    waitForPendingWrites: () => (window.writesHang ? new Promise(() => {}) : Promise.resolve()),
+    clearCache() {
+      sessionStorage.setItem('fbCacheCleared', '1');
+      return Promise.resolve();
+    },
     watchCollection(path, next) {
       if (!path.startsWith('data/users/' + current?.uid)) throw new Error('permission-denied');
       subs.push([path, next]);
+      const first = seed.watchAfter ?? 10;
       if (seed.serverAfter) {
         offline = true;
-        setTimeout(() => next(snapshot(path, true)), 10);
+        setTimeout(() => next(snapshot(path, true)), first);
         setTimeout(() => {
           offline = false;
           next(snapshot(path));
         }, seed.serverAfter);
-      } else setTimeout(() => next(snapshot(path)), 10);
+      } else setTimeout(() => next(snapshot(path)), first);
       return () => {};
     },
     setDocument(path, v) {
-      if (seed.readOnly || !mayWrite(path, v, {...docs, [path]: v})) return fail('permission-denied');
+      const watching = subs.filter(([p]) => p === path.slice(0, path.lastIndexOf('/')));
+      if (window.writesHang) return new Promise(() => {});
+      if (seed.readOnly || window.refuseWrites || !mayWrite(path, v, {...docs, [path]: v})) {
+        // shown at once, then rolled back when the server refuses it
+        watching.forEach(([p, next]) => setTimeout(() => next(snapshot(p, offline, {...docs, [path]: v})), 5));
+        return new Promise((_, reject) =>
+          setTimeout(() => {
+            watching.forEach(([p, next]) => next(snapshot(p)));
+            reject(Object.assign(new Error('permission-denied'), {code: 'permission-denied'}));
+          }, 20),
+        );
+      }
       if (
         (path.startsWith('data/users/') || /^share\/[^/]+$/.test(path)) &&
         (Object.keys(v).join() !== 'j' || typeof v.j !== 'string')
@@ -84,19 +108,20 @@ export default function fakeFirebase(seed = {}) {
         return fail('invalid-shape');
       docs[path] = v;
       keep('fbDocs', docs);
-      subs.forEach(
-        ([p, next]) => p === path.slice(0, path.lastIndexOf('/')) && setTimeout(() => next(snapshot(p)), 10),
-      );
+      watching.forEach(([p, next]) => setTimeout(() => next(snapshot(p)), 10));
       return Promise.resolve();
     },
     getDocument(path) {
       if (!mayRead(path)) return fail('permission-denied');
       return Promise.resolve(docs[path] ?? null);
     },
-    listDocuments(path) {
+    listDocuments(path, newestFirst) {
       if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers|requests)$`).test(path))
         return fail('permission-denied');
-      return Promise.resolve(snapshot(path).docs);
+      const all = snapshot(path).docs;
+      if (!newestFirst) return Promise.resolve(all);
+      const value = (d) => d.data()[newestFirst.byField];
+      return Promise.resolve(all.sort((a, b) => value(b) - value(a)).slice(0, newestFirst.maxDocuments));
     },
     deleteDocument(path) {
       if (!mayDelete(path)) return fail('permission-denied');
@@ -137,12 +162,13 @@ export default function fakeFirebase(seed = {}) {
   function mayWrite(path, v, after) {
     const me = current?.uid;
     if (!me) return false;
-    if (path.startsWith('data/users/' + me + '/')) return true;
+    if (path.startsWith('data/users/' + me + '/')) return path.length - ('data/users/' + me + '/').length <= 64;
     if (path === 'share/' + me) return typeof v.j === 'string' && v.j.length < 20000;
     const handle = /^handles\/(.+)$/.exec(path);
     if (handle)
       return (
         /^[a-z][a-z0-9_]{2,19}$/.test(handle[1]) &&
+        !['forma', 'liftforma', 'admin', 'support', 'official'].includes(handle[1]) &&
         (!docs[path] || docs[path].uid === me) &&
         keysOnly(v, ['uid', 'name']) &&
         v.uid === me &&

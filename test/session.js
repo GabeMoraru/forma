@@ -238,6 +238,67 @@ import open, {launch} from './support/app.js';
     await p.waitForTimeout(600);
     assert.equal(await p.evaluate(() => T.ui.view), 'hist', 'the newer screen change wins');
 
+    // starting a workout: one opened on an earlier day and never logged stays behind (today's is dated today); one opened
+    // today with nothing logged can still be skipped, and Undo reopens it; a workout with no exercises at the gym is skipped
+    const q = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true});
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.clock.install({time: new Date('2026-12-18T09:00:00')});
+    await open(q);
+    const tapQ = (selector) => q.locator(selector).first().tap();
+    for (const selector of ['#go', '[data-gid]', '#gymForm .primary', '#setupDone']) await tapQ(selector);
+    await q.evaluate(() => {
+      T.store.cfg.days.forEach((d) => (d.s = 'pref'));
+      T.saveCfg();
+    });
+    await tapQ('#viewPlan');
+    await tapQ('[data-view=today]');
+    await tapQ('#start');
+    await q.locator('#exHead').waitFor();
+    await tapQ('#back');
+    await q.waitForTimeout(400);
+    await q.clock.fastForward(24 * 3600_000);
+    await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await q.waitForTimeout(300);
+    assert.equal(await q.evaluate(() => T.today()), '2026-12-19');
+    assert.match(await q.locator('#start').innerText(), /Start session/, 'yesterday’s unlogged workout is not resumed');
+    await tapQ('#start');
+    await q.locator('#exHead').waitFor();
+    assert.deepEqual(
+      await q.evaluate(() => {
+        const s = T.store.sess[T.ui.session.id];
+        return [s.id, s.date];
+      }),
+      ['s_2026-12-19_UA', '2026-12-19'],
+      'today’s workout is dated today',
+    );
+    await tapQ('#back');
+    await q.waitForTimeout(400);
+    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    await tapQ('#skipT');
+    assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
+    assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
+    await tapQ('#toastAction');
+    await q.waitForTimeout(300);
+    assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
+    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    // dumbbells only: Upper A done, Lower A has nothing at this gym, so Upper B is next and Today says why
+    await q.evaluate(() => {
+      const s = T.store.sess['s_2026-12-19_UA'];
+      s.done = true;
+      s.date = '2026-12-18';
+      T.store.cfg.gyms[0].eq = ['db'];
+      T.saveCfg();
+    });
+    await q.waitForTimeout(300);
+    assert.equal(await q.locator('#heroName').innerText(), 'Upper B');
+    assert.match(await q.locator('#queueSkipped').innerText(), /^Lower A skipped: no exercises at /);
+    const [exercises, sets] = (await q.locator('#heroCounts').innerText()).match(/\d+/g).map(Number);
+    assert.match(
+      await q.locator('#heroCounts').innerText(),
+      new RegExp(`${exercises} exercise${exercises === 1 ? '' : 's'}\\s+${sets} set${sets === 1 ? '' : 's'}`),
+      'counts agree in number',
+    );
+
     assert.deepEqual(errors, []);
     console.log('Passed session loop: rest timer gate, update set, undo skip, finish');
   } finally {

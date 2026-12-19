@@ -64,7 +64,7 @@
   </div>
   <div style="--i:1">
     <dt>Bonus</dt>
-    <dd>×{progress.multiplier.toFixed(1)}</dd>
+    <dd>×{week.multiplier.toFixed(1)}</dd>
   </div>
   <div style="--i:2">
     <dt>Best</dt>
@@ -73,7 +73,7 @@
 </dl>
 
 {#if canShare()}
-  <button class="row friendsLink" id="friendsLink" onclick={() => openFriends()}>
+  <button class="row friendsLink" id="friendsLink" onclick={() => openFriends('forward', () => openProgress('back'))}>
     <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
     <span class="name">
       Friends<small>

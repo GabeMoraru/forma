@@ -6,7 +6,18 @@ import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
-import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged, trainedOn} from '../model/store.svelte.ts';
+import {
+  gymFor,
+  gymName,
+  liveSession,
+  loggedSets,
+  saveCfg,
+  saveSess,
+  store,
+  totalLogged,
+  trainedOn,
+  workoutMinutes,
+} from '../model/store.svelte.ts';
 import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
 import {goTo} from './navigation.ts';
@@ -15,7 +26,10 @@ import {ui, type RestState} from './ui.svelte.ts';
 
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
 export function startSess(next: PlannedSession) {
-  let s = Object.values(store.sess).find((x) => !x.done && x.started && x.tpl === next.tpl);
+  // only the open workout carries on (today's, or an earlier day's with sets logged); one opened on an earlier day and
+  // never logged stays behind, so today's workout is dated today and trains at today's gym
+  const live = liveSession();
+  let s = live?.tpl === next.tpl ? live : undefined;
   if (!s) {
     if (!slotsOf(preview({...next, gym: gymFor(today())})).length)
       return toast('No exercises available. Check gym equipment.');
@@ -164,7 +178,7 @@ export function finish(s: Session) {
     same,
     down,
     volume: Math.round(volume),
-    minutes: s.started ? Math.max(1, Math.round((s.finished - s.started) / 60000)) : null,
+    minutes: workoutMinutes(s),
     next: nextWorkout(),
     earned: sessionPoints(s.id) ?? null,
     xpBefore,

@@ -13,7 +13,7 @@
     {say: 'Tap View More', ms: 1900},
     {say: 'Tap Add to Home Screen', ms: 2000},
     {say: 'Tap Add', ms: 1900},
-    {say: 'Open Forma from your Home Screen', ms: 2800},
+    {say: 'Open Forma from your Home Screen and sign in again', ms: 2800},
   ];
   const TAPS = SCENES.length - 1;
   // longer than a scene's entrance (app.css: .a2hsShare 0.42s); the press waits for it (.a2hsTouch b)

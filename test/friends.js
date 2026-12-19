@@ -84,7 +84,42 @@ const docs = {
       await p.waitForFunction(() => window.T && !T.ui.booting);
       await p.waitForTimeout(400);
     };
+    const openFriendsFromRing = async () => {
+      await tap('#levelBtn');
+      await sheet('Progress');
+      await tap('#friendsLink');
+      await sheet('Friends');
+    };
     await open(p, {settleMs: 600});
+
+    // a friend's profile as they wrote it: each workout and badge once (the screens key them), and nothing that can't be
+    const parsed = await p.evaluate(() => {
+      const recent = {id: 's_2026-12-17_UA', date: '2026-12-17', label: 'Upper A', sets: 9999, minutes: 48};
+      return T.parseProfile(
+        JSON.stringify({
+          name: 'x',
+          level: 99,
+          xp: 600,
+          streak: 50,
+          best: 3,
+          week: {monday: '2026-12-14', done: 1, target: 9},
+          weekXp: 1e9,
+          recent: [recent, recent, {...recent, id: 's_2026-12-16_LA'}],
+          badges: ['first', 'first'],
+        }),
+      );
+    });
+    assert.deepEqual(
+      parsed.recent.map((w) => w.id),
+      ['s_2026-12-17_UA', 's_2026-12-16_LA'],
+      'a workout listed twice shows once',
+    );
+    assert.deepEqual(parsed.badges, ['first']);
+    assert.equal(parsed.level, 2, 'the level is the XP’s');
+    assert.equal(parsed.streak, 3, 'a streak no longer than the best');
+    assert.equal(parsed.week.target, 4);
+    assert.equal(parsed.weekXp, 600, 'a week’s XP no more than all the XP');
+    assert.equal(parsed.recent[0].sets, 100);
 
     // signed in and never set up: Today invites to share; the ring didn't celebrate data arriving at launch
     assert.equal(await p.locator('#levelBtn.gained').count(), 0, 'no XP glow at launch');
@@ -110,6 +145,8 @@ const docs = {
     assert.equal(profile.recent[0].minutes, 48);
     assert.doesNotMatch(shared.j, /load|reps|rir|135/i, 'no loads, reps or RIR leave the device');
     assert.equal(await p.locator('.friendRow.me').count(), 1, 'the board has you');
+    assert.match(await p.locator('.friendRow.me .name').innerText(), /^You\b/, 'before a username you are You');
+    assert.doesNotMatch(await p.locator('.friendRow.me .name').innerText(), /\(you\)/);
     assert(await fits(), 'Friends fits 320 px');
 
     // Ana picks a username: checked as she types, Save only once it's free
@@ -118,6 +155,9 @@ const docs = {
     const status = (id) => p.locator(`#${id}Status`).innerText();
     await p.fill('#newHandle', '9ab');
     assert.equal(await status('newHandle'), 'Start with a letter');
+    assert(await p.locator('#newHandleSave').isDisabled());
+    await p.fill('#newHandle', 'admin');
+    assert.equal(await status('newHandle'), 'Not available', 'names that pass for the app are nobody’s');
     assert(await p.locator('#newHandleSave').isDisabled());
     await p.fill('#newHandle', 'A n!a');
     assert.equal(
@@ -215,11 +255,13 @@ const docs = {
     assert(await fits(), 'a friend fits 320 px');
 
     // Ana hears about it once, and sees Bea on the board; a malformed profile from Bea reads as not sharing
-    await p.evaluate(() => {
+    // and Bea's cheer names someone else: the name on Ana's list shows
+    await p.evaluate((id) => {
       const all = JSON.parse(sessionStorage.getItem('fbDocs'));
       all['share/u2'] = {j: JSON.stringify({name: 1, week: null})};
+      all[`share/u1/cheers/u2_${id}`].name = 'zed';
       sessionStorage.setItem('fbDocs', JSON.stringify(all));
-    });
+    }, workout.id);
     await become('u1');
     await p.waitForFunction(() => /cheered your Upper A/.test(document.getElementById('toast').textContent));
     assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring until the cheer is seen');
@@ -228,9 +270,38 @@ const docs = {
     await tap('#friendsLink');
     await sheet('Friends');
     await p.waitForSelector('[data-friend=u2]');
-    assert.match(await p.locator('.cheerList').innerText(), /cheered your Upper A/);
+    assert.match(await p.locator('.cheerList').innerText(), /bea cheered your Upper A/);
     assert.match(await p.locator('[data-friend=u2]').innerText(), /Not sharing right now/);
     await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
+    // a profile naming someone else's username (Ana's) shows the name on Ana's list
+    await p.evaluate(() => {
+      const all = JSON.parse(sessionStorage.getItem('fbDocs')),
+        recent = {id: 's_2026-12-17_UA', date: '2026-12-17', label: 'Upper A', sets: 3, minutes: 48};
+      all['share/u2'] = {
+        j: JSON.stringify({
+          name: 'ana',
+          handle: 'ana',
+          level: 1,
+          xp: 10,
+          streak: 0,
+          best: 0,
+          week: {monday: '2026-12-14', done: 1, target: 4},
+          weekXp: 10,
+          recent: [recent, recent],
+          badges: ['first', 'first'],
+        }),
+      };
+      sessionStorage.setItem('fbDocs', JSON.stringify(all));
+    });
+    await become('u1');
+    await openFriendsFromRing();
+    await p.waitForSelector('[data-friend=u2]');
+    assert.match(await p.locator('[data-friend=u2] .name').innerText(), /^bea/, 'nobody shows as someone else');
+    await tap('[data-friend=u2]');
+    await sheet('bea');
+    assert.equal(await p.locator('.recentList li').count(), 1, 'a workout listed twice shows once');
+    await tap('#shClose');
+    await sheet('Friends');
 
     // removing takes both sides away; sharing off takes the profile down
     await tap('[data-friend=u2]');
@@ -249,6 +320,17 @@ const docs = {
     await tap('#shClose');
     await p.waitForTimeout(400);
     assert.equal(await p.locator('#shareOffer').count(), 0, 'having opened Friends, Today stops inviting');
+
+    // Friends' Back (just above) led to Progress, where it was opened from; opened from elsewhere (Today's invite),
+    // Friends closes
+    await sheet('Progress');
+    await tap('#shClose');
+    await p.waitForTimeout(400);
+    await p.evaluate(() => T.openFriends());
+    await sheet('Friends');
+    assert.equal(await p.locator('#shClose').getAttribute('aria-label'), 'Close', 'Friends from Today closes');
+    await tap('#shClose');
+    await p.waitForTimeout(400);
 
     // removed, Bea asks again: refused while Ana doesn't share
     const openFriends = async () => {
@@ -311,6 +393,31 @@ const docs = {
     await tap('#sendRequest');
     await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));
     assert(!(await stored())['share/u1/requests/u2'], 'a declined account cannot ask again');
+
+    // before the server's copy of the settings arrives, seeing cheers saves nothing (a cached copy would undo newer ones)
+    assert(
+      await p.evaluate(() => {
+        T.ui.serverData = false;
+        T.cheers.list = [{from: 'u1', name: 'ana', session: 's_2026-12-17_UA', label: 'Upper A', at: Date.now()}];
+        const before = T.store.cfg.cheersSeen;
+        T.markCheersSeen();
+        const unchanged = T.store.cfg.cheersSeen === before;
+        T.ui.serverData = true;
+        T.cheers.list = [];
+        return unchanged;
+      }),
+      'no save before the server’s settings',
+    );
+
+    // a request sent over 30 days ago no longer waits, and is taken back
+    await p.evaluate(() => {
+      const all = JSON.parse(sessionStorage.getItem('fbDocs'));
+      all['share/u9/requests/u2'] = {name: 'bea', handle: 'bea', at: Date.now() - 40 * 864e5};
+      sessionStorage.setItem('fbDocs', JSON.stringify(all));
+    });
+    await become('u2');
+    assert.equal(await p.evaluate(() => T.requestWaiting('u9')), false);
+    assert(!(await stored())['share/u9/requests/u2'], 'an expired request is cleared');
 
     // a username link (#u=) opens Friends with that username looked up
     await p.goto(new URL(p.url()).origin + '/?link#u=ana_lifts');

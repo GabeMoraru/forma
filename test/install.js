@@ -1,5 +1,6 @@
 // Run with Playwright. The Add to Home Screen guide: in iPhone Safari it ends onboarding, plays every step and fits
-// small phones, and pauses like the exercise demos; opened from the Home Screen, or on other browsers, it never shows.
+// small phones, pauses like the exercise demos, and opens again from Schedule; opened from the Home Screen, or on other
+// browsers, it never shows.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -38,8 +39,14 @@ async function finishOnboarding(p) {
         await finishOnboarding(p);
         const guide = p.locator('dialog .a2hsScreen');
         assert.equal(await p.evaluate(() => T.ui.view), 'today', 'onboarding ends on Today');
+        // Schedule offers the guide again, only where it applies
+        const reopenRow = async () => {
+          await p.locator('[data-view=week]').tap();
+          return p.locator('#homeScreenGuide').count();
+        };
         if (!userAgent || homeScreen) {
           assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
+          assert.equal(await reopenRow(), 0, 'no Add to Home Screen row outside iPhone Safari');
           return;
         }
         // every scene plays: the touch dot rests on the element each tap names, and is gone on the Home Screen.
@@ -73,6 +80,8 @@ async function finishOnboarding(p) {
         };
         for (let scene = 0; scene < 6; scene++) {
           await landed(scene);
+          // the Home Screen app keeps its own data: the last scene says to sign in there
+          if (scene === 5) assert.match(await p.locator('.a2hsSay').innerText(), /sign in/);
           await skipScene(scene);
         }
         // Pause holds the clip; Play picks up where it was
@@ -91,6 +100,9 @@ async function finishOnboarding(p) {
         await p.waitForFunction((was) => document.querySelector('.a2hsScreen').dataset.step !== was, held);
         await p.locator('#a2hsDone').tap();
         await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
+        assert.equal(await reopenRow(), 1, 'Schedule offers the guide again');
+        await p.locator('#homeScreenGuide').tap();
+        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row opens the guide'));
         assert.deepEqual(errors, []);
       }),
     );

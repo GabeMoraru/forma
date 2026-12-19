@@ -7,7 +7,7 @@
   import {today} from '../../lib/clock.svelte.ts';
   import {dow, monday, nice, pd} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {DAYS, TPL} from '../../model/data.ts';
+  import {DAYS, ORDER, TPL} from '../../model/data.ts';
   import {blockOf, preview, templatesOf} from '../../model/plan.svelte.ts';
   import {plan} from '../../model/schedule.svelte.ts';
   import {countSets, slotsOf} from '../../model/select.svelte.ts';
@@ -16,12 +16,14 @@
     gymName,
     isVisit,
     liveSession,
+    nextTpl,
     saveCfg,
+    saveSess,
     store,
     totalLogged,
     trainedOn,
   } from '../../model/store.svelte.ts';
-  import type {PlannedSession} from '../../model/types.ts';
+  import type {PlannedSession, TemplateId} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
@@ -47,6 +49,17 @@
   const slotCount = $derived(session ? slotsOf(session).length : 0);
   const allSets = $derived(session ? countSets(session) : 0);
   const block = $derived(session ? blockOf(session) : null);
+  // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
+  const skippedTpls = $derived.by(() => {
+    const skipped: TemplateId[] = [];
+    if (live || !next) return skipped;
+    let tpl = nextTpl();
+    for (let step = 0; step < ORDER.length && tpl !== next.tpl; step++) {
+      skipped.push(tpl);
+      tpl = ORDER[(ORDER.indexOf(tpl) + 1) % ORDER.length];
+    }
+    return skipped;
+  });
 
   $effect(() => {
     if (session) syncWidget(session);
@@ -69,8 +82,16 @@
         340,
       ),
     );
+  // a workout opened today with nothing logged yet can still be skipped: it goes back to not started
+  const unloggedToday = $derived(live?.date === today() && !totalLogged(live) ? live : undefined);
   function skipToday() {
-    const skippedDate = today();
+    const skippedDate = today(),
+      unstarted = unloggedToday,
+      startedAt = unstarted?.started;
+    if (unstarted) {
+      delete unstarted.started;
+      saveSess(unstarted.id);
+    }
     store.cfg.skip[skippedDate] = 1;
     saveCfg();
     redrawn();
@@ -83,6 +104,10 @@
       on_action: () => {
         delete store.cfg.skip[skippedDate];
         saveCfg();
+        if (unstarted && startedAt) {
+          unstarted.started = startedAt;
+          saveSess(unstarted.id);
+        }
         redrawn();
       },
     });
@@ -146,7 +171,9 @@
 {#if !next || !session || !block}
   <div>
     {@render title()}
-    <p class="empty">No days available this week.</p>
+    <p class="empty">
+      {store.cfg.days?.some((d) => d.s === 'pref') ? 'No days available this week.' : 'No lift days set.'}
+    </p>
     <button class="primary" id="openWeek" onclick={() => goTo('week')}>Edit schedule</button>
   </div>
 {:else}
@@ -172,8 +199,8 @@
           <span class="place"><Icon name="pin" size={17} />{gymName(session.gym)}</span>
         {/if}
         <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
-          {slotCount} exercises <i></i>
-          {live ? totalLogged(live) + '/' : ''}{allSets} sets
+          {slotCount} exercise{slotCount === 1 ? '' : 's'} <i></i>
+          {live ? totalLogged(live) + '/' : ''}{allSets} set{allSets === 1 ? '' : 's'}
         </div>
       </div>
       {#if noExercises && !early}
@@ -191,7 +218,9 @@
         </button>
       {/if}
     </section>
-    {#if isToday && !live}<button class="text skipDay" id="skipT" onclick={skipToday}>Can’t train today?</button>{/if}
+    {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>
+        Can’t train today?
+      </button>{/if}
     <section class="up">
       <div class="heading">
         <h2>Up next</h2>
@@ -227,6 +256,13 @@
         </span>
       </small>
     </div>
+    {#if skippedTpls.length}
+      <p class="note" id="queueSkipped" transition:grow>
+        {skippedTpls.map((x) => templatesOf(session)[x].name).join(', ')} skipped: no exercises at {gymName(
+          session.gym,
+        )}.
+      </p>
+    {/if}
     <div class="surface" use:reveal>
       {#if noExercises}
         <p class="empty">

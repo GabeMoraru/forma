@@ -176,6 +176,13 @@ const check = (ok, name, info = '') => {
     'after A1, straight to B1 (no rest)',
     JSON.stringify(st),
   );
+  // the "Go: B" bar belongs to the pair's screen: moving to another exercise ends it
+  await p.click('#next');
+  await p.waitForTimeout(300);
+  const barAfterLeaving = await p.evaluate(() => document.getElementById('rest')?.textContent ?? '');
+  await p.click('#prev');
+  await p.waitForTimeout(300);
+  check(!/Go: /.test(barAfterLeaving), 'leaving the pair ends its "Go:" bar', barAfterLeaving);
   await logSet();
   st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,

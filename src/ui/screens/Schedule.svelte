@@ -9,7 +9,7 @@
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import Timeline from '../parts/Timeline.svelte';
   import UsualWeek from '../parts/UsualWeek.svelte';
-  import {offerHomeScreen} from '../sheets/index.ts';
+  import {canAddToHomeScreen, offerHomeScreen} from '../sheets/index.ts';
 
   const planned = $derived(plan(70));
   const entries = $derived(timeline());
@@ -42,3 +42,13 @@
   <div class="heading"><h2>Training plan</h2></div>
   <Timeline {entries} />
 </section>
+<!-- in Safari: the Home Screen guide from the end of onboarding, again -->
+{#if !store.cfg.onboarding && canAddToHomeScreen()}
+  <div class="surface homeScreenOffer">
+    <button class="row" id="homeScreenGuide" onclick={offerHomeScreen}>
+      <span class="guideNum" aria-hidden="true"><Icon name="share" size={17} /></span>
+      <span class="name">Add to Home Screen<small>Full screen, like an app</small></span>
+      <Icon name="right" size={17} />
+    </button>
+  </div>
+{/if}

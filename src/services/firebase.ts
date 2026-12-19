@@ -12,6 +12,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
+  clearIndexedDbPersistence,
   collection,
   connectFirestoreEmulator,
   deleteDoc,
@@ -19,10 +20,15 @@ import {
   getDoc,
   getDocs,
   initializeFirestore,
+  limit,
   onSnapshot,
+  orderBy,
   persistentLocalCache,
   persistentMultipleTabManager,
+  query,
   setDoc,
+  terminate,
+  waitForPendingWrites,
   writeBatch,
 } from 'firebase/firestore';
 import type {SyncBackend} from './backend.ts';
@@ -49,6 +55,11 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
     signInWithRedirect: () => signInWithRedirect(auth, google),
     getRedirectResult: () => getRedirectResult(auth),
     signOut: () => signOut(auth),
+    waitForPendingWrites: () => waitForPendingWrites(firestore),
+    clearCache: async () => {
+      await terminate(firestore);
+      await clearIndexedDbPersistence(firestore);
+    },
     // metadata changes too: when the server's copy matches the cache, only the fromCache flag changes, and the app
     // waits for that (ui.serverData) before freezing weeks
     watchCollection: (path, next, fail) =>
@@ -58,7 +69,14 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
       const snapshot = await getDoc(doc(firestore, path));
       return snapshot.exists() ? snapshot.data() : null;
     },
-    listDocuments: async (path) => (await getDocs(collection(firestore, path))).docs,
+    listDocuments: async (path, newestFirst) =>
+      (
+        await getDocs(
+          newestFirst
+            ? query(collection(firestore, path), orderBy(newestFirst.byField, 'desc'), limit(newestFirst.maxDocuments))
+            : collection(firestore, path),
+        )
+      ).docs,
     deleteDocument: (path) => deleteDoc(doc(firestore, path)),
     writeBatch: (writes) => {
       const batch = writeBatch(firestore);

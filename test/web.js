@@ -115,7 +115,80 @@ const check = (ok, name, info) => {
       'each account keeps its own data',
       [await docOf('u1'), await docOf('u2')],
     );
+    // a write the server refuses shows in snapshots, then is rolled back there (Firestore): this device keeps it
+    const kept = await p.evaluate(async () => {
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      T.store.sess.s_ref = {id: 's_ref', tpl: 'UA', date: '2026-12-19', gym: 'x', log: {}, blk: 'a1', micro: 1};
+      T.saveSess('s_ref');
+      await wait(200);
+      window.refuseWrites = true;
+      T.store.sess.s_ref.micro = 2;
+      T.saveSess('s_ref');
+      T.store.cfg.skip['2026-12-24'] = 1;
+      T.saveCfg();
+      await wait(300);
+      const local = JSON.parse(localStorage.getItem('wp1'));
+      return [
+        T.store.sess.s_ref.micro,
+        T.store.cfg.skip['2026-12-24'],
+        local.sess.s_ref.micro,
+        local.cfg.skip['2026-12-24'],
+      ];
+    });
+    check(kept.join() === '2,1,2,1', 'refused writes stay on this device, not rolled back', kept);
+    check(!(await docOf('u1')).cfg.skip['2026-12-24'], 'refused writes never reach the account');
+    const toastText = () => p.evaluate(() => document.querySelector('#toast span').textContent);
+    // sign out: offline changes are asked about first; a failed sign-out says so; the cached documents go
+    await p.evaluate(() => {
+      window.refuseWrites = false;
+      window.writesHang = true;
+      T.store.cfg.skip['2026-12-23'] = 1;
+      T.saveCfg();
+      T.goTo('setup');
+    });
+    await p.waitForTimeout(300);
+    await p.click('#signOut');
+    await p.waitForTimeout(3400);
+    check(
+      (await toastText()) === 'Some changes are not synced yet' && (await p.locator('#signOut').count()) === 1,
+      'signing out with unsent changes asks first',
+      await toastText(),
+    );
+    await p.evaluate(() => (window.signOutError = 'auth/network-request-failed'));
+    await p.click('#toastAction');
+    await p.waitForTimeout(300);
+    check(
+      (await toastText()) === 'Could not sign out. Try again.' && (await p.locator('#signOut').count()) === 1,
+      'a failed sign-out says so and stays signed in',
+      await toastText(),
+    );
+    await p.evaluate(() => (window.signOutError = undefined));
+    await p.click('#signOut');
+    await p.waitForTimeout(3400);
+    await p.click('#toastAction');
+    await p.waitForTimeout(700);
+    s = await screen();
+    check(
+      s.main === 'welcome' && (await p.evaluate(() => sessionStorage.getItem('fbCacheCleared'))) === '1',
+      "signing out anyway signs out and clears the account's cached documents",
+      s,
+    );
     check(!errors.length, 'no page errors', errors);
+    // a Home Screen app (iOS) has no popups: Google sign-in leaves the page at once
+    const home = await (await b.newContext()).newPage({viewport: {width: 390, height: 844}});
+    await home.addInitScript(() => Object.defineProperty(navigator, 'standalone', {value: true}));
+    await home.addInitScript(fakeFirebase);
+    await open(home, {settleMs: 300});
+    await home.evaluate(() => {
+      window.googleAs = 'c@x.co';
+      window.popupError = 'auth/popup-blocked';
+    });
+    await home.click('#google');
+    await home.waitForTimeout(400);
+    check(
+      (await home.evaluate(() => window.redirected)) && (await home.evaluate(() => T.canShare())),
+      'a Home Screen app signs in by redirect, never a popup',
+    );
   } finally {
     await b.close();
   }

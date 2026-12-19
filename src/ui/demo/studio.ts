@@ -688,9 +688,9 @@ export const formStudio = (() => {
       );
       oval(leg(0.15, 4), leg(0.97, 2), 8.6, paint('quads'), 7.4);
       oval(leg(0.11, -4), leg(0.93, -2.6), 8, paint('hams'), 6.7);
-      oval(at(leg(0.12, 0), side, -6), at(leg(0.82, 0), side, -4), 4.8, paint('adductors'));
+      oval(at(leg(0.22, 0), side, -7), at(leg(0.84, 0), side, -5.5), 5.6, paint('adductors'), 5);
       loft(
-        at(J, waist, 4),
+        at(J, unit(sub(J, K)), 4),
         leg(0.33, 0),
         [
           [0, 9.6, 11],
