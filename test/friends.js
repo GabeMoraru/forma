@@ -250,6 +250,17 @@ const docs = {
     await p.waitForTimeout(400);
     assert.equal(await p.locator('#shareOffer').count(), 0, 'having opened Friends, Today stops inviting');
 
+    // Friends' Back (just above) led to Progress, where it was opened from; opened from elsewhere (Today's invite),
+    // Friends closes
+    await sheet('Progress');
+    await tap('#shClose');
+    await p.waitForTimeout(400);
+    await p.evaluate(() => T.openFriends());
+    await sheet('Friends');
+    assert.equal(await p.locator('#shClose').getAttribute('aria-label'), 'Close', 'Friends from Today closes');
+    await tap('#shClose');
+    await p.waitForTimeout(400);
+
     // removed, Bea asks again: refused while Ana doesn't share
     const openFriends = async () => {
       await tap('#levelBtn');

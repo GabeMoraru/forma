@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {shortDate} from '../../lib/dates.ts';
+  import {add, shortDate} from '../../lib/dates.ts';
   import {MUSC} from '../../model/data.ts';
   import {curBlock, microNo, type TimelineEntry} from '../../model/plan.svelte.ts';
   import type {DateKey, MuscleGroup} from '../../model/types.ts';
@@ -12,13 +12,19 @@
   const range = (a?: DateKey, z?: DateKey) => (a && z ? shortDate(a) + ' – ' + shortDate(z) : '');
   const focusName = (f: MuscleGroup[] = []) => {
     const n = f.map((g) => MUSC[g]);
-    return (n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n.at(-1) : n[0]) + ' Focus';
+    return (n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n.at(-1) : n[0]) + ' focus';
+  };
+  // a block after an Off week starts the day after it, so the dates run on (its first workout may come a few days later)
+  const startOf = (n: number) => {
+    const offWeekBefore = entries[n - 1]?.dead;
+    return offWeekBefore ? add(offWeekBefore[1], 1) : entries[n].a;
   };
 </script>
 
 <div class="surface timeline" use:reveal>
-  {#each entries as { b, a, z, dead } (b.id)}
+  {#each entries as { b, z, dead }, n (b.id)}
     {@const isCurrent = b.id === current}
+    {@const a = startOf(n)}
     <div class={['row tl', isCurrent && 'current']} data-blk={b.id}>
       <i class="dot"></i><span class="name">
         {b.name} · {b.gen ? focusName(b.f1) : 'Overall'}<small use:pulse={range(a, z) + micro}>

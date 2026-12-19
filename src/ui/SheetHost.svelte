@@ -73,6 +73,12 @@
     exitBackdrop?.cancel();
     exit = exitBackdrop = undefined;
     dialog.classList.remove('closing');
+    if (reducedMotion.matches) {
+      const fade = {duration: REDUCED_FADE_MS, easing: 'linear'};
+      dialog.animate([{opacity: from.opacity}, {opacity: 1}], fade);
+      animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], fade);
+      return;
+    }
     dialog.animate([from, {transform: 'none', opacity: 1}], {duration: 320, easing: EASE.sheet});
     animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], {duration: 200});
   }
@@ -89,6 +95,36 @@
     shown = null;
   }
 
+  /** The sheet follows its content's new height instead of jumping. On a phone it is pinned to the bottom edge, so
+   * growing it rises into place (a transform: no layout each frame); shrinking, and a sheet still sliding in, follow
+   * the height. */
+  function followHeight(heightBefore: number, heightAfter: number, duration: number) {
+    const rises = heightAfter > heightBefore && bottomSheet.matches && !dialog.getAnimations().length;
+    animate(
+      dialog,
+      rises
+        ? [{transform: `translateY(${heightAfter - heightBefore}px)`}, {transform: 'none'}]
+        : [{height: heightBefore + 'px'}, {height: heightAfter + 'px'}],
+      {duration, easing: EASE.sheet},
+    );
+  }
+
+  // The second tap of a double tap lands on whatever the first one just brought up, at the same spot (a double tap on
+  // Finish session would close the reward sheet at once): it is dropped. Timed on the document timeline, the clock
+  // the arrival animations run on.
+  const DOUBLE_TAP_MS = 400,
+    DOUBLE_TAP_SLOP_PX = 40;
+  const timelineNow = () => Number(document.timeline.currentTime ?? 0);
+  let lastTap = {x: 0, y: 0, at: -Infinity},
+    tapThatBroughtContent: typeof lastTap | null = null;
+  $effect(() =>
+    on(document, 'click', (e) => (lastTap = {x: e.clientX, y: e.clientY, at: timelineNow()}), {capture: true}),
+  );
+  const isSecondTapOfDoubleTap = (e: MouseEvent) =>
+    !!tapThatBroughtContent &&
+    timelineNow() - tapThatBroughtContent.at < DOUBLE_TAP_MS &&
+    Math.hypot(e.clientX - tapThatBroughtContent.x, e.clientY - tapThatBroughtContent.y) < DOUBLE_TAP_SLOP_PX;
+
   // the next content in an open sheet slides in; 'swap' redraws in place and keeps the scroll position
   let lastSerial = 0,
     wasOpen = false;
@@ -99,6 +135,8 @@
       top = dialog.scrollTop,
       heightBefore = dialog.offsetHeight;
     lastSerial = c.serial;
+    // 'swap' redraws what is already there (a choice made in the sheet): a tap right after it is meant
+    tapThatBroughtContent = c.arrival !== 'swap' && timelineNow() - lastTap.at < DOUBLE_TAP_MS ? lastTap : null;
     queueMicrotask(() => {
       wasOpen = dialog.open;
       dialog.scrollTop = c.arrival === 'swap' ? top : 0;
@@ -110,11 +148,7 @@
         ]);
       // the sheet grows or shrinks to its new content instead of jumping
       const heightAfter = dialog.offsetHeight;
-      if (Math.abs(heightAfter - heightBefore) > 2)
-        animate(dialog, [{height: heightBefore + 'px'}, {height: heightAfter + 'px'}], {
-          duration: 320,
-          easing: EASE.sheet,
-        });
+      if (Math.abs(heightAfter - heightBefore) > 2) followHeight(heightBefore, heightAfter, 320);
     });
   });
 
@@ -127,7 +161,7 @@
       const was = last;
       last = dialog.offsetHeight;
       if (!was || !dialog.open || exit || drag || Math.abs(last - was) < 3 || dialog.getAnimations().length) return;
-      animate(dialog, [{height: was + 'px'}, {height: last + 'px'}], {duration: 280, easing: EASE.sheet});
+      followHeight(was, last, 280);
     });
     observer.observe(body);
     return () => observer.disconnect();
@@ -231,6 +265,11 @@
     // Escape slides the sheet away like every other close
     e.preventDefault();
     closeSheet();
+  }}
+  onclickcapture={(e) => {
+    if (!isSecondTapOfDoubleTap(e)) return;
+    e.stopPropagation();
+    e.preventDefault();
   }}
   onclick={(e) => {
     if (e.target === dialog) closeSheet();

@@ -1,9 +1,10 @@
 <script lang="ts">
   import {tick} from 'svelte';
   import type {Action} from 'svelte/action';
+  import {cubicOut} from 'svelte/easing';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {finish, skipRest, startRest} from '../../app/session.ts';
+  import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
@@ -56,7 +57,7 @@
 
   // what each reps-in-reserve pick means, said plainly under the choices
   const RIR_MEANING: Record<number, string> = {
-    [PAST_FAILURE]: 'past failure. Stop 1 rep sooner',
+    [PAST_FAILURE]: 'a rep failed. Stop 1 rep sooner',
     0: 'nothing left',
     0.5: 'maybe one left',
     1: 'one rep left',
@@ -116,7 +117,24 @@
       lock?.release().catch(() => {});
     };
   });
-  const restIn = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: 260}));
+  // the rest bar fades and rises into place (no layout each frame); Log set below it glides down to make room
+  const REST_BAR_MS = 260;
+  const restIn = (node: HTMLElement) => {
+    if (reducedMotion.matches) return {duration: 0};
+    const look = getComputedStyle(node),
+      room = node.offsetHeight + parseFloat(look.marginTop) + parseFloat(look.marginBottom);
+    animate(document.getElementById('log'), [{transform: `translateY(${-room}px)`}, {transform: 'none'}], {
+      duration: REST_BAR_MS,
+      easing: EASE.out,
+    });
+    return {
+      duration: REST_BAR_MS,
+      easing: cubicOut,
+      css: (t: number) => `opacity:${t};transform:translateY(${(t - 1) * 10}px)`,
+    };
+  };
+  // leaving, it folds away so what is below closes the gap
+  const restOut = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: REST_BAR_MS}));
 
   // a stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms)
   const holdToRepeat: Action<HTMLButtonElement, () => void> = (button, initialStep) => {
@@ -197,6 +215,8 @@
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
       swap = !dir && j != null && seq[j]?.e !== fromExercise;
+    // a superset's "Go: B" (no countdown) belongs to its own screen: leaving that screen ends it
+    if (dir && rest && !rest.ends_at && !rest.nothing_left_to_log) endRest();
     ui.session.page = n;
     ui.session.set = j;
     if (dir) scrollTo(0, 0);
@@ -480,10 +500,10 @@
               <span>
                 <span class="nw">
                   <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
-                </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
+                </span>{[e.m, timeLabel(sl.rest) + ' rest']
                   .filter(Boolean)
                   .map((part) => ' · ' + part)
-                  .join('')}
+                  .join('') + (warmupSets(s, i) ? ' · ' : '')}<span class="nw">{warmupLabel(warmupSets(s, i))}</span>
               </span>
             </div>
           </div>
@@ -507,8 +527,11 @@
             </div>
             <div class="fieldRow">
               <span class="fieldLabel" id="rirLabel">RIR</span>
-              <span class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-                {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+              <!-- before a pick it says the target; a pick says what it means -->
+              <span class={['rirCaption', rv === PAST_FAILURE && 'over', rv == null && 'goalCaption']} use:pulse={rv}>
+                {rv == null
+                  ? 'Target ' + rirLabel(p.rir) + ' · ' + RIR_MEANING[p.rir]
+                  : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
               </span>
             </div>
             <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>
@@ -532,7 +555,8 @@
             <div
               id="rest"
               class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
-              transition:restIn
+              in:restIn
+              out:restOut
               onintroend={() =>
                 // once grown, the bar and its Skip may sit below the fold on a small phone (logging scrolls to the top)
                 document

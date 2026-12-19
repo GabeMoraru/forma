@@ -15,7 +15,7 @@ export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** the RIR pick for a rep past failure (shown as "+1") */
 export const PAST_FAILURE = -1;
 export const RIRS: {v: number; l: string}[] = [
-  {v: PAST_FAILURE, l: '+1'},
+  {v: PAST_FAILURE, l: 'Fail'},
   {v: 0, l: '0'},
   {v: 0.5, l: '0-1'},
   {v: 1, l: '1'},
@@ -407,7 +407,7 @@ export const TPL: Templates = {
   },
 };
 export const ORDER: TemplateId[] = ['UA', 'LA', 'UB', 'LB'];
-export const M4: Block = {id: 'm4', name: 'Mesocycle 4', len: 10, startMicro: 9, start: 0, tpl: TPL};
+export const M4: Block = {id: 'm4', name: 'Block 4', len: 10, startMicro: 9, start: 0, tpl: TPL};
 export const MUSC: Record<MuscleGroup, string> = {
   chest: 'Chest',
   back: 'Back',

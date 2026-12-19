@@ -21,7 +21,7 @@ const shots = process.env.SHOTS;
           await open(p);
           const tap = (s) => p.locator(s).first().tap();
           // once a tap's save has synced back and the motion it started (entrances, slides, fades) has ended;
-          // the rest bar's countdown and endless loops keep running
+          // the rest bar's countdown and ambient loops (endless, or a few long breaths: over 3 s) keep running
           const settled = async () => {
             await p.waitForTimeout(60);
             await p.waitForFunction(
@@ -31,7 +31,7 @@ const shots = process.env.SHOTS;
                   .some(
                     (a) =>
                       a.playState === 'running' &&
-                      a.effect.getComputedTiming().endTime !== Infinity &&
+                      a.effect.getComputedTiming().endTime <= 3000 &&
                       !a.effect.target?.closest('#rest'),
                   ),
               null,
@@ -239,6 +239,38 @@ const shots = process.env.SHOTS;
             );
             await p.keyboard.press('Escape');
             await closedCleanly('Escape');
+
+            // a double tap on Finish session: the reward sheet that arrives under the second tap stays up
+            await tap('#finish');
+            await settle(true).catch(() => {});
+            const box = await p.locator('#confirmFinish').boundingBox(),
+              x = box.x + box.width / 2,
+              y = box.y + box.height / 2;
+            await p.touchscreen.tap(x, y);
+            await p.touchscreen.tap(x, y);
+            const arrival = await p.evaluate(
+              ({x, y}) => {
+                const panel = document.getElementById('panel');
+                // the sheet grows to the reward: on a phone it rises into place (transform), never animating its height
+                const keys = panel
+                  .getAnimations()
+                  .flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+                // the same second tap, on Done or on the backdrop
+                const secondTap = () => new MouseEvent('click', {bubbles: true, clientX: x, clientY: y});
+                document.getElementById('done')?.dispatchEvent(secondTap());
+                panel.dispatchEvent(secondTap());
+                return {keys};
+              },
+              {x, y},
+            );
+            assert(!arrival.keys.includes('height'), 'the sheet grows without animating its height: ' + arrival.keys);
+            await p.waitForTimeout(500);
+            assert(
+              await p.evaluate(() => T.sheet.open && !!document.querySelector('#panel .finishStats')),
+              'a tap as the reward sheet arrives does not close it',
+            );
+            await tap('#done');
+            await closedCleanly('Done');
           }
           for (const [k, n] of Object.entries(results))
             reducedMotion === 'reduce'

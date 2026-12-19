@@ -73,7 +73,7 @@
 </dl>
 
 {#if canShare()}
-  <button class="row friendsLink" id="friendsLink" onclick={() => openFriends()}>
+  <button class="row friendsLink" id="friendsLink" onclick={() => openFriends('forward', () => openProgress('back'))}>
     <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
     <span class="name">
       Friends<small>
