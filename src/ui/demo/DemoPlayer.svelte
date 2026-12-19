@@ -1,6 +1,7 @@
 <!-- The exercise sheet's 3D demo: camera presets, guides toggle, rep clock and orbit. mountDemo runs it. -->
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import {pill} from '../motion.ts';
   import {demoLabels, mountDemo} from './form.ts';
 
   let {key}: {key: string} = $props();
@@ -10,7 +11,7 @@
 {#key key}
   <section data-demo={key} class="studio" {@attach mountDemo}>
     <div class="dmTop">
-      <div class="dmAngles" role="group" aria-label="Camera">
+      <div class="dmAngles" role="group" aria-label="Camera" use:pill>
         <button class="dmMain" aria-pressed="true"><Icon name="homeView" size={16} /> Main</button>
         <button class="dmView" aria-pressed="false">{labels.view}</button>
       </div>

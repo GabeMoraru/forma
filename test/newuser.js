@@ -43,7 +43,7 @@ const check = (ok, name, info) => {
         p.on('pageerror', (e) => errors.push(e.message));
         await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
         await p.addInitScript(watchToasts);
-        await open(p, 600);
+        await open(p, {settleMs: 600});
         let s = await state(p);
         check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
         await p.reload();
@@ -95,7 +95,7 @@ const check = (ok, name, info) => {
         JSON.stringify({cfg: {skip: {}, on: {}, gym: {}, keep: {}, steps: {'latC@home': 2.5}, setup: {}}, sess: {}}),
       ),
     );
-    await open(p, 400);
+    await open(p, {settleMs: 400});
     const s = await state(p);
     check(
       s.legacy && s.gyms.join() === 'Personal gym,Work gym',

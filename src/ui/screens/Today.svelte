@@ -1,25 +1,40 @@
 <script lang="ts">
+  import {tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
   import {nextWorkout, startSess} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {syncWidget} from '../../app/widget.ts';
   import {today} from '../../lib/clock.svelte.ts';
-  import {dow, nice, pd} from '../../lib/dates.ts';
+  import {dow, monday, nice, pd} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {DAYS, TPL} from '../../model/data.ts';
   import {blockOf, preview, templatesOf} from '../../model/plan.svelte.ts';
   import {plan} from '../../model/schedule.svelte.ts';
   import {countSets, slotsOf} from '../../model/select.svelte.ts';
-  import {gymFor, gymName, isVisit, liveSession, saveCfg, store, totalLogged} from '../../model/store.svelte.ts';
+  import {
+    gymFor,
+    gymName,
+    isVisit,
+    liveSession,
+    saveCfg,
+    store,
+    totalLogged,
+    trainedOn,
+  } from '../../model/store.svelte.ts';
   import type {PlannedSession} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
-  import {pulse, reveal} from '../motion.ts';
+  import {grow, pulse, reveal} from '../motion.ts';
   import ExerciseRows from '../parts/ExerciseRows.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
   import UpcomingSheet from '../sheets/UpcomingSheet.svelte';
+  import {openFriends, openProgress} from '../sheets/index.ts';
+  import {canShare, shareName} from '../../app/friends.svelte.ts';
+  import {sheet} from '../../app/sheet.svelte.ts';
+  import {arrive} from '../../lib/motion.ts';
+  import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
 
   const live = $derived(liveSession());
   const planned = $derived(plan(4));
@@ -27,6 +42,7 @@
   const session = $derived(live || (next ? preview(next as PlannedSession) : null));
   const isToday = $derived(session?.date === today());
   const early = $derived(!live && !isToday);
+  const doneToday = $derived(!live && trainedOn(today()));
   const upcoming = $derived(planned.slice(1));
   const slotCount = $derived(session ? slotsOf(session).length : 0);
   const allSets = $derived(session ? countSets(session) : 0);
@@ -40,16 +56,34 @@
     if (early) chooseGym(gymFor(today()), undefined, () => startSess(next));
     else startSess(next);
   }
+  // skipping today (or its Undo) puts another day's workout here: the overview settles in again
+  let overview = $state<HTMLElement>();
+  const redrawn = () =>
+    tick().then(() =>
+      arrive(
+        overview,
+        [
+          {opacity: 0.5, transform: 'translateY(12px)'},
+          {opacity: 1, transform: 'none'},
+        ],
+        340,
+      ),
+    );
   function skipToday() {
     const skippedDate = today();
     store.cfg.skip[skippedDate] = 1;
     saveCfg();
-    const moved = nextWorkout();
-    toast(moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day', {
+    redrawn();
+    const moved = nextWorkout(),
+      // one announced skip a week keeps the streak; say so when this one is past that
+      skipsThisWeek = Object.keys(store.cfg.skip).filter((d) => monday(d) === monday(skippedDate)).length,
+      risk = skipsThisWeek > SKIPS_EXCUSED ? ' · Streak at risk' : '';
+    toast((moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day') + risk, {
       action_label: 'Undo',
       on_action: () => {
         delete store.cfg.skip[skippedDate];
         saveCfg();
+        redrawn();
       },
     });
   }
@@ -57,6 +91,15 @@
     const x = preview(upcoming[n] as PlannedSession, n + 1);
     openSheet(templatesOf(x)[x.tpl].name, UpcomingSheet, {session: x});
   }
+  const progress = $derived(points());
+  // what the week chip shows: held while a sheet is open (the finish sheet plays the result first)
+  let week = $state({target: 0, done: 0, streak: 0});
+  $effect(() => {
+    const {target, done} = progress.week,
+      streak = progress.streak;
+    if (sheet.open && untrack(() => week.target)) return;
+    week = {target, done, streak};
+  });
 </script>
 
 {#snippet title()}
@@ -64,6 +107,40 @@
     <h1>Today</h1>
     <button class="text" id="date" onclick={() => goTo('week')}><Icon name="week" size={17} />{nice(today())}</button>
   </div>
+  {#if week.target}
+    <!-- this week against its target at a glance; opens Progress. It catches up once no sheet covers it, so the
+         finish sheet's reward isn't given away behind it -->
+    <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
+      <span class="weekPips" aria-hidden="true">
+        {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
+      </span>
+      <span use:pulse={week.done}>
+        {week.done >= week.target ? 'Week on target' : `${week.done} of ${week.target} this week`}
+      </span>
+      {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
+    </button>
+  {/if}
+  {#if canShare() && !store.cfg.share}
+    <!-- signed in and never set up sharing: invite them once, until they open Friends or close this -->
+    <!-- folds away, so Today below it closes the gap instead of jumping -->
+    <div class="shareOffer" id="shareOffer" transition:grow>
+      <button class="row" onclick={() => openFriends()}>
+        <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
+        <span class="name">Train with friends<small>Share your level and streak. Never weights.</small></span>
+      </button>
+      <button
+        class="round"
+        id="shareOfferClose"
+        aria-label="Not now"
+        onclick={() => {
+          store.cfg.share = {name: shareName()};
+          saveCfg();
+        }}
+      >
+        <Icon name="close" size={17} />
+      </button>
+    </div>
+  {/if}
 {/snippet}
 
 {#if !next || !session || !block}
@@ -74,7 +151,7 @@
   </div>
 {:else}
   {@const noExercises = !slotCount}
-  <div class="overview">
+  <div class="overview" bind:this={overview}>
     {@render title()}
     <section class="hero">
       <Contours />
@@ -104,8 +181,13 @@
           Change gym <Icon name="arrow" />
         </button>
       {:else}
-        <button class="start" id="start" onclick={start}>
-          <Icon name="play" size={18} />{live ? 'Resume session' : early ? 'Start early' : 'Start session'}
+        <!-- one workout a day: once today's is done, the next one waits for its day -->
+        <button class="start" id="start" disabled={doneToday} onclick={start}>
+          {#if doneToday}<Icon name="check" size={18} />Done for today{:else}<Icon name="play" size={18} />{live
+              ? 'Resume session'
+              : early
+                ? 'Start early'
+                : 'Start session'}{/if}
         </button>
       {/if}
     </section>

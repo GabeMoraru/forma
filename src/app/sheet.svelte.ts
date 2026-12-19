@@ -8,7 +8,7 @@ export interface SheetContent {
   body: Component<Record<string, unknown>>;
   props: Record<string, unknown>;
   arrival: SheetArrival;
-  /** the close button's action, if not closing (e.g. back to the sheet this came from) */
+  /** set: the header shows a Back button with this action instead of Close (back to the sheet this came from) */
   onClose?: () => void;
   /** changes with every open, so the same component re-enters */
   serial: number;

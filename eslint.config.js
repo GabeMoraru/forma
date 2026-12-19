@@ -5,7 +5,9 @@ import ts from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
 export default ts.config(
-  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/']},
+  // public/__/ is Firebase's sign-in helper, copied as-is
+  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/__/']},
+  {files: ['public/sw.js'], languageOptions: {globals: globals.serviceworker}},
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,

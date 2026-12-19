@@ -4,11 +4,11 @@ import {EX, LADDER, M4} from './data.ts';
 import {DEAD, plan} from './schedule.svelte.ts';
 import {autoTpl, exAt, primaryExercise} from './select.svelte.ts';
 import {doneList, store} from './store.svelte.ts';
-import type {Block, DateKey, MuscleGroup, PlannedSession, Session, Slot, Templates} from './types.ts';
+import type {Block, DateKey, MuscleGroup, PlannedSession, PrescribedSlot, Session, Slot, Templates} from './types.ts';
 
 // auto plan: each block has an upper and a lower focus, primary (f1) and secondary (f2). Muscles without focus in one
 // block get it in the next, so over three blocks each is primary once. Accessory muscles are never a focus.
-// 10 micros = easy week + 9 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
+// 12 micros = easy week + 11 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
 const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
   {f1: ['chest', 'back', 'quads'], f2: ['delts', 'triceps', 'hams']},
   {f1: ['delts', 'traps', 'hams'], f2: ['chest', 'biceps', 'calves']},
@@ -17,12 +17,13 @@ const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
 const ACCESSORY: MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
 // free-weight compounds stop at 0-1 RIR: failure there costs too much fatigue. Machines and isolations may reach 0.
 const FREE_WEIGHT = ['bar', 'db', 'smith'];
-const AHEAD = 3,
-  LEN = 10;
+const AHEAD = 3;
+/** weeks in a generated block: an easy week, then build weeks */
+export const LEN = 12;
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;
-  const m4 = {...M4, len: store.cfg.m4len || 10};
+  const m4 = {...M4, len: store.cfg.m4len || M4.len};
   const out: Block[] = legacy ? [m4] : [];
   let start = legacy ? (m4.len - m4.startMicro + 1) * 4 : 0;
   const done = doneList().length;
@@ -100,27 +101,47 @@ function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
 // reps: 4-6 for everything except neck and core, which stay at 8-12 (never that heavy)
 export const REPS = (ex: string | null | undefined): [number, number] | null =>
   !ex || !EX[ex] ? null : EX[ex].g === 'neck' || EX[ex].g === 'abs' ? [8, 12] : [4, 6];
-/** a session's slot with this week's sets, RIR targets and rep range */
-export function slotAt(s: Session | PlannedSession, i: number): Slot {
+// rest after a set: leg presses and the hack squat (the most demanding lifts) 5 min, unilateral work 1 min
+// (also between its two sides), everything else 2:30
+const LONG_REST_EXERCISES = new Set(['legpress', 'legpressM', 'plateLP', 'hack']);
+export const LONG_REST_SECONDS = 300,
+  UNILATERAL_REST_SECONDS = 60,
+  REST_SECONDS = 150;
+const restAfter = (ex: string | null | undefined, sides: Slot['sides']) =>
+  ex && LONG_REST_EXERCISES.has(ex)
+    ? LONG_REST_SECONDS
+    : sides || (ex && EX[ex]?.uni)
+      ? UNILATERAL_REST_SECONDS
+      : REST_SECONDS;
+/** a session's slot with this week's sets, RIR targets, rep range and rest */
+export function slotAt(s: Session | PlannedSession, i: number): PrescribedSlot {
   const sl = baseSlot(s, i);
   if (!sl) return sl;
-  const r = REPS(exAt(s, i));
-  return r ? {...sl, range: r} : sl;
+  const ex = exAt(s, i),
+    r = REPS(ex);
+  return {...sl, rest: restAfter(ex, sl.sides), ...(r && {range: r})};
 }
+/** A planned workout, or one started since unilateral sets count per side. Older workouts keep the one set a side
+    they were logged with. */
+const unilateralSetsPerSide = (s: Session | PlannedSession) => {
+  const stored = s as Partial<Session>;
+  return !(stored.started || stored.done) || !!stored.unilateralSetsPerSide;
+};
 function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),
     sl = b.tpl[s.tpl].slots[i];
-  if (!b.gen || !sl) return sl;
-  const slots = b.tpl[s.tpl].slots,
-    // no adductor machine: the leg press takes its set instead
-    noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
-  const {n, rir} = setsAndRir(
-    b,
-    s.micro || microOf(b, doneList().length),
-    exAt(s, i) || primaryExercise(sl),
-    +noAdductor,
-  );
-  return sl.sides ? {...sl, sets: n * 2, rir: rir.flatMap((v) => [v, v])} : {...sl, sets: n, rir};
+  if (!sl) return sl;
+  const ex = exAt(s, i) || primaryExercise(sl),
+    // each set is done once per side: Left, Right. A program slot marked sides already lists both.
+    perSide = sl.sides ? !!b.gen : !!EX[ex]?.uni && unilateralSetsPerSide(s);
+  let {sets, rir} = sl;
+  if (b.gen) {
+    const slots = b.tpl[s.tpl].slots,
+      // no adductor machine: the leg press takes its set instead
+      noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
+    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +noAdductor));
+  }
+  return perSide ? {...sl, sides: 1, sets: sets * 2, rir: rir.flatMap((v) => [v, v])} : b.gen ? {...sl, sets, rir} : sl;
 }
 
 export interface TimelineEntry {

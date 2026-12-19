@@ -14,7 +14,9 @@ const check = (ok, name, info) => {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
   await p.addInitScript(fakeFirebase);
-  const screen = () =>
+  // a redirect sign-in or reload may still be loading: read the screen once the app is up again
+  const screen = async () =>
+    (await p.waitForFunction(() => window.T)) &&
     p.evaluate(() => ({
       main: document.querySelector('main').className.split(' ')[0],
       header: !document.getElementById('header').hidden,
@@ -42,7 +44,7 @@ const check = (ok, name, info) => {
     await p.waitForTimeout(500);
   };
   try {
-    await open(p, 500);
+    await open(p, {settleMs: 500});
     let s = await screen();
     check(s.main === 'welcome' && s.msg === '' && !s.header, 'signed out: the sign-in screen, no header or tabs', s);
     check(

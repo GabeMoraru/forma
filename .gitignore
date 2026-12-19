@@ -1,3 +1,5 @@
 node_modules/
 test-results/
 dist/
+# Firebase emulator logs
+*-debug.log

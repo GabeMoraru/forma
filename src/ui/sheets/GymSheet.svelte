@@ -1,12 +1,13 @@
 <script lang="ts">
   import {onMount, tick, untrack} from 'svelte';
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {EQALL} from '../../model/data.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
+  import {pulse} from '../motion.ts';
   import EquipmentChecks from '../parts/EquipmentChecks.svelte';
   import RemoveGymSheet from './RemoveGymSheet.svelte';
 
@@ -37,7 +38,6 @@
   function cycleIcon() {
     const icons: Gym['ic'][] = ['home', 'work', 'pin'];
     ic = icons[(icons.indexOf(ic) + 1) % 3];
-    buzz(6);
     animate(iconButton, [{scale: 0.7}, {scale: 1}], 220);
   }
   async function submit(e: SubmitEvent) {
@@ -79,7 +79,9 @@
   </label>
   <div class="heading equipment">
     <h3>Equipment</h3>
-    <button class="text" type="button" id="toggleEq" onclick={toggleAll}>{all ? 'Clear all' : 'Select all'}</button>
+    <button class="text" type="button" id="toggleEq" use:pulse={all} onclick={toggleAll}>
+      {all ? 'Clear all' : 'Select all'}
+    </button>
   </div>
   <EquipmentChecks checked={gym.eq} />
   <button class="primary">Save gym</button>

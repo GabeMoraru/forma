@@ -15,7 +15,7 @@
       {#each history as x, n (n)}
         <tr>
           <td>
-            {shortDate(x.date)}{#if x.base}<small>Before app</small>{/if}
+            {shortDate(x.date)}
           </td>
           <td>
             {#each x.sets as s, k (k)}{#if k}<br />{/if}{s.load == null

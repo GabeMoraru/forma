@@ -24,7 +24,7 @@ const check = (ok, name, info = '') => {
     p = await b.newPage();
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
   await p.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-  await open(p, 400);
+  await open(p, {settleMs: 400});
   check((await p.locator('#place').count()) === 1, 'today has a location switch');
   await p.click('#place');
   check((await p.locator('[data-gym=""]').count()) === 1, 'switch offers Other gym');

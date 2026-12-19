@@ -4,7 +4,7 @@
   import {gyms, store} from '../../model/store.svelte.ts';
   import {account, webAuth} from '../../services/cloud.svelte.ts';
   import Icon from '../Icon.svelte';
-  import {reveal} from '../motion.ts';
+  import {grow, reveal} from '../motion.ts';
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
 </script>
@@ -21,7 +21,8 @@
   </div>
   <div class="surface" use:reveal>
     {#each gyms() as g (g.id)}
-      <button class="row" data-gid={g.id} onclick={() => openGymSheet(g.id)}>
+      <!-- an added gym opens into the list, a removed one folds away -->
+      <button class="row" data-gid={g.id} transition:grow onclick={() => openGymSheet(g.id)}>
         <Icon name={g.ic} /><span class="name">
           {g.name}<small>
             {g.eq.length} of {EQALL.length} items{g.eq.includes('db') ? ' · dumbbells to ' + g.db + ' lb' : ''}

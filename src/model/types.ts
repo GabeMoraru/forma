@@ -66,8 +66,6 @@ export interface Slot {
   /** RIR target per set */
   rir: number[];
   range: [number, number];
-  /** rest after the slot, seconds */
-  rest: number;
   /** sets alternate left/right */
   sides?: 1;
   /** keep/drop still pending */
@@ -105,6 +103,8 @@ export interface SetEntry {
   reps: number;
   rir: number;
   ts?: number;
+  /** the rest after this set was cut short with Skip (it earns fewer points) */
+  restSkipped?: 1;
 }
 export interface Session {
   id: string;
@@ -118,6 +118,11 @@ export interface Session {
   started?: number;
   done?: boolean;
   finished?: number;
+  /** sets prescribed when it finished (the "every set" bonus keeps to it) */
+  planned?: number;
+  /** unilateral exercises take one set per side (Left, Right); missing on workouts started before that rule,
+      which keep the one set they were logged with */
+  unilateralSetsPerSide?: 1;
   blk: string;
   micro: number;
 }
@@ -160,9 +165,27 @@ export interface Config {
   /** a block's workouts, frozen on its first session */
   frozen?: Record<string, Templates>;
   onboarding?: 1;
+  /** by Monday: a finished week's [target, target after announced skips], frozen so later schedule changes keep its result */
+  weekTargets?: Record<DateKey, [number, number]>;
+  /** the last Monday whose week has ended: its target (and every one before) is final */
+  weeksFinal?: DateKey;
+  /** sharing with friends: on, the name they see, the username they find you by, and friend requests you sent */
+  share?: {on?: 1; name: string; handle?: string; sent?: SentRequest[]};
+  /** the newest friend's cheer already shown (ms) */
+  cheersSeen?: number;
+  /** cheers sent, "<friend uid>_<session id>", newest last */
+  cheered?: string[];
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;
+}
+
+/** a friend request this account sent and that may still wait (requests can't be listed by their sender) */
+export interface SentRequest {
+  uid: string;
+  name: string;
+  handle: string;
+  at: number;
 }
 
 export interface AppData {
@@ -179,9 +202,11 @@ export interface Prescription {
   feeler?: 1;
 }
 
+/** a slot as slotAt() resolves it: this week's sets and RIR, plus the rest after each set, seconds */
+export type PrescribedSlot = Slot & {rest: number};
 /** a workout slot as a session runs it */
 export interface SlotView {
-  sl: Slot;
+  sl: PrescribedSlot;
   i: number;
   ex: string;
 }

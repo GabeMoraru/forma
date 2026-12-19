@@ -1,0 +1,109 @@
+<!-- One friend: their username, level, streak and week, recent workouts to cheer, and Remove. -->
+<script lang="ts">
+  import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
+  import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
+  import {animate, EASE} from '../../lib/motion.ts';
+  import {badges, levelStart} from '../../model/points.svelte.ts';
+  import Icon from '../Icon.svelte';
+  import {reveal} from '../motion.ts';
+  import XpBar from '../parts/XpBar.svelte';
+  import {openFriends} from '../sheets/index.ts';
+
+  let {uid}: {uid: string} = $props();
+  const friend = $derived(friends.list.find((f) => f.uid === uid));
+  const p = $derived(friend?.profile ?? null);
+  const badgeNames = $derived(new Map(badges().map((b) => [b.id, b.name])));
+  let sending = $state('');
+  // the heart bursts on the workout just cheered
+  let burst = $state('');
+  let confirmRemove = $state(false);
+
+  async function send(session: string, label: string, button: HTMLElement) {
+    sending = session;
+    const ok = await cheer(uid, session, label);
+    sending = '';
+    if (!ok) return;
+    burst = session;
+    setTimeout(() => burst === session && (burst = ''), 900);
+    animate(button, [{transform: 'scale(1)'}, {transform: 'scale(1.35)'}, {transform: 'none'}], {
+      duration: 480,
+      easing: EASE.spring,
+    });
+  }
+  async function remove() {
+    if (!confirmRemove) {
+      confirmRemove = true;
+      return;
+    }
+    if (await removeFriend(uid)) {
+      toast(`${friend?.name || 'Friend'} removed`);
+      openFriends('back');
+    }
+  }
+</script>
+
+{#if p}
+  {#if p.handle}<p class="friendHandle">@{p.handle}</p>{/if}
+  <div class="lvlHero">
+    <p class="lvlTitle"><span>Level</span><b>{p.level}</b></p>
+    <XpBar to={(p.xp - levelStart(p.level)) / (levelStart(p.level + 1) - levelStart(p.level))} />
+    <p class="lvlTo">{p.xp.toLocaleString()} XP</p>
+  </div>
+  <dl class="finishStats ptStats">
+    <div style="--i:0" class={[streakOf(p) && 'won']}>
+      <dt>Streak</dt>
+      <dd>{streakOf(p)}<small>wk</small></dd>
+    </div>
+    <div style="--i:1">
+      <dt>This week</dt>
+      <dd>{sharedThisWeek(p) ? p.week.done : 0}<small>/{sharedThisWeek(p) ? p.week.target : '–'}</small></dd>
+    </div>
+    <div style="--i:2">
+      <dt>Best</dt>
+      <dd>{p.best}<small>wk</small></dd>
+    </div>
+  </dl>
+  {#if !p.recent.length}
+    <p class="note">No workouts yet.</p>
+  {:else}
+    <h3 class="cueHead">Recent workouts</h3>
+    <ul class="recentList" use:reveal>
+      {#each p.recent as w (w.id)}
+        {@const done = cheered(uid, w.id)}
+        <li class="row">
+          <span class="name">
+            {w.label}
+            <small>{weekdayAndDayOfMonth(w.date)} · {w.sets} sets{w.minutes ? ` · ${w.minutes} min` : ''}</small>
+          </span>
+          <button
+            class={['round', 'cheerBtn', done && 'on']}
+            data-cheer={w.id}
+            aria-label={done ? 'Cheered' : 'Cheer ' + w.label}
+            aria-pressed={done}
+            disabled={done || sending === w.id}
+            onclick={(e) => send(w.id, w.label, e.currentTarget)}
+          >
+            {#if burst === w.id}
+              <i class="burst" aria-hidden="true" style="--at:0ms">
+                {#each {length: 10}, k (k)}<i style="--a:{k * 36}deg"></i>{/each}
+              </i>
+            {/if}
+            <Icon name="heart" size={20} />
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if p.badges.length}
+    <h3 class="cueHead">Badges</h3>
+    <p class="badgeChips">
+      {#each p.badges as id (id)}<span><Icon name="star" size={13} />{badgeNames.get(id) ?? id}</span>{/each}
+    </p>
+  {/if}
+{:else}
+  <p class="note">{friend?.name || 'Your friend'} isn’t sharing right now.</p>
+{/if}
+<button class={['text', 'removeFriend', confirmRemove && 'armed']} id="removeFriend" onclick={remove}>
+  {confirmRemove ? 'Tap again to remove' : 'Remove friend'}
+</button>

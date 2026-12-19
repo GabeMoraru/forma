@@ -17,7 +17,8 @@ export function syncWidget(s: Session) {
       const p = prescribe(s, i, 0);
       return {
         n: SHORT_NAMES[k] || EX[k].n,
-        sets: sl.sets,
+        sets: sl.sides ? sl.sets / 2 : sl.sets,
+        ...(sl.sides && {perSide: 1}),
         reps: sl.range.join('–'),
         load: p.load,
         rir: rirLabel(p.rir),

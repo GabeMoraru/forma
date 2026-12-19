@@ -151,8 +151,8 @@ specs.cableCurl.grip = 'sup';
 specs.elbowDB.stop = 'Full curl';
 group('wrist', 'wrist', [49, 27], 'W', 'G', 'Curl', {seat: 1, t: 32, alt: [105, 12], grip: 'sup'});
 group('legext legextU curlS', 'knee', [72, 9], 'K', 'A', 'Straight', {seat: 1, back: 1, t: -10});
-Object.assign(specs.curlS, {t: -25, stop: 'Tuck'});
-group('curlL', 'knee', [109, 9], 'K', 'A', 'Heels in', {t: 90, alt: [148, 21]});
+Object.assign(specs.curlS, {t: -25, stop: '90°'});
+group('curlL', 'knee', [109, 9], 'K', 'A', '90°', {t: 90, alt: [148, 21]});
 group('toepress toepressB', 'calf', [95, 5], 'A', 'toe', 'Neutral', {t: -45, seat: 1, back: 1, alt: [129, 11]});
 group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
   t: -45,
@@ -160,7 +160,7 @@ group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
   back: 1,
   alt: [126, 32],
 });
-specs.legpressM.t = -15;
+specs.legpress.t = specs.legpressM.t = -15;
 group('hack smithSquat', 'squat', [74, 7], 'K', 'J', 'Stand tall');
 group('adduct', 'adduct', [8, 47], 'J', 'K', 'Knees in', {seat: 1, back: 1});
 group('crunchM', 'crunch', [75, 6], 'B', 'S', 'Round', {seat: 1});
@@ -179,15 +179,15 @@ function pose(key: string, u: number, swap = false): Pose {
     kneel = is('crunchC'),
     hack = is('hack'),
     sled = has('sled') || has('calf'),
-    tilt = is('legpressM') ? 0 : 45,
+    tilt = is('legpress', 'legpressM') ? 0 : 45,
     t = has('squat') ? (hack ? -30 : 27 - 24 * u) : has('crunch') ? (kneel ? 20 : 0) + 12 * u : d.t || 0,
     base = up(t),
     U = up(t + (has('crunch') ? u * 48 : 0)),
     F = cross(X, U),
     H: Vec3 = has('squat')
       ? hack
-        ? [0, 33 + 37 * u, -8 - 37 * Math.tan(30 * rad) * u]
-        : [0, 37 + 47 * u, -52 * sin(t) + 8 * cos(t)]
+        ? [0, 28 + 43 * u, -8 - (43 * u - 5) * Math.tan(30 * rad)]
+        : [0, 28.5 + 57.4 * u, -52 * sin(t) + 8 * cos(t)]
       : O,
     B = at(H, base, 19),
     C = at(B, U, 33),
@@ -263,7 +263,8 @@ function pose(key: string, u: number, swap = false): Pose {
       T = hack ? front(-30) : is('smithSquat') ? arc(Z, R, 14) : Z;
     } else if (sled) {
       const drive = up(90 - tilt);
-      A = at(J, drive, off ? 48 : has('calf') ? 87 : 42 + 44 * u);
+      // Feet sit low on the platform: the deepest knee bend with the lower back still on the pad.
+      A = off ? at(J, drive, 48) : has('calf') ? at(J, drive, 87) : at(at(J, drive, 32 + 53.5 * u), up(-tilt), -14);
       K = bend(J, A, 44, 43, Y);
       T = up(-tilt + (has('calf') && !off ? -24 * (1 - u) : 0));
     } else if (has('knee')) {
@@ -274,7 +275,7 @@ function pose(key: string, u: number, swap = false): Pose {
         A = at(K, unit([s * 0.05, -0.6, -0.8]), 43);
         T = Z;
       } else {
-        const angle = prone ? -90 + 109 * u : is('curlS') ? 94 + 111 * u : off ? 180 : 193 - 101 * u;
+        const angle = prone ? -90 + 90 * u : is('curlS') ? 94 + 86 * u : off ? 180 : 193 - 101 * u;
         A = at(K, up(angle), 43);
         T = up(angle - 90);
       }
@@ -503,7 +504,7 @@ function pose(key: string, u: number, swap = false): Pose {
     p[0] = 0;
     block(at(p, a, has('calf') ? -3 : -28), at(p, a, 21), 29, 3);
     block(p, at(p, dir, 40), 6, 4, frame);
-    if (!is('legpressM')) across(at(p, dir, 14), 11, 20, frame);
+    if (!is('legpress', 'legpressM')) across(at(p, dir, 14), 11, 20, frame);
   }
   if (has('knee')) {
     const a = unit(sub(A, K)),
@@ -1001,7 +1002,7 @@ function phasesOf(key: string): [Phase, number, string][] {
   const {period, lift, hold, lower, tempo} = cadence(key),
     [e, p, c, q] = tempo;
   return [
-    ['lift', lift, c ? `Lift ${c}s` : 'Lift fast'],
+    ['lift', lift, c ? `Lift ${c}s` : 'Controlled Lift'],
     ['hold', hold, q ? `Squeeze ${q}s` : ''],
     ['lower', lower, `Lower ${e}s`],
     ['pause', period - lift - hold - lower, p ? `Stretch ${p}s` : ''],
@@ -1342,7 +1343,6 @@ interface PreviewState {
   elapsed: number;
   last: number;
   shown?: number;
-  cost: number;
   /** the Welcome preview's slow camera sway: a camera with one zoom for the whole arc */
   sway?: {view: ReturnType<typeof camera>; zoom: number; seconds: number; amount: number; yaw: number};
 }
@@ -1392,6 +1392,7 @@ function previewTick(now: number) {
     rankPreviews();
   }
   const panel = document.getElementById('panel') as HTMLDialogElement | null;
+  let runnable = false;
   for (const canvas of drawn) {
     const state = previewState.get(canvas);
     if (!state?.draw || !canvas.isConnected || !state.seen) {
@@ -1402,40 +1403,46 @@ function previewTick(now: number) {
       canvas.closest('button')?.hasAttribute('data-paused') ||
       (panel && panel.open !== panel.contains(canvas)) ||
       !(state.live || moving.has(canvas));
-    // live previews run at the display rate while they stay cheap; list thumbnails at 15 fps
-    const step = state.live ? (state.cost > 9 ? 30 : 0) : 62;
+    // live previews at 30 fps (they can run for a whole workout), list thumbnails at 15 fps
+    const step = state.live ? 30 : 62;
     if (held) state.last = now;
-    else if (now - state.last >= step) {
-      const dt = Math.min(150, now - state.last) / 1000;
-      state.elapsed += dt;
-      state.last = now;
-      const {period, phase, lift, hold} = state.rep,
-        t = state.elapsed,
-        x = phase(t % period);
-      let turned = false;
-      if (state.sway) {
-        const sway = state.sway,
-          // the camera drifts back toward the main angle while the rep holds at the top
-          holding = t % period > lift && t % period < lift + hold;
-        sway.seconds += dt;
-        sway.amount += ((holding ? 0.4 : 1) - sway.amount) * Math.min(1, dt * 2.5);
-        const yaw = SWAY_DEGREES * sway.amount * Math.sin((2 * Math.PI * sway.seconds) / SWAY_SECONDS);
-        if (Math.abs(yaw - sway.yaw) > 0.04) {
-          const [base, pitch] = specs[state.key].view;
-          state.draw = sway.view([base + yaw, pitch], false, false, true, sway.zoom);
-          sway.yaw = yaw;
-          turned = true;
+    else {
+      runnable = true;
+      if (now - state.last >= step) {
+        const dt = Math.min(150, now - state.last) / 1000;
+        state.elapsed += dt;
+        state.last = now;
+        const {period, phase, lift, hold} = state.rep,
+          t = state.elapsed,
+          x = phase(t % period);
+        let turned = false;
+        if (state.sway) {
+          const sway = state.sway,
+            // the camera drifts back toward the main angle while the rep holds at the top
+            holding = t % period > lift && t % period < lift + hold;
+          sway.seconds += dt;
+          sway.amount += ((holding ? 0.4 : 1) - sway.amount) * Math.min(1, dt * 2.5);
+          const yaw = SWAY_DEGREES * sway.amount * Math.sin((2 * Math.PI * sway.seconds) / SWAY_SECONDS);
+          if (Math.abs(yaw - sway.yaw) > 0.04) {
+            const [base, pitch] = specs[state.key].view;
+            state.draw = sway.view([base + yaw, pitch], false, false, true, sway.zoom);
+            sway.yaw = yaw;
+            turned = true;
+          }
         }
-      }
-      if (x !== state.shown || turned) {
-        const begin = performance.now();
-        state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
-        state.cost = state.cost * 0.9 + (performance.now() - begin) * 0.1;
-        state.shown = x;
+        if (x !== state.shown || turned) {
+          state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
+          state.shown = x;
+        }
       }
     }
   }
-  if (drawn.size) previewFrame = requestAnimationFrame(previewTick);
+  if (!drawn.size) return;
+  // while nothing can move (a sheet covers them, paused, scrolled out of the top ranks) look again a few times a
+  // second instead of every frame
+  previewFrame = runnable
+    ? requestAnimationFrame(previewTick)
+    : window.setTimeout(() => (previewFrame = requestAnimationFrame(previewTick)), 400);
 }
 function runPreviews() {
   if (!previewFrame && drawn.size && !reducedMotion.matches) previewFrame = requestAnimationFrame(previewTick);
@@ -1493,7 +1500,6 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
     rep: cadence(key),
     elapsed: 0,
     last: 0,
-    cost: 0,
   };
   previewState.set(canvas, state);
   previewObserver ??= new IntersectionObserver(

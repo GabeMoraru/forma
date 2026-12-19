@@ -15,6 +15,7 @@
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run build",
     "test": "node --test --test-global-setup=test/support/setup.js --test-concurrency=6 \"test/*.js\"",
     "test:install": "playwright install chromium",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-rulescheck \"node test/rules.js\"",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "devDependencies": {

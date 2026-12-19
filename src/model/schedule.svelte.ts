@@ -68,7 +68,12 @@ function computePlan(n: number): (Session | PlannedSession)[] {
           week = [0, 1, 2, 3, 4, 5, 6].map((i) => add(m, i));
         if (
           !forced &&
-          doneList().filter((x) => inWeek(x.date, m)).length +
+          // training days, not workouts: a second workout on one day leaves the week's other days open
+          new Set(
+            doneList()
+              .filter((x) => inWeek(x.date, m))
+              .map((x) => x.date),
+          ).size +
             out.filter((x) => inWeek(x.date, m)).length +
             week.filter(ahead).length >=
             4

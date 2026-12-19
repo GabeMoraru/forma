@@ -1,6 +1,6 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {stepOf} from '../../model/select.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
   import {SETUP_LABELS} from './setupLabels.ts';
@@ -25,7 +25,6 @@
     store.cfg.setup[station] = Object.fromEntries([...data].map(([a, b]) => [a, String(b).trim()]));
     saveCfg();
     toast('Settings saved');
-    buzz(12);
     if (back) back();
     else closeSheet();
   }

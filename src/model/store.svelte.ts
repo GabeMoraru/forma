@@ -74,15 +74,23 @@ export function norm(saved: Partial<Config>): Config {
 
 export function saveLocal(): boolean {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(store));
+    // a plain copy serializes several times faster than walking the deep $state proxy
+    localStorage.setItem(LOCAL_KEY, JSON.stringify($state.snapshot(store)));
     return true;
   } catch {
     return false;
   }
 }
+/** Forgets the data in memory (another account signed in). */
+export function resetStore() {
+  store.cfg = emptyConfig();
+  store.sess = {};
+}
 export function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
+    // the workout that was open (app/resume.svelte.ts) belongs to the same account
+    localStorage.removeItem('wp1r');
   } catch {
     // nothing to clear
   }
@@ -91,11 +99,22 @@ export function clearLocal() {
 /** Writes one document ('cfg' or a session id) to the account; set by the sync service once signed in. */
 export type RemoteWriter = (docId: string, value: unknown) => Promise<void>;
 let remote: RemoteWriter | null = null;
-export const setRemoteWriter = (writer: RemoteWriter | null) => (remote = writer);
+// documents saved before the account connected (the device copy shows first): sent once it does
+const unsent = new Set<string>();
+export function setRemoteWriter(writer: RemoteWriter | null) {
+  remote = writer;
+  if (!writer) return;
+  const ids = [...unsent];
+  unsent.clear();
+  for (const id of ids) if (id === 'cfg' || store.sess[id]) void save(id);
+}
+/** Drops saves waiting for an account (the device copy was another account's). */
+export const forgetUnsent = () => unsent.clear();
 let warnedDeviceOnly = false;
 async function save(docId: string) {
   const cached = saveLocal();
   if (!remote) {
+    unsent.add(docId);
     if (!cached) toast('Storage unavailable. Keep this screen open.');
     return;
   }
@@ -137,10 +156,15 @@ const SEED: Session[] = [
 const finished = $derived(
   [...(store.cfg.legacy ? SEED : []), ...Object.values(store.sess)]
     .filter((s) => s.done)
-    .sort((a, b) => (a.date < b.date ? -1 : 1)),
+    // same-day workouts in the order they finished, so every device agrees
+    .sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.finished ?? 0) - (b.finished ?? 0) || (a.id < b.id ? -1 : 1),
+    ),
 );
 /** finished sessions, oldest first */
 export const doneList = (): Session[] => finished;
+/** a workout is already finished on this date: one a day, the next waits for tomorrow */
+export const trainedOn = (d: DateKey) => doneList().some((s) => s.date === d);
 export function nextTpl(): TemplateId {
   const d = doneList();
   if (!d.length) return 'UA';

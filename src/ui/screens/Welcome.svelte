@@ -2,13 +2,21 @@
   import {goTo} from '../../app/navigation.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {animate} from '../../lib/motion.ts';
+  import {pulse} from '../motion.ts';
   import {EQALL} from '../../model/data.ts';
   import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import Contours from '../Contours.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
+  import {studioGPU} from '../demo/gpu.ts';
   import Icon from '../Icon.svelte';
   import Brand from '../parts/Brand.svelte';
-  import {demoSheet} from '../sheets/index.ts';
+  import {demoSheet, openGuideSection} from '../sheets/index.ts';
+
+  // a new user lands on Today next: set up its thumbnails' WebGL surface (shader compile) now, while nothing moves
+  $effect(() => {
+    const warm = setTimeout(() => studioGPU(2), 2000);
+    return () => clearTimeout(warm);
+  });
 
   const DEMOS = [
     ['latM', 'Lateral raise'],
@@ -73,13 +81,19 @@
 </script>
 
 {#if ui.booting}
-  <p role="status">Loading your plan…</p>
+  <div class="boot" role="status">
+    <span class="visuallyHidden">Loading your plan</span>
+    <div class="welcomeMark" aria-hidden="true"><Brand /></div>
+  </div>
 {:else}
   <div class="welcomeBody">
     <div class="welcomeMark"><Brand /></div>
     <div class="intro">
       <h1>Plan your <em>next lift.</em></h1>
-      <p>Build an upper/lower split around your equipment and training days. Track each set as you go.</p>
+      <p>
+        Build an upper/lower split around your equipment and training days. Track each set, earn XP and keep your
+        streak.
+      </p>
     </div>
     <section class="showcase" aria-label="Exercise previews">
       <button
@@ -97,7 +111,12 @@
         {#key key}<RepPreview {key} live plain sway width={720} height={540} />{/key}
         <Contours /><span><Icon name="play" size={12} /> View form</span>
       </button>
-      <button id="freeze" aria-label={paused ? 'Play preview' : 'Pause preview'} onclick={() => (paused = !paused)}>
+      <button
+        id="freeze"
+        aria-label={paused ? 'Play preview' : 'Pause preview'}
+        use:pulse={paused}
+        onclick={() => (paused = !paused)}
+      >
         <Icon name={paused ? 'play' : 'pause'} size={18} />
       </button>
       <div class="sampleTools">
@@ -111,5 +130,6 @@
       </div>
     </section>
     <button class="primary" id="go" onclick={setUp}>Set up my gym <Icon name="arrow" size={22} /></button>
+    <button class="text" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
   </div>
 {/if}

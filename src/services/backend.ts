@@ -3,6 +3,7 @@
 export interface AuthUser {
   uid: string;
   email?: string | null;
+  displayName?: string | null;
 }
 export interface SnapshotDoc {
   id: string;
@@ -12,6 +13,8 @@ export interface CollectionSnapshot {
   metadata: {fromCache: boolean};
   docs: SnapshotDoc[];
 }
+/** one write of a batch: a document set or deleted */
+export type BatchWrite = {path: string; set: Record<string, unknown>} | {path: string; delete: true};
 export interface SyncBackend {
   readonly currentUser: AuthUser | null;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
@@ -24,8 +27,14 @@ export interface SyncBackend {
     next: (snapshot: CollectionSnapshot) => void,
     fail: (error: unknown) => void,
   ): () => void;
-  /** each document is stored as {j: JSON}, so Firestore's limits (no nested arrays, no undefined) never bite */
-  setDocument(path: string, value: {j: string}): Promise<void>;
+  /** the account's documents are stored as {j: JSON}, so Firestore's limits (no nested arrays, no undefined) never bite */
+  setDocument(path: string, value: Record<string, unknown>): Promise<void>;
+  /** null when it does not exist; rejects when the rules refuse it */
+  getDocument(path: string): Promise<unknown>;
+  listDocuments(path: string): Promise<SnapshotDoc[]>;
+  deleteDocument(path: string): Promise<void>;
+  /** all of them or none; the rules judge each one seeing the others done (getAfter) */
+  writeBatch(writes: BatchWrite[]): Promise<void>;
 }
 declare global {
   interface Window {

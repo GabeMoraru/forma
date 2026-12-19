@@ -1,14 +1,122 @@
 rules_version = '2';
-// Forma web app (src/services/cloud.js). Each account reads and writes only its own documents,
-// at data/users/<uid>/<doc>, stored as {j: "<JSON>"}. Everything else is closed.
+// Forma web app (src/services/cloud.svelte.ts, src/services/social.ts). Everything not matched here is closed.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function shortText(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+    // a friend request from `from` waits for `to` and is under 30 days old (src/services/social.ts REQUEST_DAYS)
+    function liveRequest(to, from) {
+      return exists(/databases/$(database)/documents/share/$(to)/requests/$(from))
+        && get(/databases/$(database)/documents/share/$(to)/requests/$(from)).data.at
+          > request.time.toMillis() - 30 * 86400000;
+    }
+
+    // Each account reads and writes only its own documents, at data/users/<uid>/<doc>, stored as {j: "<JSON>"}.
     match /data/users/{uid}/{doc} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly(['j'])
         && request.resource.data.j is string
         && request.resource.data.j.size() < 900000;
+    }
+
+    // Shared progress (activity only): the owner writes it; the owner and their friends read it.
+    match /share/{uid} {
+      allow read: if isUser(uid)
+        || (signedIn() && exists(/databases/$(database)/documents/share/$(uid)/friends/$(request.auth.uid)));
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['j'])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 20000;
+
+      // Who may read share/<uid>. Both entries are written by whoever accepts a live request: the owner adds the one
+      // who asked them, someone adds themself to the list of the owner who asked them. Either side removes.
+      // Older entries also hold the invite code they came in with.
+      match /friends/{friend} {
+        allow get: if isUser(uid) || isUser(friend);
+        allow list: if isUser(uid);
+        allow delete: if isUser(uid) || isUser(friend);
+        allow create: if signedIn() && friend != uid
+          && request.resource.data.keys().hasOnly(['name', 'since'])
+          && shortText(request.resource.data.name, 40)
+          && request.resource.data.since is int
+          && ((isUser(uid) && liveRequest(uid, friend)) || (isUser(friend) && liveRequest(friend, uid)));
+      }
+
+      // A friend request to the owner from {from}, under the sender's own username and the name it shows, only while
+      // the owner shares and hasn't declined them. Only the two of them read or remove it; the sender may send it again
+      // (after a rename it carries the new username).
+      match /requests/{from} {
+        allow get, delete: if isUser(uid) || isUser(from);
+        allow list: if isUser(uid);
+        allow create, update: if isUser(from) && from != uid
+          && exists(/databases/$(database)/documents/share/$(uid))
+          && !exists(/databases/$(database)/documents/share/$(uid)/blocked/$(from))
+          && request.resource.data.keys().hasOnly(['name', 'handle', 'at'])
+          && shortText(request.resource.data.name, 40)
+          && request.resource.data.handle is string
+          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == from
+          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.name == request.resource.data.name
+          && request.resource.data.at is int
+          && request.resource.data.at <= request.time.toMillis() + 86400000;
+      }
+
+      // Accounts the owner declined: their requests are refused until the owner asks them instead.
+      match /blocked/{who} {
+        allow get, list, delete: if isUser(uid);
+        allow create, update: if isUser(uid) && who != uid
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at is int;
+      }
+
+      // A friend's cheer on one of the owner's workouts, one per friend and workout.
+      match /cheers/{cheer} {
+        allow read, delete: if isUser(uid);
+        allow create: if signedIn()
+          && request.resource.data.from == request.auth.uid
+          && cheer == request.auth.uid + '_' + request.resource.data.session
+          && exists(/databases/$(database)/documents/share/$(uid)/friends/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['from', 'name', 'session', 'label', 'at'])
+          && shortText(request.resource.data.name, 40)
+          && request.resource.data.session.matches('s_[0-9]{4}-[0-9]{2}-[0-9]{2}_(UA|LA|UB|LB)')
+          && shortText(request.resource.data.label, 40)
+          && request.resource.data.at is int
+          && request.resource.data.at <= request.time.toMillis() + 86400000;
+      }
+    }
+
+    // A username: looked up by its exact name (never listed), held by one account. handleOf/<uid> names the one an
+    // account holds, written in the same batch: a new username needs it to point there, and it only moves on once the
+    // old username is let go (src/services/social.ts claimHandle).
+    match /handles/{handle} {
+      allow get: if signedIn();
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid)).data.handle != handle);
+      allow create, update: if signedIn()
+        && handle.matches('[a-z][a-z0-9_]{2,19}')
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && shortText(request.resource.data.name, 40)
+        && getAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid)).data.handle == handle;
+    }
+    match /handleOf/{uid} {
+      allow get: if isUser(uid);
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['handle'])
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == uid
+        && (resource == null
+          || resource.data.handle == request.resource.data.handle
+          || !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle)));
     }
   }
 }

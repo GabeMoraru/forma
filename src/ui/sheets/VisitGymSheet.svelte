@@ -1,6 +1,5 @@
 <script lang="ts">
   import {today} from '../../lib/clock.svelte.ts';
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {gymById, gymFor, gyms, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import EquipmentChecks from '../parts/EquipmentChecks.svelte';
@@ -17,7 +16,6 @@
     form.querySelectorAll<HTMLInputElement>('[name=eq]').forEach((c) => (c.checked = g.eq.includes(c.value)));
     (form.querySelector('[name=db]') as HTMLInputElement).value = String(g.db);
     copied = g.id;
-    buzz(6);
   }
   function submit(e: SubmitEvent) {
     e.preventDefault();

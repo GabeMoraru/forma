@@ -1,6 +1,6 @@
 <script lang="ts">
   import {fmtL} from '../../lib/format.ts';
-  import {EX, rirLabel} from '../../model/data.ts';
+  import {rirLabel} from '../../model/data.ts';
   import {loggedSets} from '../../model/store.svelte.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
   import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
@@ -16,10 +16,9 @@
   const slot = $derived(slotAt(session, index));
   const ex = $derived(exAt(session, index));
   const station = $derived(ex + '@' + session.gym);
-  // why the next set's target is what it is, and the rep tempo ("3100" -> 3-1-0-0)
+  // why the next set's target is what it is
   const nextSet = $derived(Math.min(loggedSets(session, index), slot.sets - 1));
   const why = $derived(loggedSets(session, index) >= slot.sets ? '' : prescribe(session, index, nextSet).why);
-  const tempo = $derived(EX[ex].tempo.split('').join('-'));
 </script>
 
 {#each {length: slot.sets}, k (k)}
@@ -31,10 +30,8 @@
     </b>
   </div>
 {/each}
-{#if why || tempo}
-  <p class="slotWhy">
-    {why}{#if why && tempo}<span>·</span>{/if}{#if tempo}Tempo {tempo}{/if}
-  </p>
+{#if why}
+  <p class="slotWhy">{why}</p>
 {/if}
 <HistBox history={exHistory(station).slice().reverse()} />
 <SetupRow {station} onclick={onsetup} />

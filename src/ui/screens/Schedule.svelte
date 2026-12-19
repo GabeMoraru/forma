@@ -9,6 +9,7 @@
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import Timeline from '../parts/Timeline.svelte';
   import UsualWeek from '../parts/UsualWeek.svelte';
+  import {offerHomeScreen} from '../sheets/index.ts';
 
   const planned = $derived(plan(70));
   const entries = $derived(timeline());
@@ -25,7 +26,15 @@
   {#if store.cfg.onboarding}<UsualWeek /><Calendar {planned} {dead} />{:else}<Calendar {planned} {dead} /><UsualWeek
     />{/if}
 </div>
-<button class="primary" id="viewPlan" onclick={() => goTo('today')}>
+<button
+  class="primary"
+  id="viewPlan"
+  onclick={() => {
+    // the last onboarding step: in Safari, show how to add Forma to the Home Screen (it opens over Today)
+    if (store.cfg.onboarding) offerHomeScreen();
+    goTo('today');
+  }}
+>
   {store.cfg.onboarding ? 'Start my plan' : 'View workout'}
   <Icon name="arrow" />
 </button>

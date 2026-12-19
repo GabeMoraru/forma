@@ -103,12 +103,12 @@ export const HOW: Record<string, FormNotes> = {
   curlS: {
     w: 'Hamstrings',
     s: ['Lean back; feet turned out slightly'],
-    d: ['Toes pointed up', 'Curl fully, control the way back'],
+    d: ['Toes pointed up', 'Curl to 90°, control the way back'],
   },
   curlL: {
     w: 'Hamstrings',
     s: ['Knees just off the pad’s edge, hips down'],
-    d: ['Toes pointed up', 'Curl heels to glutes, slow down'],
+    d: ['Toes pointed up', 'Curl to 90°, slow down'],
   },
   legpress: {
     w: 'Quads, adductor magnus · glutes',

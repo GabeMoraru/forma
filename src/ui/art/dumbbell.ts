@@ -3,8 +3,13 @@
 import {animate, reducedMotion} from '../../lib/motion.ts';
 
 /** Draws the hero dumbbell on a canvas inside a button: it idles (a slow sway, a gentle bob and a
-    passing glint), tap spins it, drag tilts it. Idle motion runs only on screen and without reduced motion.
+    passing glint), tap spins it, drag tilts it. Idle motion runs only on screen, for SWAY_MS after it shows or is touched, and
+    without reduced motion.
     Returns cleanup. */
+const SWAY_MS = 15000,
+  GLINT_EVERY_MS = 7000,
+  GLINT_MS = 1600;
+
 export function dumbbell(canvas: HTMLCanvasElement): () => void {
   const context = canvas.getContext('2d');
   if (!context) return () => {};
@@ -172,7 +177,9 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
     spinAt = -1,
     offset = 0,
     x: number | null = null,
-    release: {from: number; at: number} | null = null;
+    release: {from: number; at: number} | null = null,
+    // the idle sway rests a while after the screen shows or the last touch, sparing the battery
+    swayUntil = performance.now() + SWAY_MS;
   const tilt = (px: number) => Math.max(-1, Math.min(px / 100, 1));
   function render(t: number) {
     const idle = !reducedMotion.matches;
@@ -185,7 +192,7 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
       roll += 0.03 * Math.sin(t / 2100);
       bob = 2.2 * Math.sin(t / 1700);
       // a glint passes along the bar for 1.6 s every 7 s
-      const sweep = (t % 7000) / 1600;
+      const sweep = (t % GLINT_EVERY_MS) / GLINT_MS;
       if (sweep < 1) glint = -1.3 + 2.6 * (sweep * sweep * (3 - 2 * sweep));
       btn.style.setProperty('--bob', (bob / 2.2).toFixed(3));
     }
@@ -205,7 +212,7 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
     }
     draw(turn + a * 0.52, roll + a * 0.67, bob, glint);
   }
-  // Idle motion runs at 30 fps; a spin or drag runs at the display rate.
+  // Idle motion runs at 30 fps until swayUntil (and never stops mid-glint); a spin or drag runs at the display rate.
   function tick(t: number) {
     frame = 0;
     if (!canvas.isConnected || !visible) return;
@@ -214,9 +221,11 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
       last = t;
       render(t);
     }
-    if (busy || !reducedMotion.matches) frame = requestAnimationFrame(tick);
+    const swaying = !reducedMotion.matches && (t < swayUntil || t % GLINT_EVERY_MS < GLINT_MS);
+    if (busy || swaying) frame = requestAnimationFrame(tick);
   }
   function wake() {
+    swayUntil = performance.now() + SWAY_MS;
     if (!frame && visible) frame = requestAnimationFrame(tick);
   }
   const observer = new IntersectionObserver(([entry]) => {
@@ -237,8 +246,8 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
   btn.onclick = (e) => {
     if ((!e.detail || Math.abs(offset) < 5) && !reducedMotion.matches) {
       spinAt = performance.now();
-      wake();
     }
+    wake();
     offset = 0;
   };
   btn.onpointerdown = (e) => {

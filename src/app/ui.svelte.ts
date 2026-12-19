@@ -5,7 +5,15 @@ export type View = 'today' | 'week' | 'hist' | 'setup' | 'sess';
 export const TABS = {today: 'Today', week: 'Schedule', hist: 'Exercises'} as const;
 export type Tab = keyof typeof TABS;
 
-/** the rest after a logged set, shown in place of the log controls; absolute times so it survives navigation */
+/** the set a rest follows, as plain data (saved with the open workout), for the rest bar's Skip */
+export interface LoggedSet {
+  /** where it is in the session's log: s.log[slot][k], and its ts, so Skip marks only this log */
+  slot: string;
+  k: number;
+  ts: number;
+}
+/** the rest after a logged set, shown in place of the log controls; absolute times so it survives navigation,
+ * the app being swiped away and (saved with the open workout, app/resume.svelte.ts) iOS closing it */
 export interface RestState {
   session_id: string;
   /** Date.now() when rest ends; null = no rest: go straight to the next exercise (superset A to B) */
@@ -18,16 +26,19 @@ export interface RestState {
   nothing_left_to_log: boolean;
   /** what was just logged, e.g. "100 × 6 · RIR 1-2" */
   receipt: string;
-  /** takes the logged set back (the bar's Undo button) */
-  undo_last_log: () => void;
+  logged: LoggedSet;
   /** set only when the set beat last time, e.g. "+5 lb vs last" */
   beat_last?: string;
+  /** set when the set went a rep past failure: the receipt shows in red */
+  past_failure?: boolean;
 }
 
 export const ui = $state({
   view: 'today' as View,
-  /** waiting for the account's data: the first screen shows "Loading" */
+  /** waiting for the account's data: the first screen shows the animated logo */
   booting: true,
+  /** the account's documents came from the server (or there is no account): safe to derive and save from them */
+  serverData: false,
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},
   /** typed but not yet logged values, by "<slot>_<set>" + L (load), R (reps) or I (RIR) */

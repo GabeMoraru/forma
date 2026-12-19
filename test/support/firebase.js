@@ -1,7 +1,9 @@
 // A stand-in for the Firebase backend (src/services/firebase.js): same interface, set as window.firebaseStandIn. Use: p.addInitScript(fakeFirebase, seed).
-// Accounts and documents live in sessionStorage so they survive reloads. Writes outside
-// data/users/<signed-in uid>/ are refused, like firestore.rules; seed.readOnly refuses every write.
+// Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
+// (the account's own data/users/<uid>/, share/, handles/, handleOf/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
+// seed.authAfter = ms: sign-in state arrives that much later (Firebase still loading).
+// seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
   if (!sessionStorage.getItem('fbSeeded')) {
@@ -35,8 +37,10 @@ export default function fakeFirebase(seed = {}) {
     }
     return Promise.resolve(become({uid, email}));
   };
-  const snapshot = (path) => ({
-    metadata: {fromCache: false},
+  // while the server has not answered (seed.serverAfter), every snapshot, echoes of local writes too, is the cache's
+  let offline = false;
+  const snapshot = (path, fromCache = offline) => ({
+    metadata: {fromCache},
     docs: Object.entries(docs)
       .filter(([k]) => k.slice(0, k.lastIndexOf('/')) === path)
       .map(([k, v]) => ({id: k.split('/').pop(), data: () => v})),
@@ -47,7 +51,7 @@ export default function fakeFirebase(seed = {}) {
     },
     onAuthStateChanged(cb) {
       listeners.push(cb);
-      setTimeout(() => cb(current), 10);
+      setTimeout(() => cb(current), seed.authAfter ?? 10);
       return () => {};
     },
     signInWithPopup: () => (window.popupError ? fail(window.popupError) : google()),
@@ -61,13 +65,23 @@ export default function fakeFirebase(seed = {}) {
     watchCollection(path, next) {
       if (!path.startsWith('data/users/' + current?.uid)) throw new Error('permission-denied');
       subs.push([path, next]);
-      setTimeout(() => next(snapshot(path)), 10);
+      if (seed.serverAfter) {
+        offline = true;
+        setTimeout(() => next(snapshot(path, true)), 10);
+        setTimeout(() => {
+          offline = false;
+          next(snapshot(path));
+        }, seed.serverAfter);
+      } else setTimeout(() => next(snapshot(path)), 10);
       return () => {};
     },
     setDocument(path, v) {
-      if (seed.readOnly || !current || !path.startsWith('data/users/' + current.uid + '/'))
-        return fail('permission-denied');
-      if (Object.keys(v).join() !== 'j' || typeof v.j !== 'string') return fail('invalid-shape');
+      if (seed.readOnly || !mayWrite(path, v, {...docs, [path]: v})) return fail('permission-denied');
+      if (
+        (path.startsWith('data/users/') || /^share\/[^/]+$/.test(path)) &&
+        (Object.keys(v).join() !== 'j' || typeof v.j !== 'string')
+      )
+        return fail('invalid-shape');
       docs[path] = v;
       keep('fbDocs', docs);
       subs.forEach(
@@ -75,5 +89,123 @@ export default function fakeFirebase(seed = {}) {
       );
       return Promise.resolve();
     },
+    getDocument(path) {
+      if (!mayRead(path)) return fail('permission-denied');
+      return Promise.resolve(docs[path] ?? null);
+    },
+    listDocuments(path) {
+      if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers|requests)$`).test(path))
+        return fail('permission-denied');
+      return Promise.resolve(snapshot(path).docs);
+    },
+    deleteDocument(path) {
+      if (!mayDelete(path)) return fail('permission-denied');
+      delete docs[path];
+      keep('fbDocs', docs);
+      return Promise.resolve();
+    },
+    // all or none; each write is judged seeing the batch done (the rules' getAfter), reads see the state before
+    writeBatch(writes) {
+      if (seed.readOnly) return fail('permission-denied');
+      const after = {...docs};
+      writes.forEach((w) => ('set' in w ? (after[w.path] = w.set) : delete after[w.path]));
+      if (!writes.every((w) => ('set' in w ? mayWrite(w.path, w.set, after) : mayDelete(w.path, after))))
+        return fail('permission-denied');
+      writes.forEach((w) => ('set' in w ? (docs[w.path] = w.set) : delete docs[w.path]));
+      keep('fbDocs', docs);
+      return Promise.resolve();
+    },
   };
+  // firestore.rules, in short (same checks, same limits)
+  const keysOnly = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
+  const shortText = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max;
+  const isInt = (x) => Number.isInteger(x);
+  const liveRequest = (to, from) => docs[`share/${to}/requests/${from}`]?.at > Date.now() - 30 * 864e5;
+  function isFriend(owner) {
+    return !!docs[`share/${owner}/friends/${current?.uid}`];
+  }
+  function mayRead(path) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path.startsWith('data/users/' + me + '/') || path.startsWith('handles/')) return true;
+    if (path === 'handleOf/' + me || path.startsWith(`share/${me}/blocked/`)) return true;
+    const shared = /^share\/([^/]+)$/.exec(path);
+    if (shared) return shared[1] === me || isFriend(shared[1]);
+    const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
+    return !!pair && (pair[1] === me || pair[3] === me);
+  }
+  function mayWrite(path, v, after) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path.startsWith('data/users/' + me + '/')) return true;
+    if (path === 'share/' + me) return typeof v.j === 'string' && v.j.length < 20000;
+    const handle = /^handles\/(.+)$/.exec(path);
+    if (handle)
+      return (
+        /^[a-z][a-z0-9_]{2,19}$/.test(handle[1]) &&
+        (!docs[path] || docs[path].uid === me) &&
+        keysOnly(v, ['uid', 'name']) &&
+        v.uid === me &&
+        shortText(v.name, 40) &&
+        after['handleOf/' + me]?.handle === handle[1]
+      );
+    if (path === 'handleOf/' + me)
+      return (
+        keysOnly(v, ['handle']) &&
+        after['handles/' + v.handle]?.uid === me &&
+        (!docs[path] || docs[path].handle === v.handle || !after['handles/' + docs[path].handle])
+      );
+    const blocked = /^share\/([^/]+)\/blocked\/([^/]+)$/.exec(path);
+    if (blocked) return blocked[1] === me && blocked[2] !== me && keysOnly(v, ['at']) && isInt(v.at);
+    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
+    if (friend) {
+      const [, owner, who] = friend;
+      return (
+        !docs[path] &&
+        owner !== who &&
+        keysOnly(v, ['name', 'since']) &&
+        shortText(v.name, 40) &&
+        isInt(v.since) &&
+        ((owner === me && liveRequest(owner, who)) || (who === me && liveRequest(who, owner)))
+      );
+    }
+    const request = /^share\/([^/]+)\/requests\/([^/]+)$/.exec(path);
+    if (request)
+      return (
+        request[2] === me &&
+        request[1] !== me &&
+        !!docs['share/' + request[1]] &&
+        !docs[`share/${request[1]}/blocked/${me}`] &&
+        keysOnly(v, ['name', 'handle', 'at']) &&
+        shortText(v.name, 40) &&
+        docs['handles/' + v.handle]?.uid === me &&
+        docs['handles/' + v.handle].name === v.name &&
+        isInt(v.at) &&
+        v.at <= Date.now() + 864e5
+      );
+    const cheer = /^share\/([^/]+)\/cheers\/([^/]+)$/.exec(path);
+    if (cheer)
+      return (
+        !docs[path] &&
+        v.from === me &&
+        cheer[2] === me + '_' + v.session &&
+        isFriend(cheer[1]) &&
+        keysOnly(v, ['from', 'name', 'session', 'label', 'at']) &&
+        shortText(v.name, 40) &&
+        /^s_\d{4}-\d{2}-\d{2}_(UA|LA|UB|LB)$/.test(v.session) &&
+        shortText(v.label, 40) &&
+        isInt(v.at) &&
+        v.at <= Date.now() + 864e5
+      );
+    return false;
+  }
+  function mayDelete(path, after = docs) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path === 'share/' + me || /^share\/[^/]+\/(cheers|blocked)\//.test(path)) return path.split('/')[1] === me;
+    if (path.startsWith('handles/'))
+      return docs[path]?.uid === me && after['handleOf/' + me]?.handle !== path.slice('handles/'.length);
+    const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
+    return !!pair && (pair[1] === me || pair[3] === me);
+  }
 }

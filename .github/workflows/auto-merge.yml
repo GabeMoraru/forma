@@ -2,8 +2,9 @@
 # and it is not a draft. PRs from anyone else are left alone.
 # Runs on workflow_run, in this repo's context: it never checks out or runs PR code, it only calls the API,
 # and it merges exactly the commit CI tested.
-# A merge made with GITHUB_TOKEN starts no push workflows, so it starts the deploy itself
-# (workflow_dispatch is the one trigger GITHUB_TOKEN may fire).
+# A merge made with GITHUB_TOKEN starts no push workflows, so it deploys itself: deploy.yml runs as a job of this run,
+# which skips the queue a separately started run waits in, and publishes the build CI made when main's tree is the one CI built.
+# This run's ref is main, which the github-pages environment allows.
 name: Auto-merge
 on:
   workflow_run:
@@ -12,7 +13,10 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
+  pages: write
+  id-token: write
+  # reads CI's build (an artifact of the CI run)
+  actions: read
 jobs:
   merge:
     if: >-
@@ -20,8 +24,12 @@ jobs:
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
     steps:
       - name: Merge
+        id: merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -34,13 +42,21 @@ jobs:
             --jq '.[] | select(.user.login == "GabeMoraru" and (.draft | not) and .head.sha == env.SHA) | .number')
           if [ -z "$PR" ]; then echo "No open, ready PR by GabeMoraru at $SHA; nothing to merge."; exit 0; fi
           # GitHub needs a moment to work out mergeability; retry a few times.
-          for i in 1 2 3 4 5 6; do
-            if gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA"; then
+          for i in 1 2 3 4 5 6 7 8; do
+            if MERGE_SHA=$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" --jq .sha); then
+              echo "merged=true" >> "$GITHUB_OUTPUT"
+              echo "merge_sha=$MERGE_SHA" >> "$GITHUB_OUTPUT"
               gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
-              gh workflow run deploy.yml --repo "$REPO" --ref main
               exit 0
             fi
-            sleep $((i * 5))
+            sleep $((i * 2))
           done
           echo "::error::Could not merge PR #$PR (conflict or not mergeable)"
           exit 1
+  deploy:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ci_run_id: ${{ github.event.workflow_run.id }}
+      merge_sha: ${{ needs.merge.outputs.merge_sha }}

@@ -24,7 +24,7 @@ const check = (ok, name, info = '') => {
     p = await b.newPage();
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
   await p.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-  await open(p, 400);
+  await open(p, {settleMs: 400});
   const rx = async (prev) =>
     p.evaluate((prev) => {
       const st = T.store,
@@ -59,7 +59,11 @@ const check = (ok, name, info = '') => {
   check(r.load > 230, 'top of range with reps to spare adds weight', JSON.stringify(r));
   // a 10 lb step on 60 lb can't land in 4-6: reps go above the range until it can, instead of stalling at 60 x 6
   r = await rx({load: 60, reps: 6, rir: 1});
-  check(r.load === 60 && r.reps === 7 && /Add a rep/.test(r.why), 'step too big: add a rep first', JSON.stringify(r));
+  check(
+    r.load === 60 && r.reps === 7 && /\+1 rep, weight step too big/.test(r.why),
+    'step too big: add a rep first',
+    JSON.stringify(r),
+  );
   r = await rx({load: 60, reps: 10, rir: 1});
   check(r.load === 60 && r.reps === 10, 'rep bridge stops at 4 over the range', JSON.stringify(r));
   // a rep past failure is not a full rep: 6 @ +1 is 5 full reps, not the top of the range
@@ -72,7 +76,7 @@ const check = (ok, name, info = '') => {
   // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
   // nothing prescribed past failure, free-weight compounds never below 0-1
   r = await p.evaluate(() => {
-    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: []};
+    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], uni: [], longRest: 0};
     for (const b of T.blocks().filter((x) => x.gen)) {
       const lower = ['quads', 'hams', 'calves'];
       if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
@@ -93,6 +97,10 @@ const check = (ok, name, info = '') => {
                 out.short.push(tag);
               if (sl.rir.some((v) => v < 0)) out.fail.push(tag);
               if (e.c && ['bar', 'db', 'smith'].includes(e.eq) && sl.rir.some((v) => v < 0.5)) out.free.push(tag);
+              const long = ['legpress', 'legpressM', 'plateLP', 'hack'].includes(ex);
+              if (long) out.longRest++;
+              if (sl.rest !== (long ? 300 : sl.sides || e.uni ? 60 : 150)) out.rest.push(`${tag} ${sl.rest}s`);
+              if (!!e.uni !== !!sl.sides || sl.sets !== sl.rir.length) out.uni.push(tag);
             });
           }
     }
@@ -104,6 +112,27 @@ const check = (ok, name, info = '') => {
   check(!r.fail.length, 'no set prescribed past failure', r.fail.slice(0, 5).join('; '));
   check(!r.free.length, 'free-weight compounds stop at 0-1', r.free.slice(0, 5).join('; '));
   check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
+  check(
+    r.longRest && !r.rest.length,
+    'rest: leg presses and hack squat 5 min, unilateral 1 min, the rest 2:30',
+    r.rest.slice(0, 5).join('; '),
+  );
+  check(!r.uni.length, 'unilateral exercises: each set once per side', r.uni.slice(0, 5).join('; '));
+  // per side in the program too (UA's pushdown: 1 set, Left and Right); a workout started before keeps its one set
+  r = await p.evaluate(() => {
+    const at = (extra) => {
+      const s = {id: 'u', tpl: 'UA', date: '2026-12-19', gym: 'home', log: {}, blk: 'm4', micro: 9, ...extra},
+        i = T.slotsOf(s).find((x) => x.ex === 'pushdown').i,
+        sl = T.slotAt(s, i);
+      return [sl.sets, !!sl.sides];
+    };
+    return [at({}), at({started: 1, unilateralSetsPerSide: 1}), at({done: true})];
+  });
+  check(
+    JSON.stringify(r) === '[[2,true],[2,true],[1,false]]',
+    'program unilateral sets go per side; older workouts keep theirs',
+    JSON.stringify(r),
+  );
   // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there
   r = await p.evaluate(() => {
     const st = T.store;

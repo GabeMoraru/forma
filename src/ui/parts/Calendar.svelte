@@ -3,8 +3,7 @@
   import type {Action} from 'svelte/action';
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
-  import {add, nice, pd, weekdayAndDayOfMonth} from '../../lib/dates.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {add, nice, pd} from '../../lib/dates.ts';
   import {animate} from '../../lib/motion.ts';
   import {TPL} from '../../model/data.ts';
   import {toggleDay} from '../../model/schedule.svelte.ts';
@@ -88,36 +87,21 @@
             {transform: 'scale(.82)', opacity: 0.4},
             {transform: 'none', opacity: 1},
           ],
-          el.dataset.day === tapped ? 320 : 520,
+          // the tapped day first, the rest of a changed weekday ripple down the month
+          el.dataset.day === tapped
+            ? 320
+            : {duration: 420, delay: Math.min(Number(el.dataset.row) * 45, 270), fill: 'backwards'},
         );
       },
     };
   };
   function tap(e: MouseEvent, d: DateKey, hasWorkout: boolean, state: string) {
     tapped = d;
-    const before = {on: store.cfg.on[d], skip: store.cfg.skip[d]};
+    // only this tap's own redraw treats the day as the tapped one
+    setTimeout(() => (tapped = null), 0);
     toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest');
     saveCfg();
-    buzz(8);
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
-    const now = store.cfg.skip[d]
-      ? 'no lift'
-      : store.cfg.on[d]
-        ? 'workout'
-        : dayMode(d) === 'pref'
-          ? 'auto'
-          : 'no lift';
-    toast(weekdayAndDayOfMonth(d) + ': ' + now, {
-      action_label: 'Undo',
-      on_action: () => {
-        tapped = d;
-        for (const key of ['on', 'skip'] as const) {
-          if (before[key]) store.cfg[key][d] = before[key];
-          else delete store.cfg[key][d];
-        }
-        saveCfg();
-      },
-    });
   }
 </script>
 
@@ -150,16 +134,16 @@
           class={['cd', state, d === t && 'now']}
           disabled={fixed}
           data-day={d}
+          data-row={Math.floor((lead + k) / 7)}
           data-w={it ? 1 : ''}
           aria-label="{nice(d)}{it ? ', ' + TPL[it.tpl].name + ', ' + gymName(it.gym) : ', ' + LABELS[state]}"
           use:changed={state + (it ? it.tpl + it.gym : '')}
           onclick={(e) => tap(e, d, !!it, state)}
         >
           <b>{k + 1}</b><small>
-            {#if it}{it.tpl}<Icon
-                name={gymIcon(it.gym)}
-                size={10}
-              />{:else if d >= t && (state === 'free' || state === 'off')}{LABELS[state]}{/if}
+            {#if it}{it.tpl}<Icon name={gymIcon(it.gym)} size={10} />{:else}{state === 'dead'
+                ? 'Off'
+                : LABELS[state]}{/if}
           </small>
         </button>
       {/each}

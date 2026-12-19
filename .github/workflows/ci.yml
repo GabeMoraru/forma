@@ -1,5 +1,5 @@
 # Lint, format check, types and production build, alongside the Playwright suite. Read-only token, so running PR code here is safe.
-# Auto-merge (auto-merge.yml) waits for this to pass.
+# Auto-merge (auto-merge.yml) waits for this to pass, then deploy.yml publishes the build made here.
 name: CI
 on:
   pull_request:
@@ -17,35 +17,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/node
       - run: npm run check
+      # the production build, named by the tree it was built from (the PR merged into main): after the auto-merge,
+      # deploy.yml publishes it if main's tree is still the same, instead of building again
+      - id: tree
+        if: github.event_name == 'pull_request'
+        run: echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ steps.tree.outputs.sha }}
+          path: dist
+          retention-days: 1
   test:
     runs-on: ubuntu-latest
-    # test files split over two runners (node --test-shard); CPU is the limit (test/support/app.js)
+    # test files split over three runners (node --test-shard); CPU is the limit (test/support/app.js)
     strategy:
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # tests run headless, which needs only the headless shell; it is cached per Playwright version.
-      # The runner image already has its system libraries, so a cache hit skips apt (10-30 s).
-      - id: playwright
-        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
       # npm test, one shard of it
-      - run: node --test --test-global-setup=test/support/setup.js --test-concurrency=7 --test-shard=${{ matrix.shard }}/2 "test/*.js"
+      - run: node --test --test-global-setup=test/support/setup.js --test-concurrency=6 --test-shard=${{ matrix.shard }}/3 "test/*.js"

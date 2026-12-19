@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {EX} from '../../model/data.ts';
   import {pagesOf} from '../../model/select.svelte.ts';
@@ -10,6 +9,7 @@
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
   import {openMachineSetup, openSlotSheet} from './index.ts';
+  import {setsLabel} from '../setName.ts';
 
   let {session, index, note}: {session: Session; index: number; note: string} = $props();
   const page = $derived(pagesOf(session).find((q) => q.some((x) => x.i === index)) as SlotView[]);
@@ -25,7 +25,6 @@
   function pick(n: number) {
     if (n === picked) return;
     picked = n;
-    buzz(6);
     animate(
       detail,
       [
@@ -36,17 +35,20 @@
     );
   }
   const current = $derived(page[picked]?.i ?? index);
-  const setup = () =>
+  // Back runs after this sheet is gone (its props are then undefined): read everything now
+  function setup() {
+    const [shownSession, shownIndex, shownPick] = [session, current, pair ? picked : 0];
     openMachineSetup(page[picked].ex + '@' + session.gym, () =>
-      openSlotSheet(session, current, pair ? picked : 0, 'back'),
+      openSlotSheet(shownSession, shownIndex, shownPick, 'back'),
     );
+  }
 </script>
 
 {#if pair}
   <p class="note ssGym"><Icon name="pin" size={15} />{gymName(session.gym)}</p>
   <SsFlow {page} />
   <SsPicker {page} selected={picked} onpick={pick}>
-    {#snippet meta(x)}{x.sl.sets} set{x.sl.sets === 1 ? '' : 's'} · {x.sl.range.join('–')} reps{/snippet}
+    {#snippet meta(x)}{setsLabel(x.sl)} · {x.sl.range.join('–')} reps{/snippet}
   </SsPicker>
   <div id="ssDetail" bind:this={detail}>
     {#key current}<SlotDetail {session} index={current} onsetup={setup} />{/key}

@@ -1,5 +1,6 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
-import {BASE, EX, ORDER, STEP, TPL} from './data.ts';
+import {fmtL} from '../lib/format.ts';
+import {BASE, EX, ORDER, STEP, TPL, rirLabel} from './data.ts';
 import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {
@@ -187,6 +188,8 @@ function choose(
   }
   return {load: Math.round(L * 10) / 10, reps: Math.max(lo, Math.min(L + step > mx ? hi + 4 : hi, r)), rir: t};
 }
+const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
+const repsAdded = (n: number) => (n > 0 ? '+' + n + ' rep' + (n > 1 ? 's' : '') + ', ' : '');
 /** the load, reps and RIR to aim for on a set, and why */
 export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
@@ -202,14 +205,19 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const last = prevEntry(key, setIdx, id);
   if (prior) {
     const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
-    return {...choose(S0, t, lo, hi, step, prior.load, mx), why: 'From your last set'};
+    // later sets follow today's: the one before (on this side, for a set done per side)
+    return {
+      ...choose(S0, t, lo, hi, step, prior.load, mx),
+      why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
+    };
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
     const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : 1.025);
     let p = choose(S0, t, lo, hi, step, last.load, mx);
-    if (ph.acc) return {...p, why: 'Easy week: no push', last};
+    const was = 'Last time ' + logLabel(last) + ' · ';
+    if (ph.acc) return {...p, why: was + 'easy week, no push', last};
     // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range.
     // A rep past failure (RIR +1) is not a full rep, so it doesn't count toward the top.
     const bridge = last.reps + Math.min(0, last.rir) >= hi && p.load <= last.load;
@@ -220,13 +228,13 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
     }
     let why =
       p.load > last.load
-        ? 'Top of range hit: add weight'
+        ? was + 'top of range, add weight'
         : p.load < last.load
-          ? 'Lighter to stay in range'
+          ? was + 'too heavy, go lighter'
           : bridge && p.reps > hi
-            ? 'Add a rep, then weight'
-            : 'Same weight, beat last time';
-    if (t < last.rir && p.load === last.load && p.reps <= hi) why = 'Harder RIR target this week';
+            ? was + repsAdded(p.reps - last.reps) + 'weight step too big'
+            : was + 'beat it';
+    if (t < last.rir && p.load === last.load && p.reps <= hi) why = was + 'harder RIR target this week';
     return {...p, why, last};
   }
   if (isVisit(sess.gym)) {
@@ -340,12 +348,14 @@ export function pagesOf(s: AnySession): SlotView[][] {
 }
 // set order on a screen: A1, B1, A2, B2… for a pair
 /** set order on a screen; e = which exercise of the page, k = its set */
-export function setSeq(pg: {sl: {sets: number}}[]): {e: number; k: number}[] {
+export function setSeq(pg: {sl: Pick<Slot, 'sets' | 'sides'>}[]): {e: number; k: number}[] {
   const out: {e: number; k: number}[] = [],
-    n = Math.max(...pg.map((x) => x.sl.sets));
-  for (let k = 0; k < n; k++)
+    // a round is one set of each exercise; a set done per side takes both sides in its turn
+    width = (x: (typeof pg)[number]) => (x.sl.sides ? 2 : 1),
+    rounds = Math.max(...pg.map((x) => x.sl.sets / width(x)));
+  for (let r = 0; r < rounds; r++)
     pg.forEach((x, e) => {
-      if (k < x.sl.sets) out.push({e, k});
+      for (let k = r * width(x); k < Math.min((r + 1) * width(x), x.sl.sets); k++) out.push({e, k});
     });
   return out;
 }
@@ -433,7 +443,6 @@ const REG: Record<string, string> = {
   curlSL: 'lengthened',
   curlL: 'shortened',
 };
-const SIDES = new Set(['toepress', 'legextU']);
 // role of each exercise, for fill-ins when a gym lacks every listed option
 export const ROLEX: Record<string, string[]> = {},
   ROLEOF: Record<string, string> = {};
@@ -483,16 +492,13 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
     const slots = ROLES[t].map((r) => {
       const v = pairs[r][ab],
         ex = optEx(v),
-        e = EX[ex[0]],
-        sd = SIDES.has(v);
+        e = EX[ex[0]];
       return {
         ex: ex.length > 1 ? ex : ex[0],
         role: r,
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
-        rest: r === 'neck' ? 90 : e.c ? 180 : 150,
-        sides: sd ? 1 : undefined,
       } as Slot;
     });
     tpl[d] = {name: TPL[d].name, type: t, slots: orderSlots(slots, f1, f2)};

@@ -12,8 +12,10 @@ import type {
 } from './types.ts';
 /* ---------- program data ---------- */
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** the RIR pick for a rep past failure (shown as "+1") */
+export const PAST_FAILURE = -1;
 export const RIRS: {v: number; l: string}[] = [
-  {v: -1, l: '+1'},
+  {v: PAST_FAILURE, l: '+1'},
   {v: 0, l: '0'},
   {v: 0.5, l: '0-1'},
   {v: 1, l: '1'},
@@ -52,8 +54,8 @@ export const EQ: [string, Record<string, string>][] = [
   [
     'Lower body machines',
     {
-      legpress: 'Leg press',
-      lpPlate: '45° leg press (plates)',
+      legpress: 'Machine leg press',
+      lpPlate: 'Plate leg press',
       hack: 'Hack squat',
       legext: 'Leg extension',
       curlLying: 'Lying leg curl',
@@ -101,8 +103,6 @@ export const MYDAYS: [string, DayMode][] = [
   ['home', 'off'],
   ['home', 'pref'],
 ];
-// rest in seconds between the two sides of a unilateral set (a slot's own rest follows the second side)
-export const SIDE_REST = 60;
 // equipment types: default load step in lb
 export const STEP: Record<Loading, number> = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
@@ -177,7 +177,7 @@ export const EX: Record<string, Exercise> = {
   legextU: {g: 'quads', n: 'Unilateral leg extension', eq: 'stack', m: 'Quads', tempo: '2000', uni: 1},
   curlS: {g: 'hams', n: 'Seated leg curl (leaned back)', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
   curlL: {g: 'hams', n: 'Lying leg curl', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
-  legpress: {c: 1, g: 'quads', n: 'Decline leg press', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
+  legpress: {c: 1, g: 'quads', n: 'Machine leg press (slow)', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
   adduct: {g: 'adductors', n: 'Seated adduction machine', eq: 'stack', m: 'Adductors', tempo: '4100'},
   legpressM: {c: 1, g: 'quads', n: 'Machine leg press', eq: 'plate', m: 'Quads', tempo: '3000'},
   crunchM: {g: 'abs', n: 'Machine crunch', eq: 'stack', m: 'Abs', tempo: '2000'},
@@ -238,7 +238,7 @@ export const EX: Record<string, Exercise> = {
   preacherU: {g: 'biceps', n: 'Unilateral machine preacher curl', eq: 'stack', m: 'Biceps', tempo: '3000', uni: 1},
   // fill-ins for gyms without the preferred machines
   hack: {c: 1, g: 'quads', n: 'Hack squat', eq: 'plate', m: 'Quads', tempo: '3000'},
-  plateLP: {c: 1, g: 'quads', n: '45° leg press (plate-loaded)', eq: 'plate', m: 'Quads', tempo: '3000'},
+  plateLP: {c: 1, g: 'quads', n: 'Plate leg press', eq: 'plate', m: 'Quads', tempo: '3000'},
   bbBench: {c: 1, g: 'chest', n: 'Barbell bench press', eq: 'bar', m: 'Chest', tempo: '3100'},
   inclineBB: {c: 1, g: 'chest', n: 'Incline barbell bench press', eq: 'bar', m: 'Upper chest', tempo: '3100'},
   dbBench: {c: 1, g: 'chest', n: 'Flat DB bench press', eq: 'db', m: 'Chest', tempo: '3100'},
@@ -328,19 +328,18 @@ Object.entries<Requirement[]>({
   pushEZs: [CBL, 'bench'],
   pushEZ: [CBL],
 }).forEach(([k, q]) => (EX[k].q = q));
-// slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
-// sup: superset, done straight after the slot before it with no rest between
+// slot: ex (string or {home,work}), sets, rir targets per set, range, sides (sets listed L/R; unilateral exercises get it from slotAt()), ask (keep/drop pending), sup (superset with the slot before)
+// sup: superset, done straight after the slot before it with no rest between (slotAt() sets each slot's rest)
 const S = (
   ex: Slot['ex'],
   sets: number,
   rir: number[],
-  o: {range?: [number, number]; rest?: number; sides?: 1; ask?: 1; sup?: 1} = {},
+  o: {range?: [number, number]; sides?: 1; ask?: 1; sup?: 1} = {},
 ): Slot => ({
   ex,
   sets,
   rir,
   range: o.range || [5, 10],
-  rest: o.rest || 150,
   sides: o.sides,
   ask: o.ask,
   sup: o.sup,
@@ -352,7 +351,7 @@ export const TPL: Templates = {
     slots: [
       S('pecfly', 1, [1]),
       S('incline', 2, [1, 0.5]),
-      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8], rest: 180}),
+      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8]}),
       S({home: 'kelsoH', work: 'kelsoW'}, 2, [1, 0.5], {sup: 1}),
       S('pushdown', 1, [0]),
       S('ohext', 1, [1]),
@@ -366,21 +365,21 @@ export const TPL: Templates = {
     name: 'Lower A',
     type: 'L',
     slots: [
-      S('toepress', 2, [1, 0.5], {sides: 1, rest: 90}),
+      S('toepress', 2, [1, 0.5], {sides: 1}),
       S('legext', 2, [1, 0.5]),
       S({home: 'curlS', work: 'curlL'}, 1, [0.5]),
-      S('legpress', 1, [1.5], {rest: 180}),
+      S('legpress', 1, [1.5]),
       S('adduct', 1, [1]),
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
-      S('neck', 2, [1, 1], {range: [6, 10], rest: 90}),
+      S('neck', 2, [1, 1], {range: [6, 10]}),
     ],
   },
   UB: {
     name: 'Upper B',
     type: 'U',
     slots: [
-      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8], rest: 180}),
+      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8]}),
       S({home: 'kelsoH', work: 'kelsoW'}, 2, [1, 0.5], {sup: 1}),
       S('latC', 2, [1, 1]),
       S('pushdown', 1, [0]),
@@ -396,14 +395,14 @@ export const TPL: Templates = {
     name: 'Lower B',
     type: 'L',
     slots: [
-      S('toepress', 2, [1, 0.5], {sides: 1, rest: 90}),
-      S('legextU', 2, [1, 0.5], {sides: 1, rest: 90}),
+      S('toepress', 2, [1, 0.5], {sides: 1}),
+      S('legextU', 2, [1, 0.5], {sides: 1}),
       S({home: 'curlS', work: 'curlL'}, 1, [0.5]),
       S('adduct', 1, [1]),
-      S('legpressM', 1, [1], {range: [5, 8], rest: 180}),
+      S('legpressM', 1, [1], {range: [5, 8]}),
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
-      S('neck', 2, [1, 1], {range: [6, 10], rest: 90}),
+      S('neck', 2, [1, 1], {range: [6, 10]}),
     ],
   },
 };

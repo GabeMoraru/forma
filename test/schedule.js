@@ -4,6 +4,31 @@ import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
 const CASES = [
   {
+    name: 'two workouts on Monday count as one day: the week still holds Tue, Thu and Fri',
+    now: '2027-01-18T12:00:00',
+    cfg: {
+      days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: 'home', s: [1, 2, 4, 5].includes(d) ? 'pref' : 'rest'})),
+      gyms: GYMS,
+      on: {},
+      skip: {},
+      keep: {},
+      steps: {},
+      gym: {},
+      setup: {},
+      eqv: 2,
+    },
+    sess: Object.fromEntries(
+      ['UA', 'LA'].map((tpl, n) => {
+        const id = 's_2027-01-18_' + tpl;
+        return [
+          id,
+          {id, tpl, date: '2027-01-18', gym: 'home', log: {}, done: true, finished: n + 1, blk: 'a1', micro: 1},
+        ];
+      }),
+    ),
+    want: ['2027-01-19 UB', '2027-01-21 LB', '2027-01-22 UA', '2027-01-25 LA'],
+  },
+  {
     name: 'stale unlogged session from Dec 16 is ignored; order continues UB after LA',
     now: '2026-12-17T12:00:00',
     cfg: {
@@ -234,7 +259,7 @@ CASES.push(
   for (const c of CASES) {
     const p = await b.newPage();
     await p.clock.setFixedTime(new Date(c.now));
-    await open(p, 300);
+    await open(p, {settleMs: 300});
     const got = await p.evaluate((c) => {
       const st = T.store;
       st.cfg = T.norm(c.cfg);

@@ -1,4 +1,4 @@
-/* Toasts and haptics: short feedback any layer can give. The Toast component shows `toastState`. */
+/* Toasts: short feedback any layer can give. The Toast component shows `toastState`. */
 export interface ToastAction {
   /** a short verb shown as a button in the toast, e.g. "Undo" */
   action_label: string;
@@ -25,12 +25,4 @@ export function toast(message: string, action?: ToastAction) {
 export function hideToast() {
   clearTimeout(hideTimer);
   toastState.shown = false;
-}
-
-export function buzz(pattern: number | number[]) {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    // vibration is optional
-  }
 }

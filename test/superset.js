@@ -26,7 +26,7 @@ const check = (ok, name, info = '') => {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
   await p.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-  await open(p, 400);
+  await open(p, {settleMs: 400});
   const plan = await p.evaluate(() => {
     const out = [];
     for (const bk of T.blocks())
@@ -71,6 +71,13 @@ const check = (ok, name, info = '') => {
       .join(' '),
   );
   check(seq === 'A1 B1 A2 B2', 'sets alternate', seq);
+  // a unilateral A takes both sides in its turn: A1 L, A1 R, B1…
+  const sided = await p.evaluate(() =>
+    T.setSeq([{sl: {sets: 4, sides: 1}}, {sl: {sets: 2}}])
+      .map((x) => 'AB'[x.e] + x.k)
+      .join(' '),
+  );
+  check(sided === 'A0 A1 B0 A2 A3 B1', 'both sides of a set stay together in a superset', sided);
   // Today groups the pair
   // Today shows the pair as one card: both names, both loads, one tap
   const card = await p.evaluate(() => {
@@ -105,6 +112,21 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(150);
   sh = await sheet();
   check(sh.on === '1' && sh.targets > 0, 'B switches in place', JSON.stringify(sh));
+  // machine setup shows Back (not Close) and returns to the same exercise on the same side
+  await p.click('dialog #exSetup');
+  await p.waitForTimeout(400);
+  check(
+    (await p.locator('#shClose').getAttribute('aria-label')) === 'Back' && (await p.locator('#machine').count()) === 1,
+    'machine setup has a Back button',
+  );
+  await p.click('#shClose');
+  await p.waitForTimeout(400);
+  sh = await sheet();
+  check(
+    sh.title === 'Superset' && sh.on === '1' && sh.targets > 0,
+    'Back returns to the superset sheet on B',
+    JSON.stringify(sh),
+  );
   await p.click('#shClose');
   await p.waitForTimeout(300);
   // session: UB opens on the pair
@@ -179,7 +201,7 @@ const check = (ok, name, info = '') => {
     const q = await b.newPage({viewport: {width, height: 700}});
     await q.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
     await q.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-    await open(q, 300);
+    await open(q, {settleMs: 300});
     const clipped = () =>
       q.evaluate(() =>
         [...document.querySelectorAll('.ssCard,.ssCard *,.ssHead,.ssHead *')]

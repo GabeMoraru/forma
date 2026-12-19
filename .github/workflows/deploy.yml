@@ -1,34 +1,84 @@
-# Builds the app with Vite and publishes dist/ to GitHub Pages on every push to main.
+# Publishes the site to GitHub Pages on every push to main, and after each auto-merge (auto-merge.yml calls it).
 # Needs Settings > Pages > Source set to "GitHub Actions".
 name: Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ci_run_id:
+        description: the CI run whose build (artifact site-<tree>) may be published as it is
+        type: string
+      merge_sha:
+        description: the merge commit the auto-merge made
+        type: string
 permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
+  actions: read
 jobs:
   # one job: a second one would wait in the queue again
   deploy:
     runs-on: ubuntu-latest
+    # one deploy at a time; a newer one waiting replaces an older one, and publishes main as it is then, so nothing is lost
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # after an auto-merge: publish CI's build if main is still that merge and CI built the same tree
+      # (the PR was up to date with main); otherwise build main
+      - id: ci
+        if: inputs.ci_run_id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ inputs.ci_run_id }}
+          MERGE_SHA: ${{ inputs.merge_sha }}
+        run: |
+          MAIN=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          TREE=$(gh api "repos/$REPO/git/commits/$MERGE_SHA" --jq .tree.sha)
+          if [ "$MAIN" = "$MERGE_SHA" ] &&
+            gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' | grep -qx "site-$TREE"; then
+            echo "artifact=site-$TREE" >> "$GITHUB_OUTPUT"
+          else
+            echo "No CI build of main's tree; building main"
+          fi
+      - if: steps.ci.outputs.artifact
+        uses: actions/download-artifact@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+          name: ${{ steps.ci.outputs.artifact }}
+          path: dist
+          run-id: ${{ inputs.ci_run_id }}
+          github-token: ${{ github.token }}
+      # main, not the triggering commit: after an auto-merge that is the commit before the merge
+      - if: '!steps.ci.outputs.artifact'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - if: '!steps.ci.outputs.artifact'
+        uses: ./.github/actions/node
+      - if: '!steps.ci.outputs.artifact'
+        run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+  # PR runs can read only main's caches (and their own): keep node_modules and Playwright's Chromium cached on main.
+  # Off the deploy's path; a no-op while both caches are current.
+  caches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # Playwright's installer comes from node_modules
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
+        with:
+          lookup-only: 'true'

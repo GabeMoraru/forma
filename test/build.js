@@ -1,4 +1,5 @@
-// The production bundle (what GitHub Pages serves) boots without errors. Run: node test/build.js
+// The production bundle (what GitHub Pages serves) boots without errors, and again offline through its service worker.
+// Run: node test/build.js
 // The other tests use the dev server, which loads modules one by one; the bundle orders them itself.
 import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';
@@ -29,6 +30,14 @@ try {
   await page.waitForTimeout(300);
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');
+  // the service worker (public/sw.js) caches what the first load fetched: the next launch works offline
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(async () => (await caches.open('forma').then((c) => c.keys())).length >= 4);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('main', {timeout: 5000});
+  assert.deepEqual(errors, []);
+  console.log('Passed offline launch');
 } finally {
   await browser.close();
   server.httpServer.close();
