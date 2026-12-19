@@ -64,7 +64,7 @@
   </div>
   <div style="--i:1">
     <dt>Bonus</dt>
-    <dd>×{progress.multiplier.toFixed(1)}</dd>
+    <dd>×{week.multiplier.toFixed(1)}</dd>
   </div>
   <div style="--i:2">
     <dt>Best</dt>

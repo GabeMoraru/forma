@@ -90,12 +90,13 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await seed(cfg({days: days([0, 1, 2, 3, 4, 5, 6])}), ['2027-01-04']);
     assert.equal((await weeks())[0][1], 4, 'never more than 4');
 
-    // finished weeks freeze (the app settles them as soon as it sees them): a later change to the usual week leaves them alone
+    // finished weeks freeze with their count (the app settles them as soon as it sees them): a later change to the usual
+    // week leaves them alone
     await seed(cfg(), [...TRAINED, '2027-01-18']);
     await p.waitForTimeout(50);
     assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets), {
-      '2027-01-04': [4, 4],
-      '2027-01-11': [4, 4],
+      '2027-01-04': [4, 4, 4],
+      '2027-01-11': [4, 4, 3],
       '2027-01-18': [4, 4],
     });
     assert.equal(await p.evaluate(() => T.settleWeeks()), null, 'nothing left to settle');
@@ -177,6 +178,137 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await seed(cfg({skip: {'2027-01-04': 1, '2027-01-05': 1}}), ['2027-01-01', '2027-01-07', '2027-01-08']);
     assert.deepEqual((await weeks())[1].slice(1, 5), [4, 3, 2, 'missed'], 'two skips and two workouts: missed');
 
+    // the device's date moves (as at midnight or back from the background)
+    const at = async (date) => {
+      await p.clock.setFixedTime(new Date(date + 'T12:00:00'));
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await p.waitForTimeout(50);
+    };
+    // the nth workout (its template follows n), finished on this date
+    const finishOn = (date, n) =>
+      p.evaluate(
+        ([id, x]) => (T.store.sess[id] = x),
+        Object.entries(sessions([...Array(n).fill('2000-01-01'), date])).at(-1),
+      );
+
+    // a skip announced after the week was first seen still holds the streak
+    await at('2027-01-20');
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-11', '2027-01-12', '2027-01-14', '2027-01-15', '2027-01-18']);
+    await at('2027-01-21');
+    await p.evaluate(() => (T.store.cfg.skip['2027-01-21'] = 1));
+    await at('2027-01-22');
+    await finishOn('2027-01-22', 9);
+    await at('2027-01-25');
+    assert.deepEqual((await weeks())[2].slice(1, 6), [4, 3, 2, 'missed', 0], 'Mon, Fri: short by more than the skip');
+    await at('2027-01-19');
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-11', '2027-01-12', '2027-01-14', '2027-01-15', '2027-01-18']);
+    await finishOn('2027-01-19', 9);
+    await at('2027-01-21');
+    await p.evaluate(() => (T.store.cfg.skip['2027-01-21'] = 1));
+    await at('2027-01-22');
+    await finishOn('2027-01-22', 10);
+    await at('2027-01-25');
+    assert.deepEqual((await weeks())[2].slice(1, 6), [4, 3, 3, 'held', 2], 'the late skip is excused');
+    assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18']), [4, 3, 3], 'and final');
+
+    // a block ending mid-week (its deload starts) re-judges the week even when this launch never saw the old plan
+    // (the target was kept by an earlier launch or another device), and the finish sheet already pays the week
+    const liftDates = [];
+    for (let d = new Date('2027-01-19T12:00:00'); liftDates.length < 48; d.setDate(d.getDate() - 1))
+      if ([1, 2, 4, 5].includes(d.getDay())) liftDates.unshift(d.toISOString().slice(0, 10));
+    await at('2027-01-19');
+    await seed(cfg({weekTargets: {'2027-01-18': [4, 4]}}), liftDates.slice(0, 47));
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => T.isDeadDay('2027-01-20')), false);
+    const blockEndLines = await p.evaluate(
+      ([id, x]) => {
+        T.store.sess[id] = x;
+        return T.sessionPoints(id).lines.map((line) => line.label);
+      },
+      Object.entries(sessions(liftDates)).at(-1),
+    );
+    assert(await p.evaluate(() => T.isDeadDay('2027-01-20')), 'the 48th workout ends the block');
+    assert(blockEndLines.includes('Week target'), 'Mon and Tue are the week: ' + blockEndLines);
+    await at('2027-01-25');
+    assert.deepEqual((await weeks()).at(-2).slice(1, 5), [2, 2, 2, 'hit'], 'the deload week does not miss');
+    await at('2027-01-20');
+
+    // changing the plan never forgives days already missed: Mon and Tue passed silently, then a far-away forced day
+    // comes and goes, then the usual week turns to rest
+    await seed(cfg(), TRAINED.slice(0, 4));
+    await p.waitForTimeout(50);
+    await p.evaluate(() => (T.store.cfg.on['2027-02-20'] = 1));
+    await p.waitForTimeout(50);
+    await p.evaluate(() => delete T.store.cfg.on['2027-02-20']);
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[1], 4, 'a forced day weeks away changes nothing');
+    await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'rest'}))));
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 4), [2, 2, 0], 'Mon and Tue still count');
+    await p.evaluate(
+      () =>
+        (T.store.cfg.days = T.store.cfg.days.map((d, i) => ({...d, s: [1, 2, 4, 5].includes(i) ? 'pref' : 'rest'}))),
+    );
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[1], 2, 'the target never rises again');
+    await at('2027-01-25');
+    assert.equal((await weeks())[2][4], 'missed', 'missed, not a rest week');
+    await at('2027-01-20');
+
+    // an ended week is final, count too: setting the clock back to log a workout in it flips nothing,
+    // and workouts now dated after "today" keep their XP
+    await seed(cfg(), [...TRAINED, '2027-01-18', '2027-01-19']);
+    await p.waitForTimeout(50);
+    const honest = await xp();
+    await at('2027-01-15');
+    assert((await xp()) >= honest, 'XP never drops when the clock goes back');
+    await finishOn('2027-01-15', 9);
+    await at('2027-01-20');
+    assert.deepEqual((await weeks())[1].slice(3, 6), [3, 'missed', 0], 'last week stays missed');
+
+    // a new user's first week starts with their first workout, not on the day they set up
+    await at('2027-01-18');
+    await seed(cfg(), []);
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => T.store.cfg.weekTargets), undefined, 'nothing kept before a workout');
+    await at('2027-01-21');
+    await finishOn('2027-01-21', 0);
+    await at('2027-01-22');
+    await finishOn('2027-01-22', 1);
+    await at('2027-01-25');
+    assert.deepEqual((await weeks())[0].slice(1, 6), [2, 2, 2, 'hit', 1], 'Thu and Fri were the week');
+    assert.match(await p.locator('#toast').innerText(), /Week on target/, 'the first week says how it went');
+    await at('2027-01-20');
+
+    // "Streak reset" only when there was a streak to lose
+    assert.doesNotMatch(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1})), /reset/);
+    assert.match(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1.1})), /Streak reset/);
+
+    // a unilateral exercise's Left and Right are one set
+    const unilateral = await p.evaluate(() => {
+      for (const tpl of ['UA', 'LA', 'UB', 'LB']) {
+        const x = {id: 'uni', tpl, date: '2027-01-18', gym: 'home', log: {}, done: true, started: 1, finished: 2};
+        Object.assign(x, {blk: 'a1', micro: 1, unilateralSetsPerSide: 1});
+        const i = T.slotsOf(x).find(({sl}) => sl.sides)?.i;
+        if (i === undefined) continue;
+        const set = {load: 20, reps: 10, rir: 1};
+        x.log[tpl + ':' + i] = [set, set, set, {...set, restSkipped: 1}];
+        T.store.sess = {uni: x};
+        return T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+      }
+    });
+    assert(unilateral, 'a workout with a unilateral exercise');
+    assert(unilateral.includes('1 set 10') && unilateral.includes('1 set, rest skipped 5'), String(unilateral));
+
+    // Progress shows the bonus this week's workouts earn (a week on target raises next week's)
+    await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
+    await p.waitForTimeout(50);
+    await p.evaluate(() => T.openProgress());
+    await p.waitForSelector('dialog[open] .ptStats');
+    assert.match(await p.locator('.ptStats div').nth(0).locator('dd').innerText(), /^2\s*wk$/);
+    assert.equal(await p.locator('.ptStats div').nth(1).locator('dd').innerText(), '×1.1');
+    await p.evaluate(() => T.closeSheet());
+
     // signed in: weeks freeze only once the server's copy is in, never from the cache alone (it may be stale)
     const synced = await browser.newPage();
     synced.on('pageerror', (e) => errors.push(e.message));
@@ -250,9 +382,12 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
       1,
       'an updated set keeps its skipped rest',
     );
+    // started two days ago and left open: the time it took comes from its sets
+    await fresh.evaluate(() => (Object.values(T.store.sess)[0].started = Date.now() - 2 * 86400000));
     await tap('#finish');
     await tap('#confirmFinish');
     await fresh.waitForSelector('dialog[open] .xpGain');
+    assert.match(await fresh.locator('dialog[open] .summary').innerText(), /^\d{1,2} min/, 'not days of minutes');
     assert.match(await fresh.locator('.xpHead b').innerText(), /^\+\d+ XP$/);
     assert.match(await fresh.locator('.xpChips').innerText(), /\+5\s+1 set, rest skipped/);
     const fits = () =>

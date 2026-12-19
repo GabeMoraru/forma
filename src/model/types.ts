@@ -165,10 +165,14 @@ export interface Config {
   /** a block's workouts, frozen on its first session */
   frozen?: Record<string, Templates>;
   onboarding?: 1;
-  /** by Monday: a finished week's [target, target after announced skips], frozen so later schedule changes keep its result */
-  weekTargets?: Record<DateKey, [number, number]>;
-  /** the last Monday whose week has ended: its target (and every one before) is final */
+  /** by Monday: an open week's [target, target after announced skips] (the target only ever drops); once the week has
+      ended, final as [target, excused, training days done], so later settings or a changed clock keep its result */
+  weekTargets?: Record<DateKey, [number, number] | [number, number, number]>;
+  /** the last Monday whose week has ended; older saves kept [target, excused] as final up to it */
   weeksFinal?: DateKey;
+  /** this week's plan days as last seen, Monday first (1 = a lift day): a day keeps its value once it has passed, so a
+      change of plan re-judges only the days left */
+  weekLiftDays?: {monday: DateKey; days: number[]};
   /** sharing with friends: on, the username they find and see you by, friend requests you sent, and (older saves) the
       name shown before usernames */
   share?: {on?: 1; name?: string; handle?: string; sent?: SentRequest[]};
