@@ -2,7 +2,8 @@
 // TAPS_PAGES pages), every other file in one of GROUPS, which run side by side. Keep the groups' CI times even (about
 // 75 s of files each; node --test prints each file's time) when adding a file or one gets slower.
 // node test/support/groups.js 2/3   prints group 2's files, checking CI runs 3 groups
-// node test/support/groups.js quick prints every file but taps.js (npm run test:quick)
+// node test/support/groups.js own   prints the files that get a runner of their own (CI's taps job)
+// node test/support/groups.js quick prints every other file (npm run test:quick)
 // A test file in no group, in two, or listed but gone fails every CI test job: a new file can't be skipped.
 import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -21,6 +22,7 @@ export const GROUPS = [
     'test/progress.js',
     'test/docs.js',
     'test/rules.js',
+    'test/catalog.js',
   ],
 ];
 
@@ -40,9 +42,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [which = ''] = process.argv.slice(2);
   const [, group, of] = which.match(/^(\d+)\/(\d+)$/) ?? [];
   if (which === 'quick') console.log(GROUPS.flat().join(' '));
+  else if (which === 'own') console.log(OWN_RUNNER.join(' '));
   else if (group && Number(of) === GROUPS.length && GROUPS[group - 1]) console.log(GROUPS[group - 1].join(' '));
   else
     throw new Error(
-      `usage: node test/support/groups.js <group>/${GROUPS.length} | quick (CI's matrix must list every group)`,
+      `usage: node test/support/groups.js <group>/${GROUPS.length} | own | quick (CI's matrix must list every group)`,
     );
 }

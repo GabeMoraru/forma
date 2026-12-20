@@ -11,17 +11,25 @@ const results = await Promise.all(
         const started = Date.now(),
           output = [];
         const child = spawn('npm', ['run', '--silent', name], {env: {...process.env, FORCE_COLOR: '1'}});
+        let ended = false;
+        const end = (failure) => {
+          if (ended) return;
+          ended = true;
+          const seconds = ((Date.now() - started) / 1000).toFixed(1);
+          process.stdout.write(
+            `\n> ${name} (${seconds} s)${failure ? ' FAILED: ' + failure : ''}\n` + Buffer.concat(output),
+          );
+          done({name, failed: !!failure});
+        };
         child.stdout.on('data', (chunk) => output.push(chunk));
         child.stderr.on('data', (chunk) => output.push(chunk));
-        child.on('close', (code) => {
-          const seconds = ((Date.now() - started) / 1000).toFixed(1);
-          process.stdout.write(`\n> ${name} (${seconds} s)${code ? ' FAILED' : ''}\n` + Buffer.concat(output));
-          done({name, code});
-        });
+        // 'error': it never started (close may not follow); a child killed by a signal closes with code null
+        child.on('error', (error) => end(error.message));
+        child.on('close', (code, signal) => end(signal ? 'killed by ' + signal : code ? 'exit code ' + code : ''));
       }),
   ),
 );
-const failed = results.filter((r) => r.code !== 0).map((r) => r.name);
+const failed = results.filter((r) => r.failed).map((r) => r.name);
 if (failed.length) {
   console.error('\nFailed: ' + failed.join(', '));
   process.exitCode = 1;

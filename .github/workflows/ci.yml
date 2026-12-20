@@ -45,12 +45,15 @@ jobs:
           files=$(node test/support/groups.js ${{ matrix.group }}/3)
           node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
   # taps.js, the longest file (it crawls every screen and sheet), alone on its runner so it can crawl more pages at once
+  # (with any other file test/support/groups.js gives a runner of its own)
   taps:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/playwright
-      - run: node --test --test-global-setup=test/support/setup.js test/taps.js
+      - run: |
+          files=$(node test/support/groups.js own)
+          node --test --test-global-setup=test/support/setup.js $files
         env:
           TAPS_PAGES: 3
