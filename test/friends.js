@@ -423,6 +423,10 @@ const docs = {
     assert.deepEqual(all['handleOf/u1'], {handle: 'ana_lifts'});
     // Bea's waiting request settles once Ana declined it, and asking again is refused
     await become('u2');
+    assert(
+      await p.evaluate(() => T.store.cfg.share.sent?.some((r) => r.uid === 'u1')),
+      'the request still waits at launch',
+    );
     await checkCheersAndRequestsNow();
     await p
       .waitForFunction(() => T.store.cfg.share.sent === undefined)

@@ -144,7 +144,11 @@ const check = (ok, name, info) => {
       await p.click('#signOut');
       await p.clock.fastForward(3000);
       await p
-        .waitForFunction(() => document.querySelector('#toast span')?.textContent === 'Some changes are not synced yet')
+        .waitForFunction(
+          () => document.querySelector('#toast span')?.textContent === 'Some changes are not synced yet',
+          null,
+          {timeout: 5000},
+        )
         .catch(() => {});
     };
     // sign out: offline changes are asked about first; a failed sign-out says so; the cached documents go
