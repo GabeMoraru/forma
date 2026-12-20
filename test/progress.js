@@ -115,12 +115,14 @@ const check = (ok, name, info = '') => {
   // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
   // nothing prescribed past failure, free-weight compounds never below 0-1
   r = await p.evaluate(() => {
-    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], uni: [], longRest: 0};
+    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], uni: [], longRest: 0},
+      accessory = (e) => T.ACCESSORY_MUSCLES.includes(e.g),
+      maxSets = T.MAX_SETS_PER_EXERCISE;
     for (const b of T.blocks().filter((x) => x.gen)) {
       const lower = ['quads', 'hams', 'calves'];
       if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
       for (let m = 1; m <= b.len; m++)
-        for (const tpl of ['UA', 'LA', 'UB', 'LB'])
+        for (const tpl of T.ORDER)
           for (const gym of ['home', 'work']) {
             const s = {id: 'x', tpl, gym, date: '2027-06-01', log: {}, blk: b.id, micro: m};
             b.tpl[tpl].slots.forEach((_, i) => {
@@ -130,24 +132,29 @@ const check = (ok, name, info = '') => {
                 n = sl.sides ? sl.sets / 2 : sl.sets,
                 e = T.EX[ex],
                 tag = `${b.id} m${m} ${tpl} ${ex}`;
-              if (n > 2) out.over.push(tag);
-              if (['adductors', 'abs', 'forearms', 'neck'].includes(e.g) && n > 1) out.acc.push(tag);
-              else if (m === b.len && n < 2 && !['adductors', 'abs', 'forearms', 'neck'].includes(e.g))
-                out.short.push(tag);
+              if (n > maxSets) out.over.push(tag);
+              if (accessory(e) && n > T.MIN_SETS_PER_EXERCISE) out.acc.push(tag);
+              else if (m === b.len && n < maxSets && !accessory(e)) out.short.push(tag);
               if (sl.rir.some((v) => v < 0)) out.fail.push(tag);
-              if (e.c && ['bar', 'db', 'smith'].includes(e.eq) && sl.rir.some((v) => v < 0.5)) out.free.push(tag);
-              const long = ['legpress', 'legpressM', 'plateLP', 'hack'].includes(ex);
+              if (
+                e.c &&
+                T.FREE_WEIGHT_LOADINGS.includes(e.eq) &&
+                sl.rir.some((v) => v < T.FREE_WEIGHT_COMPOUND_MIN_RIR)
+              )
+                out.free.push(tag);
+              const long = T.LONG_REST_EXERCISES.includes(ex);
               if (long) out.longRest++;
-              if (sl.rest !== (long ? 300 : sl.sides || e.uni ? 60 : 150)) out.rest.push(`${tag} ${sl.rest}s`);
+              const rest = long ? T.LONG_REST_SECONDS : sl.sides || e.uni ? T.UNILATERAL_REST_SECONDS : T.REST_SECONDS;
+              if (sl.rest !== rest) out.rest.push(`${tag} ${sl.rest}s`);
               if (!!e.uni !== !!sl.sides || sl.sets !== sl.rir.length) out.uni.push(tag);
             });
           }
     }
     return out;
   });
-  check(!r.over.length, 'no exercise over 2 sets a day', r.over.slice(0, 5).join('; '));
-  check(!r.acc.length, 'accessories stay at 1 set', r.acc.slice(0, 5).join('; '));
-  check(!r.short.length, 'every other exercise reaches 2 sets by the last week', r.short.slice(0, 5).join('; '));
+  check(!r.over.length, 'no exercise over the most sets a day', r.over.slice(0, 5).join('; '));
+  check(!r.acc.length, 'accessories stay at the least sets', r.acc.slice(0, 5).join('; '));
+  check(!r.short.length, 'every other exercise reaches the most sets by the last week', r.short.slice(0, 5).join('; '));
   check(!r.fail.length, 'no set prescribed past failure', r.fail.slice(0, 5).join('; '));
   check(!r.free.length, 'free-weight compounds stop at 0-1', r.free.slice(0, 5).join('; '));
   check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
@@ -195,6 +202,50 @@ const check = (ok, name, info = '') => {
     r.shown.length === 1 && r.shown[0].base,
     "history without today's session falls back to BASE",
     JSON.stringify(r),
+  );
+  // A started block keeps its shape (cfg.blockShapes): a save from before shapes were kept loads with the same blocks,
+  // and a saved shape that differs from today's rules (as after a rule change) keeps the block as it started.
+  r = await p.evaluate(() => {
+    const saved = JSON.parse(JSON.stringify(T.store.cfg)),
+      shape = (b) => b && {id: b.id, start: b.start, len: b.len, f1: b.f1, f2: b.f2},
+      shapes = () => T.blocks().map(shape),
+      live = shapes(),
+      a1 = T.blocks().find((b) => b.id === 'a1'),
+      frozen = {a1: JSON.parse(JSON.stringify(a1.tpl))};
+    delete saved.blockShapes;
+    T.store.cfg = T.norm({...saved, frozen});
+    const old = {blocks: shapes(), kept: JSON.parse(JSON.stringify(T.store.cfg.blockShapes))};
+    const again = T.norm(JSON.parse(JSON.stringify(T.store.cfg))).blockShapes;
+    const other = T.ROTATION[1];
+    T.store.cfg = T.norm({...saved, frozen, blockShapes: {a1: {weeks: 10, f1: other.f1, f2: other.f2}}});
+    const changed = {
+      a1: shape(T.blocks().find((b) => b.id === 'a1')),
+      a2: shape(T.blocks().find((b) => b.id === 'a2')),
+    };
+    T.store.cfg = T.norm(saved);
+    const fresh = T.blocks().find((b) => b.id === 'a1'),
+      wrote = T.freezeBlock(fresh) && JSON.parse(JSON.stringify(T.store.cfg.blockShapes.a1));
+    T.store.cfg = T.norm(saved);
+    return {live, old, again, changed, wrote, sessionsPerWeek: T.SESSIONS_PER_WEEK};
+  });
+  check(
+    JSON.stringify(r.old.blocks) === JSON.stringify(r.live) &&
+      JSON.stringify(r.old.kept) === JSON.stringify({a1: {weeks: r.live[1].len, f1: r.live[1].f1, f2: r.live[1].f2}}) &&
+      JSON.stringify(r.again) === JSON.stringify(r.old.kept),
+    'an older save with frozen blocks loads with the same blocks, its shapes filled in once',
+    JSON.stringify(r.old),
+  );
+  check(
+    r.changed.a1.len === 10 &&
+      JSON.stringify(r.changed.a1.f1) === JSON.stringify(r.live[2].f1) &&
+      r.changed.a2.start === r.changed.a1.start + 10 * r.sessionsPerWeek,
+    'a started block keeps its saved shape when the rules change, and the next block starts after it',
+    JSON.stringify(r.changed),
+  );
+  check(
+    r.wrote?.weeks === r.live[1].len && JSON.stringify(r.wrote.f1) === JSON.stringify(r.live[1].f1),
+    'starting a block saves its shape with its workouts',
+    JSON.stringify(r.wrote),
   );
   await b.close();
   process.exit(fail ? 1 : 0);

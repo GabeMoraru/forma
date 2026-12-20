@@ -1,7 +1,31 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
 import {fmtL} from '../lib/format.ts';
-import {BASE, EX, MUSC, ORDER, STEP, TPL, rirLabel} from './data.ts';
+import {EX, MUSC, STEP, rirLabel, type ExerciseId} from './catalog.ts';
+import {exerciseOfStation, gymOfStation, logKey, slotIndexOfLogKey, stationKey, templateOfLogKey} from './keys.ts';
+import {BASE} from './legacy.ts';
 import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
+import {
+  COMPOUND_WARMUP_SETS,
+  DROPPED_ROLE_SET_GOES_TO,
+  FIRST_SET_MIN_RIR,
+  FIRST_SET_REPS_ABOVE_BOTTOM,
+  ISOLATION_WARMUP_SETS,
+  LAST_IN_WORKOUT_MUSCLE,
+  LATER_SET_STRENGTH,
+  NEXT_SESSION_PUSH,
+  ORDER,
+  POOL,
+  REG,
+  REP_BRIDGE,
+  ROLES,
+  STRENGTH_PER_REP,
+  SUPER,
+  TEMPLATE_DAYS,
+  VAR,
+  VISIT_ESTIMATE_STRENGTH,
+  type PoolOption,
+  type Role,
+} from './program.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {
   Block,
@@ -9,6 +33,7 @@ import type {
   MuscleGroup,
   PlannedSession,
   Prescription,
+  Requirement,
   Session,
   SetEntry,
   Slot,
@@ -27,9 +52,9 @@ const candidates = (x: SlotExercise, g?: string): string[] =>
 /** a slot's first-choice exercise */
 export const primaryExercise = (sl: Slot) => candidates(sl.ex)[0];
 type Equipped = Pick<Gym, 'eq'>;
-const hasEq = (G: Equipped, r: string | string[]) =>
-  Array.isArray(r) ? r.some((x) => G.eq.includes(x)) : G.eq.includes(r);
-const avail = (ex: string, G: Equipped) => (EX[ex].q || []).every((r) => hasEq(G, r));
+const hasEq = (G: Equipped, r: Requirement) =>
+  typeof r === 'string' ? G.eq.includes(r) : r.some((x) => G.eq.includes(x));
+const avail = (ex: string, G: Equipped) => EX[ex].q.every((r) => hasEq(G, r));
 function fillIn(x: string, G: Equipped, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
   const e = EX[x],
     pool = [...(ROLEX[ROLEOF[x]] || []), ...Object.keys(EX).filter((k) => EX[k].g === e.g)],
@@ -129,11 +154,11 @@ export function freezeVer(b: Block): boolean {
 const sessEx = (s: AnySession) => verOf(blockOf(s), s.gym)[s.tpl] || dayEx(templatesOf(s)[s.tpl].slots, s.gym);
 /** exercise a session actually used for a slot (pinned when the first set is logged) */
 export const exAt = (s: AnySession, i: number): string => ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
-/** weight step at a station ("<exercise>@<gym>") */
-export const stepOf = (key: string): number => store.cfg.steps[key] ?? STEP[EX[key.split('@')[0]].eq];
+/** weight step at a station (keys.ts `stationKey`) */
+export const stepOf = (key: string): number => store.cfg.steps[key] ?? STEP[EX[exerciseOfStation(key)].eq];
 const dbMax = (g: string) => gymById(g)?.db || 1e9;
-/** estimated strength: load × (1 + 0.025 × (reps + RIR)) */
-export const strength = (l: number, r: number, i: number) => l * (1 + 0.025 * (r + i));
+/** estimated strength: load × (1 + STRENGTH_PER_REP × (reps + RIR)) */
+export const strength = (l: number, r: number, i: number) => l * (1 + STRENGTH_PER_REP * (r + i));
 
 /** one day's sets at a station */
 export interface HistoryEntry {
@@ -149,12 +174,13 @@ const stationIndex = $derived.by(() => {
   for (const s of Object.values(store.sess).sort((a, b) => a.date.localeCompare(b.date))) {
     const templates = templatesOf(s);
     for (const [k, arr] of Object.entries(s.log || {})) {
-      const [tpl, si] = k.split(':') as [TemplateId, string],
-        sl = templates[tpl]?.slots[+si],
+      const tpl = templateOfLogKey(k),
+        si = slotIndexOfLogKey(k),
+        sl = templates[tpl]?.slots[si],
         sets = arr.filter((x): x is SetEntry => !!x);
-      const ex = sl && (s.ex?.[+si] || (tpl === s.tpl ? sessEx(s) : dayEx(templates[tpl].slots, s.gym))[+si]);
+      const ex = sl && (s.ex?.[si] || (tpl === s.tpl ? sessEx(s) : dayEx(templates[tpl].slots, s.gym))[si]);
       if (!ex || !sets.length) continue;
-      const station = ex + '@' + s.gym;
+      const station = stationKey(ex, s.gym);
       if (!index.has(station)) index.set(station, []);
       index.get(station)!.push({date: s.date, sets, sid: s.id});
     }
@@ -162,7 +188,8 @@ const stationIndex = $derived.by(() => {
   return index;
 });
 const baseHistory = (key: string): HistoryEntry[] => {
-  const [ex, g] = key.split('@');
+  const ex = exerciseOfStation(key),
+    g = gymOfStation(key);
   return BASE.filter((b) => store.cfg.legacy && !isVisit(g) && b[1] === ex).map((b) => ({
     date: b[2],
     sets: b[3].map(([load, reps, rir]) => ({load, reps, rir})),
@@ -182,8 +209,6 @@ export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetE
   }
   return null;
 }
-/** reps above the range a load climbs, when a weight step is too big to land in it, before the weight goes up */
-export const REP_BRIDGE = 4;
 function choose(
   S: number,
   t: number,
@@ -193,7 +218,7 @@ function choose(
   L0: number,
   mx = 1e9,
 ): {load: number; reps: number; rir: number} {
-  const repsAt = (L: number) => Math.floor((S / L - 1) / 0.025 - t + 1e-6);
+  const repsAt = (L: number) => Math.floor((S / L - 1) / STRENGTH_PER_REP - t + 1e-6);
   let L = Math.min(L0, mx),
     r = repsAt(L),
     g = 0;
@@ -223,7 +248,7 @@ function fromSet(
   mx: number,
 ): {load: number; reps: number; rir: number} {
   if (x.load > 0) return choose(strength(x.load, x.reps, x.rir) * factor, t, lo, hi, step, x.load, mx);
-  const reps = Math.floor((factor * (1 + 0.025 * (x.reps + x.rir)) - 1) / 0.025 - t + 1e-6);
+  const reps = Math.floor((factor * (1 + STRENGTH_PER_REP * (x.reps + x.rir)) - 1) / STRENGTH_PER_REP - t + 1e-6);
   return {load: 0, reps: Math.max(lo, Math.min(hi, reps)), rir: t};
 }
 const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
@@ -232,26 +257,26 @@ const repsAdded = (n: number) => (n > 0 ? '+' + n + ' rep' + (n > 1 ? 's' : '') 
 export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
     ex = exAt(sess, slotIdx),
-    key = ex + '@' + sess.gym;
+    key = stationKey(ex, sess.gym);
   const t = slot.rir[setIdx] ?? slot.rir[slot.rir.length - 1];
   const [lo, hi] = slot.range;
   const step = stepOf(key),
     mx = EX[ex].eq === 'db' ? dbMax(sess.gym) : 1e9;
-  const todayLog = sess.log?.[sess.tpl + ':' + slotIdx] || [];
+  const todayLog = sess.log?.[logKey(sess.tpl, slotIdx)] || [];
   const id = 'id' in sess ? sess.id : undefined;
   const prior = slot.sides ? (setIdx > 1 ? todayLog[setIdx - 2] : null) : setIdx > 0 ? todayLog[setIdx - 1] : null;
   const last = prevEntry(key, setIdx, id);
   if (prior) {
     // later sets follow today's: the one before (on this side, for a set done per side)
     return {
-      ...fromSet(prior, 0.97, t, lo, hi, step, mx),
+      ...fromSet(prior, LATER_SET_STRENGTH, t, lo, hi, step, mx),
       why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
     };
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
-    const push = ph.acc ? 1 : 1.025;
+    const push = ph.acc ? 1 : NEXT_SESSION_PUSH;
     let p = fromSet(last, push, t, lo, hi, step, mx);
     const was = 'Last time ' + logLabel(last) + ' · ';
     if (ph.acc) return {...p, why: was + 'easy week, no push', last};
@@ -286,23 +311,23 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
     return {...p, why, last};
   }
   if (isVisit(sess.gym)) {
-    // one-off gym: start 10% under your latest set at one of your gyms, and let today's sets correct it
+    // one-off gym: start a little under your latest set at one of your gyms, and let today's sets correct it
     const src = gyms()
-      .map(({id}) => ({id, e: exHistory(ex + '@' + id).at(-1)}))
+      .map(({id}) => ({id, e: exHistory(stationKey(ex, id)).at(-1)}))
       .filter((x): x is {id: string; e: HistoryEntry} => !!x.e)
       .sort((a, b) => b.e.date.localeCompare(a.e.date))[0];
     if (src) {
       const x = src.e.sets[setIdx] || src.e.sets[0];
       return {
-        ...fromSet(x, 0.9, t, lo, hi, step, mx),
-        why: 'Estimate: 10% under ' + gymName(src.id),
+        ...fromSet(x, VISIT_ESTIMATE_STRENGTH, t, lo, hi, step, mx),
+        why: 'Estimate: ' + Math.round((1 - VISIT_ESTIMATE_STRENGTH) * 100) + '% under ' + gymName(src.id),
       };
     }
   }
   return {
     load: null,
-    reps: Math.min(hi, lo + 3),
-    rir: Math.max(t, 1.5),
+    reps: Math.min(hi, lo + FIRST_SET_REPS_ABOVE_BOTTOM),
+    rir: Math.max(t, FIRST_SET_MIN_RIR),
     why: 'First set on this machine. Choose a starting weight.',
     feeler: 1,
   };
@@ -322,7 +347,7 @@ export function slotsOf(s: AnySession): SlotView[] {
     .map((_, i) => ({sl: slotAt(s, i), i, ex: exAt(s, i)}))
     .filter(({sl, ex}) => ex && !(sl.ask && store.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'));
 }
-/** every station ("<exercise>@<gym>") planned or logged */
+/** every station (keys.ts `stationKey`) planned or logged */
 export function stations(): [string, {ex: string; g: string}][] {
   const out = new Map<string, {ex: string; g: string}>();
   blocks().forEach((b) =>
@@ -330,12 +355,12 @@ export function stations(): [string, {ex: string; g: string}][] {
       Object.values(verOf(b, g))
         .flat()
         .forEach((ex) => {
-          if (ex) out.set(ex + '@' + g, {ex, g});
+          if (ex) out.set(stationKey(ex, g), {ex, g});
         }),
     ),
   );
   for (const s of Object.values(store.sess))
-    for (const [, ex] of Object.entries(s.ex || {})) out.set(ex + '@' + s.gym, {ex, g: s.gym});
+    for (const [, ex] of Object.entries(s.ex || {})) out.set(stationKey(ex, s.gym), {ex, g: s.gym});
   return [...out.entries()];
 }
 /** polyline points of estimated strength over a history */
@@ -359,29 +384,28 @@ function orderSlots(slots: Slot[], f1: MuscleGroup[], f2: MuscleGroup[]): Slot[]
   const pri = (sl: Slot) => (f1.includes(gOf(sl)) ? 1 : f2.includes(gOf(sl)) ? 2 : 0),
     rank = (p: number) => (p === 1 ? 0 : p === 2 ? 1 : 2);
   // a superset's second exercise rides along right after its partner, whatever the order
-  const rides = (sl: Slot) => !!sl.sup && slots.some((x) => x.role === SUPER[sl.role as string]);
+  const rides = (sl: Slot) => !!sl.sup && slots.some((x) => x.role === supersetPartnerRole(sl));
   return slots
     .filter((sl) => !rides(sl))
     .map((sl, i) => ({...sl, pri: pri(sl), i}))
     .sort(
       (a, b) =>
-        +(gOf(a) === 'neck') - +(gOf(b) === 'neck') ||
+        +(gOf(a) === LAST_IN_WORKOUT_MUSCLE) - +(gOf(b) === LAST_IN_WORKOUT_MUSCLE) ||
         rank(a.pri) - rank(b.pri) ||
         +!!EX[primaryExercise(b)].c - +!!EX[primaryExercise(a)].c ||
         a.i - b.i,
     )
     .flatMap(({i, ...x}) => [
       x,
-      ...slots.filter((y) => rides(y) && SUPER[y.role as string] === x.role).map((y) => ({...y, pri: pri(y)})),
+      ...slots.filter((y) => rides(y) && supersetPartnerRole(y) === x.role).map((y) => ({...y, pri: pri(y)})),
     ]);
 }
-/* Supersets: role -> the role it follows with no rest. Kelso shrugs go straight after the row (same machine when the gym has it).
- The pair is set by role in the plan, so it holds through block rotation and per-gym swaps; it breaks only if a gym drops either one. */
-const SUPER: Record<string, string> = {traps: 'rowH'};
+/** the role a slot is done straight after (program.ts `SUPER`); saved slots hold their role as a plain string */
+const supersetPartnerRole = (sl: Slot): Role | undefined => (sl.role ? SUPER[sl.role as Role] : undefined);
 const supAt = (slots: Slot[], i: number) => {
   const sl = slots[i],
     p = slots[i - 1];
-  return !!p && (sl.role ? SUPER[sl.role] === p.role : !!sl.sup);
+  return !!p && (sl.role ? supersetPartnerRole(sl) === p.role : !!sl.sup);
 };
 // a session's screens: one exercise, or a superset pair [A,B]
 export function pagesOf(s: AnySession): SlotView[][] {
@@ -407,107 +431,25 @@ export function setSeq(pg: {sl: Pick<Slot, 'sets' | 'sides'>}[]): {e: number; k:
     });
   return out;
 }
-/* Exercise selection for auto blocks.
- POOL lists each role's options, best first (machines, cables, supported = stability). REG tags the region or head each biases.
- pickPair() picks one option for the A day and one for the B day so that:
-  - A and B hit different regions/heads (e.g. long + short head), so the week has no redundant movement,
-  - nothing used in the previous block repeats when avoidable (variation between mesocycles, no normalization),
-  - otherwise higher in the list wins. VAR expands an option into a preference list resolved per gym. */
-// Substitutes follow the program's substitution sheet (best first), then other exercises the app has for the same job.
-const VAR: Record<string, string[]> = {
-  pecfly: ['pecfly', 'convpress'],
-  rowTW: ['rowH', 'rowW', 'cableRow'],
-  row90: ['row90', 'row90C'],
-  pushdown: ['pushdown', 'crossExt'],
-  ezPush: ['pushEZs', 'pushEZ'],
-  kelso: ['kelsoH', 'kelsoW', 'smithShrug'],
-  lat: ['latM', 'latDB', 'latC'],
-  latC: ['latC', 'latM', 'latDB'],
-  preach: ['preacher', 'elbowDB', 'cableCurl'],
-  dbcurl: ['dbcurl', 'cableCurl'],
-  curlSL: ['curlS', 'curlL'],
-  preachU: ['preacherU', 'cableCurl'],
-  crunch: ['crunchM', 'crunchC'],
-  frontraise: ['frontraise', 'cableFly', 'incline'],
-  // stable machines first; free-weight versions fill in where a gym lacks them
-  incline: ['incline', 'smithInc', 'inclineDB', 'inclineBB'],
-  convpress: ['convpress', 'cableChest', 'dbBench', 'bbBench'],
-  smithInc: ['smithInc', 'inclineBB', 'inclineDB'],
-  legpress: ['legpress', 'hack', 'plateLP'],
-  legpressM: ['legpressM', 'plateLP', 'hack'],
-  smithSquat: ['hack', 'legpress', 'smithSquat', 'plateLP'],
-};
-const ROLES: Record<'U' | 'L', string[]> = {
-  U: ['chest', 'rowH', 'vert', 'traps', 'side', 'delt2', 'tri', 'bi', 'fore'],
-  L: ['calves', 'quadI', 'hams', 'quadC', 'add', 'abs', 'wrist', 'neck'],
-};
-const POOL: Record<string, string[]> = {
-  chest: ['incline', 'convpress', 'pecfly', 'frontraise', 'smithInc', 'uniPecFly', 'cableFly'],
-  rowH: ['rowTW', 'row90', 'cableRow', 'uniRow'],
-  vert: ['pulldown', 'uniPull'],
-  traps: ['kelso', 'smithShrug'],
-  side: ['lat', 'latC', 'latDB'],
-  delt2: ['revFly', 'shoulderPress', 'cableRear'],
-  tri: ['ohext', 'pushdown', 'crossExt', 'ezPush'],
-  bi: ['preach', 'cableCurl', 'inclineCurl', 'preachU', 'elbowDB', 'dbcurl'],
-  fore: ['revcurl'],
-  calves: ['toepress', 'toepressB'],
-  quadI: ['legext', 'legextU'],
-  hams: ['curlSL', 'curlL'],
-  quadC: ['legpressM', 'legpress', 'smithSquat'],
-  add: ['adduct'],
-  abs: ['crunch', 'crunchC'],
-  wrist: ['wrist'],
-  neck: ['neck'],
-};
-const REG: Record<string, string> = {
-  incline: 'upper',
-  smithInc: 'upper',
-  cableFly: 'upper',
-  convpress: 'mid',
-  pecfly: 'mid',
-  uniPecFly: 'mid',
-  rowTW: 'mid back',
-  cableRow: 'mid back',
-  row90: 'upper back',
-  uniRow: 'lats',
-  pulldown: 'wide',
-  pulldownN: 'neutral',
-  uniPull: 'neutral',
-  revFly: 'rear',
-  cableRear: 'rear',
-  shoulderPress: 'front',
-  frontraise: 'upper',
-  ohext: 'long head',
-  crossExt: 'lateral head',
-  pushdown: 'lateral head',
-  ezPush: 'lateral head',
-  preach: 'short head',
-  preachU: 'short head',
-  elbowDB: 'short head',
-  cableCurl: 'both heads',
-  inclineCurl: 'long head',
-  dbcurl: 'both heads',
-  curlSL: 'lengthened',
-  curlL: 'shortened',
-};
-// role of each exercise, for fill-ins when a gym lacks every listed option
-export const ROLEX: Record<string, string[]> = {},
-  ROLEOF: Record<string, string> = {};
-Object.entries(POOL).forEach(([r, ps]) =>
-  ps
-    .flatMap((v) => VAR[v] || [v])
-    .forEach((e) => {
-      (ROLEX[r] ??= []).includes(e) || ROLEX[r].push(e);
-      ROLEOF[e] ??= r;
-    }),
-);
-ROLEX.chest.push('bbBench', 'dbBench', 'cableChest');
-const optEx = (v: string) => (VAR[v] || [v]).filter((x) => EX[x]);
-function pickPair(r: string, used: Set<string>): [string, string] {
-  const c = POOL[r].filter((v) => optEx(v).length),
-    fresh = (v: string) => !optEx(v).some((x) => used.has(x));
-  let best: [string, string] = [c[0], c[0]],
+/* Exercise selection for generated blocks: the tables and how they combine are in program.ts. */
+/** an option's exercises, best first: a VAR preference list, or the one exercise */
+const optEx = (v: PoolOption): readonly ExerciseId[] =>
+  Object.hasOwn(VAR, v) ? VAR[v as keyof typeof VAR] : [v as ExerciseId];
+const roles = Object.keys(POOL) as Role[];
+// role of each exercise, for fill-ins when a gym lacks every listed option (lookups by saved strings)
+export const ROLEX: Record<string, ExerciseId[]> = {},
+  ROLEOF: Record<string, Role> = {};
+for (const r of roles)
+  for (const e of POOL[r].flatMap(optEx)) {
+    (ROLEX[r] ??= []).includes(e) || ROLEX[r].push(e);
+    ROLEOF[e] ??= r;
+  }
+/** the muscle a role trains (its first option's) */
+const muscleOfRole = (r: Role) => EX[optEx(POOL[r][0])[0]].g;
+function pickPair(r: Role, used: Set<string>): [PoolOption, PoolOption] {
+  const c: readonly PoolOption[] = POOL[r],
+    fresh = (v: PoolOption) => !optEx(v).some((x) => used.has(x));
+  let best: [PoolOption, PoolOption] = [c[0], c[0]],
     bs = -1e9;
   c.forEach((a, i) =>
     c.forEach((b, j) => {
@@ -525,17 +467,18 @@ function pickPair(r: string, used: Set<string>): [string, string] {
   return best;
 }
 /** muscle groups no planned exercise can train with this equipment: every option of every role for them, and its
- same-muscle fill-in, needs something missing (as `dayEx` drops it). A compound leg press, squat or hack squat takes
- the adductor set, so it covers adductors. */
+ same-muscle fill-in, needs something missing (as `dayEx` drops it). A role that takes a dropped role's set (the
+ compound leg press, squat or hack squat takes the adductor set) covers that role's muscle. */
 export function untrainedGroups(equipment: string[]): MuscleGroup[] {
   const G: Equipped = {eq: equipment},
     trained = new Set<MuscleGroup>();
-  for (const [role, options] of Object.entries(POOL))
-    for (const option of options) {
+  for (const role of roles)
+    for (const option of POOL[role]) {
       const preferences = optEx(option);
       if (preferences.some((e) => avail(e, G)) || fillIn(preferences[0], G, new Set())) {
         trained.add(EX[preferences[0]].g);
-        if (role === 'quadC') trained.add('adductors');
+        for (const [dropped, taker] of Object.entries(DROPPED_ROLE_SET_GOES_TO) as [Role, Role][])
+          if (role === taker) trained.add(muscleOfRole(dropped));
       }
     }
   return (Object.keys(MUSC) as MuscleGroup[]).filter((group) => !trained.has(group));
@@ -544,39 +487,35 @@ export function untrainedGroups(equipment: string[]): MuscleGroup[] {
 export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates): Templates {
   const used = new Set<string>();
   Object.values(prev || {}).forEach((d) => d.slots.forEach((sl) => used.add(primaryExercise(sl))));
-  const pairs: Record<string, [string, string]> = {};
-  Object.values(ROLES)
-    .flat()
-    .forEach((r) => (pairs[r] = pickPair(r, used)));
+  const pairs = {} as Record<Role, [PoolOption, PoolOption]>;
+  for (const r of Object.values(ROLES).flat()) pairs[r] = pickPair(r, used);
   const tpl = {} as Templates;
   ORDER.forEach((d) => {
-    const t = TPL[d].type,
-      ab = d[1] === 'A' ? 0 : 1;
-    // generated slots carry no sets or RIR: slotAt() sets them per week
-    const slots = ROLES[t].map((r) => {
-      const v = pairs[r][ab],
-        ex = optEx(v),
-        e = EX[ex[0]];
+    const {name, type, variant} = TEMPLATE_DAYS[d];
+    // generated slots carry no sets, RIR or reps: slotAt() sets them per week and exercise
+    const slots = ROLES[type].map((r) => {
+      const v = pairs[r][variant === 'A' ? 0 : 1],
+        ex = optEx(v);
       return {
-        ex: ex.length > 1 ? ex : ex[0],
+        ex: ex.length > 1 ? [...ex] : ex[0],
         role: r,
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
-        range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
       } as Slot;
     });
-    tpl[d] = {name: TPL[d].name, type: t, slots: orderSlots(slots, f1, f2)};
+    tpl[d] = {name, type, slots: orderSlots(slots, f1, f2)};
   });
   return tpl;
 }
 
-/** warm-up sets before a slot's working sets: 2 (compound) or 1 for the session's first exercise of a muscle, else 0 */
+/** warm-up sets before a slot's working sets: the session's first exercise of a muscle gets some (more for a
+    compound), later ones none */
 export function warmupSets(s: AnySession, i: number): number {
   const views = slotsOf(s),
     at = views.findIndex((x) => x.i === i);
   if (at < 0) return 0;
   const e = EX[views[at].ex];
-  return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? 2 : 1;
+  return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? COMPOUND_WARMUP_SETS : ISOLATION_WARMUP_SETS;
 }
 /** all sets planned in a session */
 export const countSets = (s: AnySession) => slotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);

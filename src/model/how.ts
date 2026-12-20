@@ -1,10 +1,13 @@
-/* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session. */
+/* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session.
+   Every exercise needs its notes (the compiler checks); write them in your own words: the repo is public. */
+import type {ExerciseId} from './catalog.ts';
+
 export interface FormNotes {
   w: string;
   s: string[];
   d: string[];
 }
-export const HOW: Record<string, FormNotes> = {
+const FORM_NOTES = {
   pecfly: {
     w: 'Mid chest · upper chest, front delts',
     s: ['Handles level with mid chest (set seat height)'],
@@ -287,4 +290,6 @@ export const HOW: Record<string, FormNotes> = {
     s: ['Cables at chest height; staggered stance, facing away'],
     d: ['Press until the hands meet', 'Let the elbows travel back to a stretch'],
   },
-};
+} satisfies Record<ExerciseId, FormNotes>;
+/** form notes by exercise id (any saved string: an id an older save holds may have none) */
+export const HOW: Readonly<Record<string, FormNotes>> = FORM_NOTES;

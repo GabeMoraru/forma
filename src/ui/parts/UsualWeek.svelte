@@ -1,6 +1,6 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
-  import {DAYS} from '../../model/data.ts';
+  import {DAYS} from '../../model/catalog.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {DayMode} from '../../model/types.ts';
   import {pill} from '../motion.ts';

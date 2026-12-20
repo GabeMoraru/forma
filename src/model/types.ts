@@ -1,8 +1,11 @@
 /* Domain types. Persisted shapes (Config, Session) keep their saved field names: changing one needs a migration in norm(). */
+import type {EquipmentId} from './catalog.ts';
+import type {ORDER} from './program.ts';
 
 /** A date as local "YYYY-MM-DD". */
 export type DateKey = string;
-export type TemplateId = 'UA' | 'LA' | 'UB' | 'LB';
+/** a workout of the week, in queue order (`ORDER` in program.ts) */
+export type TemplateId = (typeof ORDER)[number];
 export type MuscleGroup =
   | 'chest'
   | 'back'
@@ -20,7 +23,7 @@ export type MuscleGroup =
 /** Loading type, which sets the default weight step. */
 export type Loading = 'stack' | 'cable' | 'plate' | 'db' | 'plateHand' | 'smith' | 'bar';
 /** Equipment requirement: one id, or any one of several. */
-export type Requirement = string | string[];
+export type Requirement = EquipmentId | readonly EquipmentId[];
 
 export interface Exercise {
   /** muscle group */
@@ -37,8 +40,10 @@ export interface Exercise {
   /** unilateral */
   uni?: 1;
   delt?: 'front' | 'side' | 'rear';
-  /** equipment needed (filled from the requirement table in data.ts) */
-  q?: Requirement[];
+  /** a shorter label for lists (the logger keeps the full name) */
+  shortName?: string;
+  /** equipment needed, every entry */
+  q: readonly Requirement[];
 }
 
 export interface Gym {
@@ -65,7 +70,8 @@ export interface Slot {
   sets: number;
   /** RIR target per set */
   rir: number[];
-  range: [number, number];
+  /** saved by older versions only: the rep range now comes from the exercise (`repRangeOf`, slotAt) */
+  range?: [number, number];
   /** sets alternate left/right */
   sides?: 1;
   /** keep/drop still pending */
@@ -83,6 +89,13 @@ export interface Template {
   slots: Slot[];
 }
 export type Templates = Record<TemplateId, Template>;
+
+/** what a generated block is: its weeks and its primary (f1) and secondary (f2) focus muscles */
+export interface BlockShape {
+  weeks: number;
+  f1: MuscleGroup[];
+  f2: MuscleGroup[];
+}
 
 export interface Block {
   id: string;
@@ -164,6 +177,8 @@ export interface Config {
   m4len?: number;
   /** a block's workouts, frozen on its first session */
   frozen?: Record<string, Templates>;
+  /** a generated block's length and focus, frozen with its workouts, so a later rule change never moves a started block */
+  blockShapes?: Record<string, BlockShape>;
   onboarding?: 1;
   /** by Monday: an open week's [target, target after announced skips] (the target only ever drops); once the week has
       ended, final as [target, excused, training days done], so later settings or a changed clock keep its result */
@@ -206,8 +221,8 @@ export interface Prescription {
   feeler?: 1;
 }
 
-/** a slot as slotAt() resolves it: this week's sets and RIR, plus the rest after each set, seconds */
-export type PrescribedSlot = Slot & {rest: number};
+/** a slot as slotAt() resolves it: this week's sets and RIR, its rep range, plus the rest after each set, seconds */
+export type PrescribedSlot = Slot & {range: [number, number]; rest: number};
 /** a workout slot as a session runs it */
 export interface SlotView {
   sl: PrescribedSlot;

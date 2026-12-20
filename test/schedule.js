@@ -2,7 +2,8 @@
 // Loads index.html with its internals exposed and checks plan() against fixed dates.
 import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
-const ORDER = ['UA', 'LA', 'UB', 'LB'];
+import {sessionId} from '../src/model/keys.ts';
+import {ORDER} from '../src/model/program.ts';
 const dateKey = (d) =>
   [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
 // a usual week of lift days (0 = Sunday) at the home gym
@@ -16,9 +17,22 @@ function history(n, last, weekdays) {
     if (weekdays.includes(d.getDay())) dates.unshift(dateKey(d));
   return Object.fromEntries(
     dates.map((date, i) => {
-      const tpl = ORDER[i % 4],
-        id = 's_' + date + '_' + tpl;
-      return [id, {id, tpl, date, gym: 'home', log: {}, done: true, finished: i + 1, blk: 'a1', micro: 1 + (i >> 2)}];
+      const tpl = ORDER[i % ORDER.length],
+        id = sessionId(date, tpl);
+      return [
+        id,
+        {
+          id,
+          tpl,
+          date,
+          gym: 'home',
+          log: {},
+          done: true,
+          finished: i + 1,
+          blk: 'a1',
+          micro: 1 + Math.floor(i / ORDER.length),
+        },
+      ];
     }),
   );
 }

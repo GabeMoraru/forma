@@ -3,7 +3,7 @@
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
-  import {EQALL, MUSC} from '../../model/data.ts';
+  import {EQALL, MUSC} from '../../model/catalog.ts';
   import {untrainedGroups} from '../../model/select.svelte.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';

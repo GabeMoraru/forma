@@ -1,6 +1,6 @@
 <script lang="ts">
   import {fmtL} from '../../lib/format.ts';
-  import {rirLabel} from '../../model/data.ts';
+  import {rirLabel} from '../../model/catalog.ts';
   import {loggedSets} from '../../model/store.svelte.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
   import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';

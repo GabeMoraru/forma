@@ -4,7 +4,7 @@
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {pulse} from '../motion.ts';
-  import {EQALL} from '../../model/data.ts';
+  import {EQALL} from '../../model/catalog.ts';
   import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import {onWeb} from '../../services/cloud.svelte.ts';
   import Contours from '../Contours.svelte';

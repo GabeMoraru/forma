@@ -6,7 +6,7 @@
   import {add, nice, pd} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
-  import {TPL} from '../../model/data.ts';
+  import {TPL} from '../../model/legacy.ts';
   import {toggleDay} from '../../model/schedule.svelte.ts';
   import {dayMode, doneList, gymIcon, gymName, liveSession, saveCfg, store} from '../../model/store.svelte.ts';
   import type {DateKey, PlannedSession, Session} from '../../model/types.ts';

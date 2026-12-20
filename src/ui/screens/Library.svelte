@@ -4,7 +4,7 @@
   import {shortDate} from '../../lib/dates.ts';
   import {fmtL} from '../../lib/format.ts';
   import {animate} from '../../lib/motion.ts';
-  import {EX, MUSC} from '../../model/data.ts';
+  import {EX, MUSC} from '../../model/catalog.ts';
   import {sparkPts, stations, strength, type HistoryEntry} from '../../model/select.svelte.ts';
   import type {MuscleGroup} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
+import {logKey, sessionId} from '../src/model/keys.ts';
+import {ORDER} from '../src/model/program.ts';
 
 const days = (lift) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: 'home', s: lift.includes(d) ? 'pref' : 'rest'}));
 const cfg = (extra = {}) => ({
@@ -20,15 +22,14 @@ const cfg = (extra = {}) => ({
   eqv: 2,
   ...extra,
 });
-const ORDER = ['UA', 'LA', 'UB', 'LB'];
 // finished sessions on these dates, two sets each (the first date's first set had its rest skipped)
 const sessions = (dates) =>
   Object.fromEntries(
     dates.map((date, n) => {
-      const tpl = ORDER[n % 4],
-        id = 's_' + date + '_' + tpl,
+      const tpl = ORDER[n % ORDER.length],
+        id = sessionId(date, tpl),
         set = {load: 50, reps: 5, rir: 1, ts: n * 1000};
-      const log = {[tpl + ':0']: [n ? set : {...set, restSkipped: 1}, set]};
+      const log = {[logKey(tpl, 0)]: [n ? set : {...set, restSkipped: 1}, set]};
       return [id, {id, tpl, date, gym: 'home', log, done: true, started: 1, finished: 2 + n, blk: 'a1', micro: 1}];
     }),
   );
@@ -42,6 +43,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     p.on('pageerror', (e) => errors.push(e.message));
     await p.clock.setFixedTime(new Date('2027-01-20T12:00:00'));
     await open(p);
+    const XP = await p.evaluate(() => T.POINTS);
     const seed = (c, dates) =>
       p.evaluate(
         ([c, s]) => {
@@ -62,9 +64,12 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     ]);
     const lines = (id) => p.evaluate((id) => T.sessionPoints(id).lines.map((x) => x.label + ' ' + x.xp), id);
     const first = await lines('s_2027-01-04_UA');
-    assert(first.includes('1 set 10') && first.includes('1 set, rest skipped 5'), 'a skipped rest earns 5: ' + first);
-    assert(first.includes('Finished 50'));
-    assert((await lines('s_2027-01-08_LB')).includes('Week target 100'), 'the 4th workout reaches the target');
+    assert(
+      first.includes('1 set ' + XP.set) && first.includes('1 set, rest skipped ' + XP.setRestSkipped),
+      'a skipped rest earns less: ' + first,
+    );
+    assert(first.includes('Finished ' + XP.finish));
+    assert((await lines('s_2027-01-08_LB')).includes('Week target ' + XP.week), 'the 4th workout reaches the target');
     assert(
       (await lines('s_2027-01-18_LB')).some((x) => x.startsWith('Streak ×1.1')),
       'a week after one on target earns +10%',
@@ -171,7 +176,10 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     // training days count, not workouts: two on one day are one day, and only the first pays for finishing
     await seed(cfg(), ['2027-01-04', '2027-01-04']);
     assert.equal((await weeks())[0][3], 1, 'one training day');
-    assert(!(await lines('s_2027-01-04_LA')).includes('Finished 50'), 'a second workout that day earns its sets only');
+    assert(
+      !(await lines('s_2027-01-04_LA')).includes('Finished ' + XP.finish),
+      'a second workout that day earns its sets only',
+    );
 
     // one announced skip a week is forgiven, not two
     // (a workout the Friday before, so the whole week counts)
@@ -303,19 +311,22 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
 
     // a unilateral exercise's Left and Right are one set
     const unilateral = await p.evaluate(() => {
-      for (const tpl of ['UA', 'LA', 'UB', 'LB']) {
+      for (const tpl of T.ORDER) {
         const x = {id: 'uni', tpl, date: '2027-01-18', gym: 'home', log: {}, done: true, started: 1, finished: 2};
         Object.assign(x, {blk: 'a1', micro: 1, unilateralSetsPerSide: 1});
         const i = T.slotsOf(x).find(({sl}) => sl.sides)?.i;
         if (i === undefined) continue;
         const set = {load: 20, reps: 10, rir: 1};
-        x.log[tpl + ':' + i] = [set, set, set, {...set, restSkipped: 1}];
+        x.log[T.logKey(tpl, i)] = [set, set, set, {...set, restSkipped: 1}];
         T.store.sess = {uni: x};
         return T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
       }
     });
     assert(unilateral, 'a workout with a unilateral exercise');
-    assert(unilateral.includes('1 set 10') && unilateral.includes('1 set, rest skipped 5'), String(unilateral));
+    assert(
+      unilateral.includes('1 set ' + XP.set) && unilateral.includes('1 set, rest skipped ' + XP.setRestSkipped),
+      String(unilateral),
+    );
 
     // Progress shows the bonus this week's workouts earn (a week on target raises next week's)
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);

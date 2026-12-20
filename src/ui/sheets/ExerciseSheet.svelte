@@ -1,6 +1,6 @@
 <script lang="ts">
   import {shortDate} from '../../lib/dates.ts';
-  import {EX} from '../../model/data.ts';
+  import {EX} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {exHistory} from '../../model/select.svelte.ts';
   import {gymIcon, gymName, gyms, isVisit} from '../../model/store.svelte.ts';

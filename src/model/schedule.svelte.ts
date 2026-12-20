@@ -1,10 +1,10 @@
 /* The planner: which permitted days the next workouts land on. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow, monday} from '../lib/dates.ts';
-import {ORDER} from './data.ts';
+import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK, ORDER} from './program.ts';
 import {blockEnd, blocks, microNo, preview} from './plan.svelte.ts';
 import {slotsOf} from './select.svelte.ts';
-import {dayMode, doneList, gymFor, liveSession, nextTpl, store} from './store.svelte.ts';
+import {doneList, gymFor, isLiftDay, liveSession, nextTpl, store} from './store.svelte.ts';
 import type {DateKey, PlannedSession, Session, TemplateId} from './types.ts';
 
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
@@ -14,7 +14,7 @@ function allowed(d: DateKey) {
   return !blocked(d) || !!store.cfg.on[d];
 }
 /** calendar tap: workout -> no lift (that date only, workouts shift) -> auto (planner decides); a plain rest day -> forced
- * workout. Returns false when that forced workout cannot fit (it would make 3 days in a row): the date stays as it was. */
+ * workout. Returns false when that forced workout cannot fit (it would break MAX_TRAINING_DAYS_IN_A_ROW): the date stays as it was. */
 export function toggleDay(d: DateKey, shown: 'workout' | 'off' | 'rest'): boolean {
   const c = store.cfg,
     wasForced = c.on[d];
@@ -30,9 +30,7 @@ export function toggleDay(d: DateKey, shown: 'workout' | 'off' | 'rest'): boolea
     }
   }
   return true;
-} // a forced date that cannot fit (3rd in a row) shows as rest: a tap clears it
-/** rest days between mesocycles */
-export const DEAD = 7;
+} // a forced date that cannot fit (past the in-a-row limit) shows as rest: a tap clears it
 
 /** how far ahead the planner looks for a workout's day (a long holiday or a one-day week can leave weeks empty) */
 const SEARCH_DAYS = 366;
@@ -69,35 +67,34 @@ function computePlan(n: number): (Session | PlannedSession)[] {
         .filter((b) => b.gen)
         .map((b) => b.start),
     );
-  const lift = (e: DateKey) => dayMode(e) === 'pref' || !!store.cfg.on[e];
   const micro = microNo(),
     hasExercisesCache = new Map<string, boolean>();
   for (let k = out.length; k < n; k++) {
     let best: DateKey | null = null;
     if (starts.has(nd + k)) {
       const last = k ? out[k - 1].date : doneList().at(-1)?.date;
-      if (last && cur < add(last, DEAD + 1)) cur = add(last, DEAD + 1);
+      if (last && cur < add(last, DELOAD_DAYS + 1)) cur = add(last, DELOAD_DAYS + 1);
     }
     // the block's last workout: the dead week follows it, so forced dates in that week are never trained
     const lastOfBlock = starts.has(nd + k + 1);
     for (let j = 0; j < SEARCH_DAYS; j++) {
       const d = add(cur, j);
-      if (!allowed(d) || trained.has(d) || !lift(d)) continue;
-      const forced = !!store.cfg.on[d]; // a forced date ignores the 4-a-week limit, never the 2-in-a-row one
+      if (!allowed(d) || trained.has(d) || !isLiftDay(d)) continue;
+      const forced = !!store.cfg.on[d]; // a forced date ignores the days-a-week limit, never the in-a-row one
       // forced dates still ahead (earlier unplaced ones could not be placed) count as workouts, so others shift around them
       const ahead = (x: DateKey) =>
-        x > d && !!store.cfg.on[x] && allowed(x) && !trained.has(x) && !(lastOfBlock && x <= add(d, DEAD));
+        x > d && !!store.cfg.on[x] && allowed(x) && !trained.has(x) && !(lastOfBlock && x <= add(d, DELOAD_DAYS));
       let before = 0;
-      while (before < 2 && trained.has(add(d, -before - 1))) before++;
+      while (before < MAX_TRAINING_DAYS_IN_A_ROW && trained.has(add(d, -before - 1))) before++;
       let after = 0;
-      while (after < 2 && ahead(add(d, after + 1))) after++;
-      if (before + after >= 2) continue;
+      while (after < MAX_TRAINING_DAYS_IN_A_ROW && ahead(add(d, after + 1))) after++;
+      if (before + after >= MAX_TRAINING_DAYS_IN_A_ROW) continue;
       if (!forced) {
         const m = monday(d),
           week = [0, 1, 2, 3, 4, 5, 6].map((i) => add(m, i));
         // training days, not workouts: a second workout on one day leaves the week's other days open
         const days = (doneDaysByWeek.get(m)?.size ?? 0) + (plannedCountByWeek.get(m) ?? 0) + week.filter(ahead).length;
-        if (days >= 4) continue;
+        if (days >= MAX_TRAINING_DAYS_PER_WEEK) continue;
       }
       best = d; // earliest valid day wins
       break;

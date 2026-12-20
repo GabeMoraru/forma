@@ -1,7 +1,7 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {EX} from '../../model/data.ts';
+  import {EX} from '../../model/catalog.ts';
   import {stepOf} from '../../model/select.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
   import {DEMO} from '../demo/form.ts';

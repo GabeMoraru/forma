@@ -1,6 +1,6 @@
 <script lang="ts">
   import {goTo} from '../../app/navigation.ts';
-  import {EQALL} from '../../model/data.ts';
+  import {EQALL} from '../../model/catalog.ts';
   import {gyms, store} from '../../model/store.svelte.ts';
   import {account, webAuth} from '../../services/cloud.svelte.ts';
   import Icon from '../Icon.svelte';

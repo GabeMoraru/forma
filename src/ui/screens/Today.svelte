@@ -7,7 +7,9 @@
   import {today} from '../../lib/clock.svelte.ts';
   import {dow, monday, nice, pd} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {DAYS, ORDER, TPL} from '../../model/data.ts';
+  import {DAYS} from '../../model/catalog.ts';
+  import {ORDER} from '../../model/program.ts';
+  import {TPL} from '../../model/legacy.ts';
   import {blockOf, preview, templatesOf} from '../../model/plan.svelte.ts';
   import {plan} from '../../model/schedule.svelte.ts';
   import {countSets, slotsOf} from '../../model/select.svelte.ts';

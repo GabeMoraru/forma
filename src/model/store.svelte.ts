@@ -2,7 +2,9 @@
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
-import {MYDAYS, MYGYMS, ORDER} from './data.ts';
+import {generatedBlockIndex, logKey} from './keys.ts';
+import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
+import {blockShapeV1, ORDER} from './program.ts';
 import type {AppData, Config, DateKey, Gym, Session, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
@@ -71,7 +73,17 @@ export function norm(saved: Partial<Config>): Config {
   for (const d in c.rec || {}) c.skip[d] = 1;
   delete c.rec;
   delete c.fri;
+  backfillBlockShapes(c);
   return c;
+}
+/* Blocks frozen before block shapes were saved: their shape as the rules then made it (BLOCK_SHAPE_RULES_V1, never the
+   live rules, which may have changed since). */
+function backfillBlockShapes(c: Config) {
+  for (const id of Object.keys(c.frozen || {})) {
+    const index = generatedBlockIndex(id);
+    if (index === null || c.blockShapes?.[id]) continue;
+    c.blockShapes = {...c.blockShapes, [id]: blockShapeV1(index)};
+  }
 }
 
 export function saveLocal(): boolean {
@@ -249,7 +261,7 @@ export const saveSess = (id: string) => save(id);
 
 /* ---------- gyms and days ---------- */
 export const gyms = (): Gym[] => store.cfg.gyms || [];
-// a one-off visit to another gym is stored per date ('x_'+date) with its own equipment; its sets never feed your gyms' history
+// a one-off visit to another gym is stored per date (keys.ts `visitGymId`) with its own equipment; its sets never feed your gyms' history
 export const gymById = (id: string | null | undefined): Gym | undefined =>
   id ? gyms().find((g) => g.id === id) || store.cfg.visits?.[id] : undefined;
 export const isVisit = (id: string | null | undefined) => !!id && !!store.cfg.visits?.[id];
@@ -261,13 +273,10 @@ export const gymFor = (d: DateKey): string => {
   return gymById(g) ? (g as string) : gyms()[0]?.id;
 };
 export const dayMode = (d: DateKey) => (store.cfg.days?.[dow(d)]?.s === 'pref' ? 'pref' : 'rest');
+/** a day the plan trains on: a Lift day of the usual week, or a forced one */
+export const isLiftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
 
 /* ---------- sessions ---------- */
-// sessions done before the app (no logs; they only set the queue and the rest-day rule)
-const SEED: Session[] = [
-  {id: 'th1', tpl: 'UA', date: '2026-12-15', gym: 'work', done: true, log: {}, blk: 'm4', micro: 9},
-  {id: 'th2', tpl: 'LA', date: '2026-12-16', gym: 'work', done: true, log: {}, blk: 'm4', micro: 9},
-];
 const finished = $derived(
   [...(store.cfg.legacy ? SEED : []), ...Object.values(store.sess)]
     .filter((s) => s.done)
@@ -282,10 +291,10 @@ export const doneList = (): Session[] => finished;
 export const trainedOn = (d: DateKey) => doneList().some((s) => s.date === d);
 export function nextTpl(): TemplateId {
   const d = doneList();
-  if (!d.length) return 'UA';
-  return ORDER[(ORDER.indexOf(d[d.length - 1].tpl) + 1) % 4];
+  if (!d.length) return ORDER[0];
+  return ORDER[(ORDER.indexOf(d[d.length - 1].tpl) + 1) % ORDER.length];
 }
-export const loggedSets = (s: Session, i: number) => (s.log[s.tpl + ':' + i] || []).filter(Boolean).length;
+export const loggedSets = (s: Session, i: number) => (s.log[logKey(s.tpl, i)] || []).filter(Boolean).length;
 export const totalLogged = (s: Pick<Session, 'log'>) => Object.values(s.log).flat().filter(Boolean).length;
 /** How long a finished workout took, in minutes (null when unknown): from the start to the finish, but a workout left
     open (carried into the next day) counts from shortly before its first logged set to shortly after its last. */

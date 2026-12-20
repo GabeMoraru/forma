@@ -1,49 +1,73 @@
-/* Training blocks (mesocycles), their phases, and each workout slot's sets and per-set RIR. */
+/* Training blocks (mesocycles), their phases, and each workout slot's sets and per-set RIR. The rules: program.ts. */
 import {add} from '../lib/dates.ts';
-import {EX, LADDER, M4} from './data.ts';
-import {DEAD, plan} from './schedule.svelte.ts';
+import {EX} from './catalog.ts';
+import {generatedBlockId} from './keys.ts';
+import {M4} from './legacy.ts';
+import {
+  ACCESSORY_MUSCLES,
+  ALL_MUSCLES_MAX_SETS_FROM,
+  BLOCK_WEEKS,
+  BLOCKS_PLANNED_AHEAD,
+  DELOAD_DAYS,
+  DROPPED_ROLE_SET_GOES_TO,
+  EASY_WEEK_RIR,
+  EASY_WEEKS,
+  FIRST_OF_SEVERAL_SETS_MIN_RIR,
+  FREE_WEIGHT_COMPOUND_MIN_RIR,
+  FREE_WEIGHT_LOADINGS,
+  LONG_REST_EXERCISES,
+  LONG_REST_SECONDS,
+  MAX_SETS_PER_EXERCISE,
+  MIN_SETS_PER_EXERCISE,
+  REP_RANGE_DEFAULT,
+  repRangeOf,
+  REST_SECONDS,
+  RIR_LADDER,
+  ROTATION,
+  blockShapeV1,
+  SECONDARY_FOCUS_MAX_SETS_FROM,
+  SESSIONS_PER_WEEK,
+  UNILATERAL_REST_SECONDS,
+  type Role,
+} from './program.ts';
+import {plan} from './schedule.svelte.ts';
 import {autoTpl, exAt, primaryExercise} from './select.svelte.ts';
 import {doneList, store} from './store.svelte.ts';
-import type {Block, DateKey, MuscleGroup, PlannedSession, PrescribedSlot, Session, Slot, Templates} from './types.ts';
+import type {Block, BlockShape, DateKey, PlannedSession, PrescribedSlot, Session, Slot, Templates} from './types.ts';
 
-// auto plan: each block has an upper and a lower focus, primary (f1) and secondary (f2). Muscles without focus in one
-// block get it in the next, so over three blocks each is primary once. Accessory muscles are never a focus.
-// 12 micros = easy week + 11 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
-const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
-  {f1: ['chest', 'back', 'quads'], f2: ['delts', 'triceps', 'hams']},
-  {f1: ['delts', 'traps', 'hams'], f2: ['chest', 'biceps', 'calves']},
-  {f1: ['triceps', 'biceps', 'calves'], f2: ['back', 'traps', 'quads']},
-];
-const ACCESSORY: MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
-// free-weight compounds stop at 0-1 RIR: failure there costs too much fatigue. Machines and isolations may reach 0.
-const FREE_WEIGHT = ['bar', 'db', 'smith'];
-const AHEAD = 3;
-/** weeks in a generated block: an easy week, then build weeks */
-export const LEN = 12;
+/** a generated block's shape under the current rules (a started block keeps the one saved in cfg.blockShapes) */
+const currentBlockShape = (index: number): BlockShape => ({weeks: BLOCK_WEEKS, ...ROTATION[index % ROTATION.length]});
+/** the k-th generated block's shape: saved when it started, else the current rules. A started block whose shape isn't
+    here yet (norm() backfills it, but an account copy merged per top-level key can bring frozen without it) started
+    under the old rules. */
+const blockShapeAt = (index: number): BlockShape => {
+  const id = generatedBlockId(index);
+  return store.cfg.blockShapes?.[id] ?? (store.cfg.frozen?.[id] ? blockShapeV1(index) : currentBlockShape(index));
+};
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;
   const m4 = {...M4, len: store.cfg.m4len || M4.len};
   const out: Block[] = legacy ? [m4] : [];
-  let start = legacy ? (m4.len - m4.startMicro + 1) * 4 : 0;
+  let start = legacy ? (m4.len - m4.startMicro + 1) * SESSIONS_PER_WEEK : 0;
   const done = doneList().length;
   for (let k = 0; k < 40; k++) {
-    const r = ROTATION[k % ROTATION.length],
-      id = 'a' + (k + 1);
-    const tpl: Templates = store.cfg.frozen?.[id] || autoTpl(r.f1, r.f2, out.at(-1)?.tpl);
+    const shape = blockShapeAt(k),
+      id = generatedBlockId(k);
+    const tpl: Templates = store.cfg.frozen?.[id] || autoTpl(shape.f1, shape.f2, out.at(-1)?.tpl);
     out.push({
       id,
       name: 'Block ' + ((legacy ? 5 : 1) + k),
       gen: 1,
-      len: LEN,
-      f1: r.f1,
-      f2: r.f2,
+      len: shape.weeks,
+      f1: shape.f1,
+      f2: shape.f2,
       start,
       startMicro: 1,
       tpl,
     });
-    if (start > done && out.filter((b) => b.start > done).length >= AHEAD) break;
-    start += LEN * 4;
+    if (start > done && out.filter((b) => b.start > done).length >= BLOCKS_PLANNED_AHEAD) break;
+    start += shape.weeks * SESSIONS_PER_WEEK;
   }
   return out;
 }
@@ -61,54 +85,66 @@ export function blockAt(n: number): Block {
 export const curBlock = () => blockAt(doneList().length);
 export const blockOf = (s: {blk?: string}) => blocks().find((b) => b.id === s.blk) || blocks()[0];
 export const templatesOf = (s: {blk?: string}) => blockOf(s).tpl;
-export const microOf = (b: Block, n: number) => (b.startMicro || 1) + Math.floor((n - b.start) / 4);
+export const microOf = (b: Block, n: number) => (b.startMicro || 1) + Math.floor((n - b.start) / SESSIONS_PER_WEEK);
 export const microNo = () => microOf(curBlock(), doneList().length);
 /** the last session number in a block */
-export const blockEnd = (b: Block) => b.start + (b.len - b.startMicro + 1) * 4 - 1;
+export const blockEnd = (b: Block) => b.start + (b.len - b.startMicro + 1) * SESSIONS_PER_WEEK - 1;
+/** Freezes a generated block on its first session: its workouts (cfg.frozen, which session logs index into) and its
+    shape (cfg.blockShapes), so later rule changes leave it as it started. True if anything new was frozen. */
+export function freezeBlock(b: Block): boolean {
+  if (!b.gen) return false;
+  let changed = false;
+  if (!store.cfg.frozen?.[b.id]) {
+    store.cfg.frozen = {...store.cfg.frozen, [b.id]: b.tpl};
+    changed = true;
+  }
+  if (!store.cfg.blockShapes?.[b.id]) {
+    if (!b.f1 || !b.f2) throw new Error('generated block ' + b.id + ' has no focus');
+    store.cfg.blockShapes = {...store.cfg.blockShapes, [b.id]: {weeks: b.len, f1: [...b.f1], f2: [...b.f2]}};
+    changed = true;
+  }
+  return changed;
+}
 
 /* generated blocks: sets + per-set RIR from microcycle */
 export interface Phase {
-  /** easy first week */
+  /** an easy week (the block's first `EASY_WEEKS`) */
   acc?: 1;
   /** progress through the build weeks, 0..1 */
   p?: number;
 }
 export function phase(b: Block, m: number): Phase {
-  if (m <= 1) return {acc: 1};
-  return {p: b.len > 2 ? Math.min(1, (m - 2) / (b.len - 2)) : 1};
+  if (m <= EASY_WEEKS) return {acc: 1};
+  const firstBuildWeek = EASY_WEEKS + 1;
+  return {p: b.len > firstBuildWeek ? Math.min(1, (m - firstBuildWeek) / (b.len - firstBuildWeek)) : 1};
 }
 function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
   const ph = phase(b, m),
     p = ph.p ?? 0,
     e = EX[ex],
     focus = b.f1?.includes(e.g) ? 1 : b.f2?.includes(e.g) ? 2 : 0;
-  // an exercise does 1 or 2 sets a day: primary focus gets 2 from the first build week, secondary from 40% of the
-  // block, the rest for its last quarter; accessories stay at 1
+  // primary focus gets the most sets from the first build week, secondary from part way, the rest near the end;
+  // accessories stay at the least
+  const reachedMaxSets =
+    focus === 1 || (focus === 2 && p >= SECONDARY_FOCUS_MAX_SETS_FROM) || p >= ALL_MUSCLES_MAX_SETS_FROM;
   const n =
-    ph.acc || ACCESSORY.includes(e.g)
-      ? 1
-      : Math.min(2, extra + (focus === 1 || (focus === 2 && p >= 0.4) || p >= 0.75 ? 2 : 1));
-  const capped = e.c && FREE_WEIGHT.includes(e.eq);
+    ph.acc || ACCESSORY_MUSCLES.includes(e.g)
+      ? MIN_SETS_PER_EXERCISE
+      : Math.min(MAX_SETS_PER_EXERCISE, extra + (reachedMaxSets ? MAX_SETS_PER_EXERCISE : MIN_SETS_PER_EXERCISE));
+  const capped = e.c && FREE_WEIGHT_LOADINGS.includes(e.eq);
+  // the last set walks down the ladder from its second step to its last over the build weeks; earlier sets a step behind
+  const lastStep = RIR_LADDER.length - 1;
   const rir = [...Array(n)].map((_, k) => {
-    if (ph.acc) return 2;
-    const top = 1 + Math.round(p * 3);
-    let v = LADDER[Math.max(0, top - Math.min(1, n - 1 - k))];
-    if (k === 0 && n > 1) v = Math.max(v, 1);
-    return capped ? Math.max(v, 0.5) : v;
+    if (ph.acc) return EASY_WEEK_RIR;
+    const top = 1 + Math.round(p * (lastStep - 1));
+    let v = RIR_LADDER[Math.max(0, top - Math.min(1, n - 1 - k))];
+    if (k === 0 && n > 1) v = Math.max(v, FIRST_OF_SEVERAL_SETS_MIN_RIR);
+    return capped ? Math.max(v, FREE_WEIGHT_COMPOUND_MIN_RIR) : v;
   });
   return {n, rir};
 }
-// reps: 4-6 for everything except neck and core, which stay at 8-12 (never that heavy)
-export const REPS = (ex: string | null | undefined): [number, number] | null =>
-  !ex || !EX[ex] ? null : EX[ex].g === 'neck' || EX[ex].g === 'abs' ? [8, 12] : [4, 6];
-// rest after a set: leg presses and the hack squat (the most demanding lifts) 5 min, unilateral work 1 min
-// (also between its two sides), everything else 2:30
-const LONG_REST_EXERCISES = new Set(['legpress', 'legpressM', 'plateLP', 'hack']);
-export const LONG_REST_SECONDS = 300,
-  UNILATERAL_REST_SECONDS = 60,
-  REST_SECONDS = 150;
 const restAfter = (ex: string | null | undefined, sides: Slot['sides']) =>
-  ex && LONG_REST_EXERCISES.has(ex)
+  ex && (LONG_REST_EXERCISES as readonly string[]).includes(ex)
     ? LONG_REST_SECONDS
     : sides || (ex && EX[ex]?.uni)
       ? UNILATERAL_REST_SECONDS
@@ -118,8 +154,9 @@ export function slotAt(s: Session | PlannedSession, i: number): PrescribedSlot {
   const sl = baseSlot(s, i);
   if (!sl) return sl;
   const ex = exAt(s, i),
-    r = REPS(ex);
-  return {...sl, rest: restAfter(ex, sl.sides), ...(r && {range: r})};
+    known = ex ? EX[ex] : undefined;
+  // a slot with no exercise at this gym is never shown; it still gets a range so every prescribed slot has one
+  return {...sl, rest: restAfter(ex, sl.sides), range: known ? repRangeOf(known.g) : (sl.range ?? REP_RANGE_DEFAULT)};
 }
 /** A planned workout, or one started since unilateral sets count per side. Older workouts keep the one set a side
     they were logged with. */
@@ -137,9 +174,11 @@ function baseSlot(s: Session | PlannedSession, i: number): Slot {
   let {sets, rir} = sl;
   if (b.gen) {
     const slots = b.tpl[s.tpl].slots,
-      // no adductor machine: the leg press takes its set instead
-      noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
-    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +noAdductor));
+      // a role the gym can't fill hands its set to another (no adductor machine: the leg press takes it)
+      takesDroppedSet = slots.some(
+        (x, j) => !!x.role && !!sl.role && DROPPED_ROLE_SET_GOES_TO[x.role as Role] === sl.role && !exAt(s, j),
+      );
+    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +takesDroppedSet));
   }
   return perSide ? {...sl, sides: 1, sets: sets * 2, rir: rir.flatMap((v) => [v, v])} : b.gen ? {...sl, sets, rir} : sl;
 }
@@ -160,7 +199,7 @@ export function timeline(): TimelineEntry[] {
   const at = (i: number): DateKey | undefined => (i < d.length ? d[i].date : p[i - d.length]?.date);
   return bl.map((b, i) => {
     const end = at(blockEnd(b));
-    return {b, a: at(b.start), z: end, dead: i < bl.length - 1 && end ? [add(end, 1), add(end, DEAD)] : null};
+    return {b, a: at(b.start), z: end, dead: i < bl.length - 1 && end ? [add(end, 1), add(end, DELOAD_DAYS)] : null};
   });
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type {Snippet} from 'svelte';
-  import {EX} from '../../model/data.ts';
+  import {EX} from '../../model/catalog.ts';
   import type {SlotView} from '../../model/types.ts';
   import Muscle from '../demo/Muscle.svelte';
   import {pill} from '../motion.ts';
