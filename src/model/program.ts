@@ -144,7 +144,7 @@ export const POOL = {
   side: ['lat', 'latC', 'latDB'],
   delt2: ['revFly', 'shoulderPress', 'cableRear'],
   tri: ['ohext', 'pushdown', 'crossExt', 'ezPush'],
-  bi: ['preach', 'cableCurl', 'inclineCurl', 'preachU', 'elbowDB', 'dbcurl'],
+  bi: ['preach', 'cableCurl', 'inclineCurl', 'preachU', 'elbowDB', 'dbcurl', 'hammerDB'],
   fore: ['revcurl'],
   calves: ['toepress', 'toepressB'],
   quadI: ['legext', 'legextU'],
@@ -184,6 +184,7 @@ export const REG: Partial<Record<PoolOption, string>> = {
   cableCurl: 'both heads',
   inclineCurl: 'long head',
   dbcurl: 'both heads',
+  hammerDB: 'brachialis',
   curlSL: 'lengthened',
   curlL: 'shortened',
 };
