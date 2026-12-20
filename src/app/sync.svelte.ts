@@ -18,7 +18,7 @@ import {
 } from '../model/store.svelte.ts';
 import type {Config, Session} from '../model/types.ts';
 import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
-import {WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
+import {SYNC_FAILED_MESSAGE, WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
 import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
@@ -55,12 +55,21 @@ export async function startSync() {
   ui.booting = !known;
   // the open workout comes back with the device copy, not a sync later
   if (known) ready();
-  await connect();
+  await connectOrReport();
 }
 
 // a device with nothing to show keeps the logo until the account's data comes: the setup screen would start over
 // and overwrite the account's setup
 const notConnectedMessage = () => (ui.booting ? WAITING_FOR_CONNECTION_MESSAGE : WORKING_FROM_DEVICE_MESSAGE);
+
+/** connect(), with a failure other than Firebase not loading (a bug) told, not lost: otherwise the logo would stay with
+    no word why. Not tried again: the same bug would fail the same way. */
+function connectOrReport(): Promise<void> {
+  return connect().catch((error: unknown) => {
+    console.error('Sync could not start', error);
+    toast(SYNC_FAILED_MESSAGE);
+  });
+}
 
 async function connect() {
   let docs: AccountDocs | null;
@@ -80,7 +89,7 @@ async function connect() {
     if (!(error instanceof BackendUnavailable)) throw error;
     // saves wait on the device, sign-in is tried again
     toast(notConnectedMessage());
-    retryWhenBack(connect, 30000);
+    retryWhenBack(connectOrReport, 30000);
     return;
   }
   if (!docs) {
@@ -108,6 +117,8 @@ function watchAccount(docs: AccountDocs) {
   const timer = setTimeout(() => toast(notConnectedMessage()), 10000);
   // each document's JSON as last taken in: a snapshot repeats every document, most of them unchanged
   const lastTaken: Record<string, string> = {};
+  // the account's cfg is there but unreadable: nothing may be saved over it, so the app keeps waiting for a good one
+  let cfgUnreadable = false;
   let failures = 0;
   const watch = () =>
     docs.watch(
@@ -127,8 +138,13 @@ function watchAccount(docs: AccountDocs) {
           if (parsed === undefined) {
             // unreadable: told once (until it changes), and the rest of the snapshot still comes in
             lastTaken[id] = json;
+            if (id === 'cfg') {
+              cfgUnreadable = true;
+              toast(notConnectedMessage());
+            }
             continue;
           }
+          if (id === 'cfg') cfgUnreadable = false;
           // only what changed is replaced, so an echo of our own save redraws nothing
           if (id === 'cfg') changed = applyAccountCfg(norm(parsed as Partial<Config>)) || changed;
           else {
@@ -141,6 +157,9 @@ function watchAccount(docs: AccountDocs) {
           lastTaken[id] = json;
         }
         if (changed) saveLocal();
+        if (!hasCfg) cfgUnreadable = false;
+        // with no readable cfg from the account, a setup here (or held settings) would overwrite the account's
+        if (cfgUnreadable) return;
         if (!fromCache && !ui.serverData) {
           ui.serverData = true;
           releaseCfg();

@@ -5,7 +5,8 @@
   import {flip} from 'svelte/animate';
   import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
   import {
-    checkFriendNews,
+    checkCheers,
+    checkRequests,
     cheerName,
     cheers,
     friends,
@@ -35,7 +36,9 @@
 
   function load() {
     loadFriends();
-    checkFriendNews().then(markCheersSeen);
+    // cheers are marked seen as soon as they are in, not after the requests' slower reads
+    checkCheers().then(markCheersSeen);
+    checkRequests();
   }
   onMount(() => {
     // opening Friends answers the "Train with friends" card on Today
@@ -51,7 +54,7 @@
   // you and your friends, by XP this week; you are "You" until you pick a username
   const board = $derived(
     [
-      {uid: '', name: myHandle() || 'You', profile: sharedProfile(), me: true},
+      {uid: '', name: myHandle() || 'You', profile: sharedProfile(), profileUnreadable: false, me: true},
       ...friends.list.map((f) => ({...f, me: false})),
     ]
       .map((entry) => ({...entry, xp: entry.me ? (entry.profile?.weekXp ?? 0) : weekXpOf(entry.profile)}))
@@ -70,7 +73,9 @@
         ? `Level ${entry.profile.level}` + (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')
         : entry.me
           ? ''
-          : 'Not sharing right now'}
+          : entry.profileUnreadable
+            ? 'Couldn’t load'
+            : 'Not sharing right now'}
     </small>
   </span>
   <b class="weekXp" use:pulse={entry.xp}>{entry.xp.toLocaleString()}<small>XP</small></b>

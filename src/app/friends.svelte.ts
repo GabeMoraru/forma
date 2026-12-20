@@ -136,8 +136,10 @@ export async function setSharing(on: boolean): Promise<boolean> {
 export interface FriendView {
   uid: string;
   name: string;
-  /** null: not sharing right now */
+  /** null: not sharing right now (or not read: profileUnreadable) */
   profile: SharedProfile | null;
+  /** their profile could not be read (no connection): no word on their sharing */
+  profileUnreadable: boolean;
 }
 export const friends = $state({list: [] as FriendView[], loaded: false, loading: false, failed: false});
 // the lists belong to one account
@@ -174,10 +176,16 @@ export async function loadFriends() {
   friends.loading = true;
   try {
     const list = await social.listFriends();
+    // each friend on their own: one profile that can't be read leaves the rest of the board
     friends.list = await Promise.all(
-      list.map(async (f) => {
-        const p = await social.readProfile(f.uid);
-        return {uid: f.uid, name: await friendName(f, p), profile: p};
+      list.map(async (f): Promise<FriendView> => {
+        try {
+          const p = await social.readProfile(f.uid);
+          return {uid: f.uid, name: await friendName(f, p), profile: p, profileUnreadable: false};
+        } catch (error) {
+          reportUnlessConnectionError('Could not read a friend’s profile', error);
+          return {uid: f.uid, name: f.name, profile: null, profileUnreadable: true};
+        }
       }),
     );
     friends.loaded = true;
@@ -399,7 +407,8 @@ export async function findPerson(typed: string): Promise<PersonLookup> {
   const handle = normalizeHandle(typed);
   if (handleProblem(handle)) return {ok: false, message: 'Not a username'};
   if (handle === myHandle()) return {ok: false, message: THATS_YOU_MESSAGE};
-  if (!navigator.onLine) return {ok: false, message: OFFLINE_MESSAGE};
+  // short: it shows under the search field
+  if (!navigator.onLine) return {ok: false, message: 'You’re offline'};
   let person: Person | null;
   try {
     person = await social.lookUpHandle(handle);
@@ -467,7 +476,7 @@ export async function acceptRequest(request: FriendRequest): Promise<boolean> {
   forgetSent(request.uid);
   // on the board at once; their progress fills in when it loads
   if (!friends.list.some((f) => f.uid === request.uid))
-    friends.list = [...friends.list, {uid: request.uid, name: request.handle, profile: null}];
+    friends.list = [...friends.list, {uid: request.uid, name: request.handle, profile: null, profileUnreadable: false}];
   social.readProfile(request.uid).then(
     (profile) => {
       const entry = friends.list.find((f) => f.uid === request.uid);
@@ -557,7 +566,7 @@ export function markCheersSeen() {
   saveCfg();
 }
 
-/** Cheers and friend requests received (each announced once). Never rejects. */
+/** Cheers and friend requests received (each announced once). Never rejects. Friends chains on checkCheers alone. */
 export const checkFriendNews = () => Promise.all([checkCheers(), checkRequests()]);
 
 /** Today's "Train with friends" card is answered: closed, or Friends opened. Saved only over the server's copy of the

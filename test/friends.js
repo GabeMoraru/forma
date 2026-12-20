@@ -284,11 +284,14 @@ const docs = {
     await p.waitForSelector('[data-friend=u2]');
     assert.match(await p.locator('.cheerList').innerText(), /bea cheered your Upper A/);
     assert.match(await p.locator('[data-friend=u2]').innerText(), /Not sharing right now/);
-    // a friend's profile that can't be read (no connection) is no proof they stopped sharing: loading fails instead
+    // a friend's profile that can't be read (no connection) is no proof they stopped sharing
     await p.evaluate(() => (window.readsFail = 'unavailable'));
     await p.evaluate(() => T.loadFriends());
-    assert.equal(await p.evaluate(() => T.friends.failed), true, 'no connection: friends failed to load');
+    assert.match(await p.locator('[data-friend=u2]').innerText(), /Couldn’t load/);
+    assert.equal(await p.evaluate(() => T.friends.failed), false, 'the board still loads');
     await p.evaluate(() => (window.readsFail = ''));
+    await p.evaluate(() => T.loadFriends());
+    await p.waitForFunction(() => /Not sharing right now/.test(document.querySelector('[data-friend=u2]').innerText));
     await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
     // a profile naming someone else's username (Ana's) shows the name on Ana's list
     await p.evaluate(() => {

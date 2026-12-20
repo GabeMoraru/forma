@@ -6,7 +6,6 @@ import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
-import {OFFLINE_MESSAGE} from '../../app/messages.ts';
 import {toast} from '../../lib/feedback.svelte.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
 import DemoSheet from './DemoSheet.svelte';
@@ -69,7 +68,8 @@ async function loadLazySheet<Module>(load: () => Promise<Module>): Promise<Modul
     return await load();
   } catch (error) {
     // after a deploy the app reloads onto the new build instead (app/update.ts)
-    if (!isReloadingForNewBuild()) toast(navigator.onLine ? 'Unable to open. Try again.' : OFFLINE_MESSAGE);
+    if (!isReloadingForNewBuild())
+      toast(navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.');
     throw error;
   }
 }
