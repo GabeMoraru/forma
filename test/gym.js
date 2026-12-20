@@ -29,11 +29,7 @@ const check = (ok, name, info = '') => {
   await p.click('#place');
   check((await p.locator('[data-gym=""]').count()) === 1, 'switch offers Other gym');
   await p.click('[data-gym=""]');
-  // equipment demos: every machine shows an exercise that needs it; one opens at a time, without ticking its box
-  const demoMap = await p.evaluate(() =>
-    T.EQALL.filter((id) => !(T.EX[T.EQUIPMENT_DEMO_EXERCISE[id]]?.q || []).flat().includes(id)),
-  );
-  check(demoMap.length === 0, 'every machine has a demo exercise that uses it', JSON.stringify(demoMap));
+  // equipment demos (test/catalog.js checks each machine's demo exercise needs it): one opens at a time, without ticking its box
   const tbarChecked = await p.isChecked('[name=eq][value=tbar]');
   await p.click('.showMachine[data-eq=tbar]');
   check(

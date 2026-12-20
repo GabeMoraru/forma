@@ -77,9 +77,13 @@ const cfg = {
         assert.equal(await p.locator('.guideNext').count(), 0, 'the last section has no Next');
 
         // the text follows the model
-        const blockWeeks = await p.evaluate(() => T.LEN);
-        assert.match(text.blocks, new RegExp(`Weeks 2-${blockWeeks} build`));
-        assert.match(text.sets, /Leg presses and hack squat: 5 min/);
+        const model = await p.evaluate(() => ({
+          firstBuildWeek: T.EASY_WEEKS + 1,
+          blockWeeks: T.BLOCK_WEEKS,
+          longRestMinutes: T.LONG_REST_SECONDS / 60,
+        }));
+        assert.match(text.blocks, new RegExp(`Weeks ${model.firstBuildWeek}-${model.blockWeeks} build`));
+        assert.match(text.sets, new RegExp(`Leg presses and hack squat: ${model.longRestMinutes} min`));
         assert.match(text.sets, /No partial reps/);
         assert.match(text.gyms, /Each gym keeps its own history/);
 
