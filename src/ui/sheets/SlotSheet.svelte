@@ -1,6 +1,6 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
-  import {EX} from '../../model/data.ts';
+  import {EX} from '../../model/catalog.ts';
   import {pagesOf} from '../../model/select.svelte.ts';
   import {gymName} from '../../model/store.svelte.ts';
   import type {Session, SlotView} from '../../model/types.ts';

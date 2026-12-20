@@ -1,6 +1,6 @@
 <script lang="ts">
   import {add, shortDate} from '../../lib/dates.ts';
-  import {MUSC} from '../../model/data.ts';
+  import {MUSC} from '../../model/catalog.ts';
   import {curBlock, microNo, type TimelineEntry} from '../../model/plan.svelte.ts';
   import type {DateKey, MuscleGroup} from '../../model/types.ts';
   import {pulse, reveal} from '../motion.ts';

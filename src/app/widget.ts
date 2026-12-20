@@ -1,6 +1,6 @@
 /* A summary doc for a future home-screen widget: the schedule as the app plans it, and the next session's first-set targets. */
 import {today} from '../lib/clock.svelte.ts';
-import {MUSC, EX, rirLabel} from '../model/data.ts';
+import {MUSC, EX, rirLabel} from '../model/catalog.ts';
 import {curBlock, microNo, timeline} from '../model/plan.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {pagesOf, prescribe} from '../model/select.svelte.ts';

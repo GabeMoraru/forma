@@ -4,10 +4,11 @@
    freezes in cfg.weekTargets (settleWeeks) so later settings or a changed clock leave it alone. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
+import {slotIndexOfLogKey} from './keys.ts';
 import {blockEnd, blocks, slotAt} from './plan.svelte.ts';
-import {DEAD} from './schedule.svelte.ts';
+import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from './program.ts';
 import {countSets} from './select.svelte.ts';
-import {dayMode, doneList, isVisit, liveSession, store} from './store.svelte.ts';
+import {doneList, isLiftDay, isVisit, liveSession, store} from './store.svelte.ts';
 import type {DateKey, Session, SetEntry} from './types.ts';
 
 /** XP per event, before the streak bonus */
@@ -23,8 +24,8 @@ export const POINTS = {
   /** the last workout of a block */
   block: 300,
 } as const;
-/** workouts a week, when the usual week, the 2-in-a-row limit and deload weeks allow that many */
-export const WEEK_TARGET = 4;
+/** training days a week, when the usual week, the days-in-a-row limit and deload weeks allow that many */
+export const WEEK_TARGET = MAX_TRAINING_DAYS_PER_WEEK;
 /** streak bonus: +10% per week on target, up to +50% */
 export const STREAK_STEP = 0.1,
   STREAK_MAX_WEEKS = 5;
@@ -62,13 +63,12 @@ const deadDays = $derived.by(() => {
     out = new Set<DateKey>();
   for (const b of blocks()) {
     const last = b.gen && b.start > 0 ? done[b.start - 1] : undefined;
-    if (last) for (let i = 1; i <= DEAD; i++) out.add(add(last.date, i));
+    if (last) for (let i = 1; i <= DELOAD_DAYS; i++) out.add(add(last.date, i));
   }
   return out;
 });
 /** a day of a deload week (no target, no workouts) */
 export const isDeadDay = (d: DateKey) => deadDays.has(d);
-const liftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
 const forcedDay = (d: DateKey) => !!store.cfg.on[d] && !store.cfg.skip[d] && !deadDays.has(d);
 /** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
@@ -80,7 +80,7 @@ function planDaysOf(week: DateKey, first: DateKey): boolean[] {
     kept = seen?.monday === week ? seen.days : null;
   return [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const d = add(week, i);
-    return kept && d < today() ? !!kept[i] : d >= first && !deadDays.has(d) && liftDay(d);
+    return kept && d < today() ? !!kept[i] : d >= first && !deadDays.has(d) && isLiftDay(d);
   });
 }
 /* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: plan days, never 3 in a row
@@ -88,8 +88,9 @@ function planDaysOf(week: DateKey, first: DateKey): boolean[] {
    counts, whatever the settings say now, so the target never drops below what was done. `excused` skipped days count
    as closed (the target after announced skips); other skips stay open. */
 function capacity(week: DateKey, planDays: boolean[], trained: Set<DateKey>, excused: number) {
-  let run = trained.has(add(week, -1)) ? (trained.has(add(week, -2)) ? 2 : 1) : 0,
+  let run = 0,
     n = 0;
+  while (run < MAX_TRAINING_DAYS_IN_A_ROW && trained.has(add(week, -run - 1))) run++;
   for (let i = 0; i < 7; i++) {
     const d = add(week, i);
     let open = trained.has(d) || planDays[i];
@@ -98,8 +99,8 @@ function capacity(week: DateKey, planDays: boolean[], trained: Set<DateKey>, exc
       excused--;
     }
     let ahead = 0;
-    while (ahead < 2 && forcedDay(add(d, ahead + 1))) ahead++;
-    if (open && (trained.has(d) || run + ahead < 2)) {
+    while (ahead < MAX_TRAINING_DAYS_IN_A_ROW && forcedDay(add(d, ahead + 1))) ahead++;
+    if (open && (trained.has(d) || run + ahead < MAX_TRAINING_DAYS_IN_A_ROW)) {
       n++;
       run++;
     } else run = 0;
@@ -248,7 +249,7 @@ function setsForXp(s: Session) {
   let full = 0,
     skipped = 0;
   for (const [key, entries] of Object.entries(s.log)) {
-    const perSide = !!slotAt(s, +key.split(':')[1])?.sides,
+    const perSide = !!slotAt(s, slotIndexOfLogKey(key))?.sides,
       sets = new Map<number, boolean>();
     entries.forEach((x, j) => {
       if (!x) return;

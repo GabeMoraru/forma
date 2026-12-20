@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {EQ, EQUIPMENT_DEMO_EXERCISE, EX} from '../../model/data.ts';
+  import {EQ, EQUIPMENT_DEMO_EXERCISE, EX} from '../../model/catalog.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import {reducedMotion} from '../../lib/motion.ts';

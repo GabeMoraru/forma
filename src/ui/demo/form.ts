@@ -1,4 +1,4 @@
-import {EX} from '../../model/data.ts';
+import {EX, type ExerciseId} from '../../model/catalog.ts';
 import {animate, EASE, glide, reducedMotion} from '../../lib/motion.ts';
 import {iconSvg} from '../icons.ts';
 import {studioGPU} from './gpu.ts';
@@ -76,8 +76,16 @@ const {
 // Exercise presets. Cameras are [azimuth, elevation]. Guides follow anatomical
 // landmarks, not a second animation. Angles describe this program's targets.
 const specs: Record<string, DemoSpec> = {};
-function group(
-  keys: string,
+/** space-separated exercise ids, each checked: a typo is a compile error */
+type ExerciseIdList<Keys extends string> = Keys extends `${infer First} ${infer Rest}`
+  ? First extends ExerciseId
+    ? `${First} ${ExerciseIdList<Rest>}`
+    : never
+  : Keys extends ExerciseId
+    ? Keys
+    : never;
+function group<Keys extends string>(
+  keys: Keys & ExerciseIdList<Keys>,
   move: string,
   view: Angle,
   axis: Joint,

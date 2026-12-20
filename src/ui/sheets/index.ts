@@ -1,7 +1,7 @@
 /* Opening each sheet. Components call these instead of importing each other's sheets. */
 import {closeSheet, openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
 import {timeLabel} from '../../lib/dates.ts';
-import {EX} from '../../model/data.ts';
+import {EX} from '../../model/catalog.ts';
 import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';

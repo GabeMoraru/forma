@@ -2,7 +2,8 @@
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
-import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
+import {sessionId, slotIndexOfLogKey, stationKey} from '../model/keys.ts';
+import {curBlock, freezeBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
@@ -34,7 +35,7 @@ export function startSess(next: PlannedSession) {
     if (!slotsOf(preview({...next, gym: gymFor(today())})).length)
       return toast('No exercises available. Check gym equipment.');
     if (trainedOn(today())) return toast('One workout a day. The next one is tomorrow.');
-    const id = 's_' + today() + '_' + next.tpl,
+    const id = sessionId(today(), next.tpl),
       b = curBlock();
     store.sess[id] = {
       id,
@@ -48,10 +49,7 @@ export function startSess(next: PlannedSession) {
       unilateralSetsPerSide: 1,
     };
     s = store.sess[id];
-    if (b.gen && !store.cfg.frozen?.[b.id]) {
-      store.cfg.frozen = {...store.cfg.frozen, [b.id]: b.tpl};
-      saveCfg();
-    }
+    if (freezeBlock(b)) saveCfg();
     if (freezeVer(b)) saveCfg();
     if (store.cfg.skip[today()]) {
       delete store.cfg.skip[today()];
@@ -149,8 +147,7 @@ export function finish(s: Session) {
     down = 0,
     volume = 0;
   Object.entries(s.log).forEach(([key, arr]) => {
-    const i = +key.split(':')[1],
-      station = exAt(s, i) + '@' + s.gym;
+    const station = stationKey(exAt(s, slotIndexOfLogKey(key)), s.gym);
     arr.forEach((x, j) => {
       if (!x) return;
       volume += x.load * x.reps;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import {HOW} from '../../model/how.ts';
-  import {EX} from '../../model/data.ts';
+  import {EX} from '../../model/catalog.ts';
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';
   import Icon from '../Icon.svelte';

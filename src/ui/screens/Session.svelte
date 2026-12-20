@@ -11,7 +11,7 @@
   import {fmtL} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
-  import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
+  import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {templatesOf} from '../../model/plan.svelte.ts';
   import {countSets, exHistory, pagesOf, prescribe, setSeq, stepOf, warmupSets} from '../../model/select.svelte.ts';
@@ -46,14 +46,6 @@
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
 
   // what each reps-in-reserve pick means, said plainly under the choices
-  const RIR_MEANING: Record<number, string> = {
-    [PAST_FAILURE]: 'a rep failed. Stop 1 rep sooner',
-    0: 'nothing left',
-    0.5: 'maybe one left',
-    1: 'one rep left',
-    1.5: 'one or two left',
-    2: 'two reps left',
-  };
   const warmupLabel = (n: number) => (n ? n + (n > 1 ? ' warm-ups' : ' warm-up') : '');
 
   // the rest digits update four times a second while it runs; the ring drains as one CSS animation (app.css)
@@ -527,7 +519,7 @@
               <span class={['rirCaption', rv === PAST_FAILURE && 'over', rv == null && 'goalCaption']} use:pulse={rv}>
                 {rv == null
                   ? `Target ${rirLabel(p.rir)} rep${p.rir === 1 ? '' : 's'} left`
-                  : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+                  : rirLabel(rv as number) + ' · ' + rirMeaning(rv as number)}
               </span>
             </div>
             <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>

@@ -1,8 +1,33 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
-import {LEN, LONG_REST_SECONDS, REST_SECONDS, UNILATERAL_REST_SECONDS} from '../../model/plan.svelte.ts';
-import {REP_BRIDGE} from '../../model/select.svelte.ts';
+import {MUSC, rirLabel} from '../../model/catalog.ts';
 import {POINTS, SKIPS_EXCUSED, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
+import {
+  ACCESSORY_MUSCLES,
+  BLOCK_WEEKS,
+  COMPOUND_WARMUP_SETS,
+  EASY_WEEK_RIR,
+  EASY_WEEKS,
+  FREE_WEIGHT_COMPOUND_MIN_RIR,
+  ISOLATION_WARMUP_SETS,
+  LONG_REST_SECONDS,
+  MAX_SETS_PER_EXERCISE,
+  MAX_TRAINING_DAYS_IN_A_ROW,
+  MAX_TRAINING_DAYS_PER_WEEK,
+  MIN_SETS_PER_EXERCISE,
+  ORDER,
+  REP_BRIDGE,
+  REP_RANGE_BY_MUSCLE,
+  REP_RANGE_DEFAULT,
+  REST_SECONDS,
+  RIR_LADDER,
+  ROTATION,
+  STRENGTH_PER_REP,
+  TEMPLATE_DAYS,
+  UNILATERAL_REST_SECONDS,
+  VISIT_ESTIMATE_STRENGTH,
+} from '../../model/program.ts';
+import type {MuscleGroup} from '../../model/types.ts';
 
 export interface GuidePart {
   heading: string;
@@ -19,6 +44,34 @@ export interface GuideSection {
 }
 
 const minutes = (seconds: number) => (seconds % 60 ? timeLabel(seconds) : seconds / 60 + ' min');
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const numberWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
+const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+const ordinal = (n: number) => ORDINALS[n] ?? n + 'th';
+const timesWord = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : numberWord(n) + ' times');
+const range = ([low, high]: readonly [number, number]) => low + '-' + high;
+/** "Adductors, abs, forearms and neck" */
+const listOf = (words: string[]) =>
+  words
+    .map((word, i) => (i ? word.toLowerCase() : word))
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' and $1');
+const musclesList = (muscles: readonly MuscleGroup[]) => listOf(muscles.map((m) => MUSC[m]));
+const percent = (fraction: number) => +(fraction * 100).toFixed(2) + '%';
+/** "4-6 reps. Neck and abs: 8-12." */
+const repRanges = () => {
+  const byRange = new Map<string, MuscleGroup[]>();
+  for (const [muscle, muscleRange] of Object.entries(REP_RANGE_BY_MUSCLE) as [MuscleGroup, [number, number]][])
+    byRange.set(range(muscleRange), [...(byRange.get(range(muscleRange)) ?? []), muscle]);
+  return [
+    range(REP_RANGE_DEFAULT) + ' reps.',
+    ...[...byRange].map(([r, muscles]) => musclesList(muscles) + ': ' + r + '.'),
+  ].join(' ');
+};
+const easyWeeks = EASY_WEEKS === 1 ? 'Week 1' : 'Weeks 1-' + EASY_WEEKS;
+const setsRange = MIN_SETS_PER_EXERCISE + '-' + MAX_SETS_PER_EXERCISE;
+const daysPerType = (type: 'U' | 'L') => ORDER.filter((d) => TEMPLATE_DAYS[d].type === type).length;
+const tooManyInARow = MAX_TRAINING_DAYS_IN_A_ROW + 1;
 
 export const GUIDE: GuideSection[] = [
   {
@@ -30,8 +83,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'The split',
         points: [
-          'Upper A, Lower A, Upper B, Lower B, then repeat.',
-          'Every muscle is trained twice a week.',
+          ORDER.map((d) => TEMPLATE_DAYS[d].name).join(', ') + ', then repeat.',
+          `Every muscle is trained ${timesWord(Math.min(daysPerType('U'), daysPerType('L')))} a week.`,
           'A and B days use different exercises for the same muscles.',
         ],
       },
@@ -56,14 +109,14 @@ export const GUIDE: GuideSection[] = [
   {
     id: 'blocks',
     title: 'Blocks and focus',
-    summary: `${LEN}-week blocks, each with its own focus.`,
+    summary: `${BLOCK_WEEKS}-week blocks, each with its own focus.`,
     lead: 'Training runs in blocks. Each block favors a few muscles, and the favorites rotate.',
     parts: [
       {
         heading: 'A block',
         points: [
-          `Week 1 is easy: learn the machines and dial in your setups.`,
-          `Weeks 2-${LEN} build: sets go up and RIR comes down.`,
+          `${easyWeeks} ${EASY_WEEKS === 1 ? 'is' : 'are'} easy: learn the machines and dial in your setups.`,
+          `Weeks ${EASY_WEEKS + 1}-${BLOCK_WEEKS} build: sets go up and RIR comes down.`,
           'Then an Off week: no lifting, so you recover before the next block.',
         ],
       },
@@ -71,16 +124,16 @@ export const GUIDE: GuideSection[] = [
         heading: 'Focus',
         points: [
           'Each block has an upper and a lower focus.',
-          'Focus muscles reach 2 sets a day first. The rest catch up later in the block.',
-          'The focus rotates, so over three blocks every muscle gets its turn.',
-          'Adductors, abs, forearms and neck are never a focus: 1 set each.',
+          `Focus muscles reach ${MAX_SETS_PER_EXERCISE} sets a day first. The rest catch up later in the block.`,
+          `The focus rotates, so over ${numberWord(ROTATION.length)} blocks every muscle gets its turn.`,
+          `${musclesList(ACCESSORY_MUSCLES)} are never a focus: ${MIN_SETS_PER_EXERCISE} set each.`,
         ],
       },
       {
         heading: 'Effort',
         points: [
-          'RIR starts at 2 and reaches 0 near the end of the block.',
-          'Free-weight and Smith compounds stop at 0-1: failure there costs too much fatigue.',
+          `RIR starts at ${EASY_WEEK_RIR} and reaches ${RIR_LADDER.at(-1)} near the end of the block.`,
+          `Free-weight and Smith compounds stop at ${rirLabel(FREE_WEIGHT_COMPOUND_MIN_RIR)}: failure there costs too much fatigue.`,
         ],
       },
       {
@@ -101,8 +154,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Rules',
         points: [
-          'One workout a day, at most 4 in a calendar week.',
-          'Never 3 days in a row: by the third day, fatigue left from the first two costs you reps.',
+          `One workout a day, at most ${MAX_TRAINING_DAYS_PER_WEEK} in a calendar week.`,
+          `Never ${tooManyInARow} days in a row: by the ${ordinal(tooManyInARow)} day, fatigue left from the first ${numberWord(MAX_TRAINING_DAYS_IN_A_ROW)} costs you reps.`,
           'Missed a workout? It moves to your next free day. Nothing is skipped.',
         ],
       },
@@ -125,7 +178,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Reps',
         points: [
-          '4-6 reps. Neck and abs: 8-12.',
+          repRanges(),
           'Heavy, low-rep sets grow muscle as well as high reps, with less fatigue and soreness.',
           'You recover in time to train the muscle again a few days later.',
         ],
@@ -133,7 +186,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Intensity is the point',
         points: [
-          '1-2 sets of 4-6 looks like little. It is enough only if every set is near your true limit.',
+          `${setsRange} sets of ${range(REP_RANGE_DEFAULT)} looks like little. It is enough only if every set is near your true limit.`,
           'Most people stop well short of failure and think they are close. Push until the reps slow on their own.',
           'Hard, not sloppy: every rep controlled, full range, same form as the first.',
         ],
@@ -186,10 +239,10 @@ export const GUIDE: GuideSection[] = [
         ],
       },
       {
-        heading: 'A rep is worth about 2.5%',
+        heading: `A rep is worth about ${percent(STRENGTH_PER_REP)}`,
         points: [
-          'One rep fewer is fine if the weight went up by more than 2.5%.',
-          '100 × 5, then 105 × 4: progress. 100 × 5, then 102.5 × 4: about the same.',
+          `One rep fewer is fine if the weight went up by more than ${percent(STRENGTH_PER_REP)}.`,
+          `100 × 5, then ${+(100 * (1 + 2 * STRENGTH_PER_REP)).toFixed(2)} × 4: progress. 100 × 5, then ${+(100 * (1 + STRENGTH_PER_REP)).toFixed(2)} × 4: about the same.`,
           'Forma uses this math to set your next target.',
         ],
       },
@@ -222,7 +275,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Warm-up sets',
         points: [
-          'Forma lists them next to each exercise: 2 for compounds, 1 for isolations.',
+          `Forma lists them next to each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
           'None when the muscle is already warm from an earlier exercise.',
           'Climb toward your working weight, far from failure.',
           'Use the same technique as your working sets.',
@@ -231,8 +284,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Example',
         points: [
-          '2 warm-ups: about 50% × 3-5, then 75% × 2-3.',
-          '1 warm-up: about 60-75% × 3-5.',
+          `${COMPOUND_WARMUP_SETS} warm-ups: about 50% × 3-5, then 75% × 2-3.`,
+          `${ISOLATION_WARMUP_SETS} warm-up: about 60-75% × 3-5.`,
           'Rest 30-60 s between warm-ups and 2-3 min before the first working set.',
         ],
       },
@@ -305,7 +358,7 @@ export const GUIDE: GuideSection[] = [
           'Add each gym you train at.',
           'Tick only the machines it really has.',
           'Pick the gym before your first set: it locks after that.',
-          'Other gym is for a one-off visit. Its first sets start about 10% lighter.',
+          `Other gym is for a one-off visit. Its first sets start about ${percent(1 - VISIT_ESTIMATE_STRENGTH)} lighter.`,
         ],
       },
       {
@@ -416,8 +469,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Planning',
         points: [
-          `Block: ${LEN} weeks of training with its own focus muscles.`,
-          'Easy week: the first week of a block, lighter.',
+          `Block: ${BLOCK_WEEKS} weeks of training with its own focus muscles.`,
+          `Easy week: ${EASY_WEEKS === 1 ? 'the first week' : `the first ${EASY_WEEKS} weeks`} of a block, lighter.`,
           'Off week: a week with no lifting between blocks.',
           'Focus: the muscles a block favors.',
           'Fill-in: an exercise used when your gym lacks a machine.',
