@@ -146,6 +146,15 @@ export const EXERCISES = {
     shortName: 'Alternating DB curl',
     q: ['db'],
   },
+  hammerDB: {
+    g: 'biceps',
+    n: 'Standing alternating DB hammer curl',
+    eq: 'db',
+    m: 'Brachialis, brachioradialis',
+    tempo: '2000',
+    shortName: 'DB hammer curl',
+    q: ['db'],
+  },
   latM: {
     delt: 'side',
     g: 'delts',

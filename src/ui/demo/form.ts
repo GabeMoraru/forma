@@ -38,7 +38,7 @@ interface Pose extends AthleteModel, PoseLimb {
   anchors: Vec3[];
   bench?: Vec3[];
 }
-/** Draws one frame: rep position 0-1, the alternate arm for dbcurl, and optionally a precomputed pose. */
+/** Draws one frame: rep position 0-1, the alternate arm for an alternating curl, and optionally a precomputed pose. */
 type Draw = (u: number, swap?: boolean, m?: Pose) => void;
 const mix2 = (a: Angle, b: Angle, u: number): Angle => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 const {
@@ -153,6 +153,9 @@ group('ohext', 'extend', [118, 8], 'E', 'G', 'Overhead', {
 group('crossExt', 'extend', [14, 26], 'E', 'G', 'Straight', {cable: 'High', grip: 'up'});
 group('preacher preacherU elbowDB', 'curl', [66, 9], 'E', 'G', '90°', {seat: 1, t: 14, grip: 'sup'});
 group('dbcurl', 'curl', [48, 8], 'E', 'G', '90°', {grip: 'sup'});
+group('hammerDB', 'curl', [48, 8], 'E', 'G', '90°', {grip: 'neu'});
+/** curls done one arm at a time, left then right: the demo swaps arms every rep */
+const alternatesArms = (key: string) => key === 'dbcurl' || key === 'hammerDB';
 group('inclineCurl', 'curl', [76, 10], 'E', 'G', '90°', {t: -35, bench: 55, seat: 1, back: 1, grip: 'sup'});
 group('revcurl cableCurl', 'curl', [62, 12], 'E', 'G', '90°', {cable: 'Low'});
 specs.cableCurl.grip = 'sup';
@@ -258,7 +261,7 @@ function pose(key: string, u: number, swap = false): Pose {
   }
   for (const s of [1, -1]) {
     const R = mul(X, s),
-      off = is('dbcurl') ? s === (swap ? 1 : -1) : s < 0 && (EX[key].uni || is('uniPecFly', 'elbowDB')),
+      off = alternatesArms(key) ? s === (swap ? 1 : -1) : s < 0 && (EX[key].uni || is('uniPecFly', 'elbowDB')),
       shoulder = at(C, R, 19),
       J = at(H, R, 10);
     let S = shoulder,
@@ -317,7 +320,7 @@ function pose(key: string, u: number, swap = false): Pose {
     if (has('squat')) {
       reach(hack ? at(at(S, F, 13), R, 7) : at(at(C, F, -8), R, 43), at(F, mul(U, -1), 2));
     } else if (off && !sled && !has('knee')) {
-      if (is('dbcurl')) swing(arc(up(174), R, 8), up(170));
+      if (alternatesArms(key)) swing(arc(up(174), R, 8), up(170));
       else swing(arc(mul(Y, -1), R, 9), up(seat ? 110 : 171));
     } else if (has('press')) {
       const machine = d.bench == null || is('incline'),
@@ -423,7 +426,7 @@ function pose(key: string, u: number, swap = false): Pose {
         a = support ? 136 : is('inclineCurl') ? 182 : 174,
         end = is('elbowDB') ? a - 132 : a - 90;
       // Free dumbbells pass just outside the thighs (on the incline, the hips too, so the wrists turn out).
-      const abduction = is('inclineCurl') ? 10 : is('dbcurl') ? 8 : 0,
+      const abduction = is('inclineCurl') ? 10 : alternatesArms(key) ? 8 : 0,
         wristOut = is('inclineCurl') ? 20 * Math.min(1, 1.6 * u) : 0;
       swing(arc(up(a), R, abduction), arc(up(a - 4 + (end - a + 4) * u), R, wristOut));
       if (support) block(at(at(S, up(a), 3), front(a), 7), at(at(E, up(a), 6), front(a), 7), 11, 3);
@@ -554,7 +557,7 @@ function pose(key: string, u: number, swap = false): Pose {
       }
       cable[1] = eye;
     }
-    if (db && (!off || is('dbcurl'))) {
+    if (db && (!off || alternatesArms(key))) {
       const axis = th;
       disc(G, axis, 1.5, 12, steel);
       for (const i of [-1, 1]) {
@@ -680,7 +683,7 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
     g = renderer(ctx, w, h, hand),
     steps = w < 320 ? 8 : 32,
     samples = Array.from({length: steps + 1}, (_, i) => pose(key, i / steps)),
-    swapped = key === 'dbcurl' && samples.map((_, i) => pose(key, i / (samples.length - 1), true).G),
+    swapped = alternatesArms(key) && samples.map((_, i) => pose(key, i / (samples.length - 1), true).G),
     start = samples[0],
     end = samples.at(-1)!,
     // The floor: the lowest gear or sole over the whole rep, so the contact shadow never moves vertically.
@@ -1239,7 +1242,7 @@ export function mountDemo(el: HTMLElement): () => void {
       if (playing) time += elapsed / 1000;
       if (time >= period) {
         time -= period;
-        if (key === 'dbcurl') {
+        if (alternatesArms(key)) {
           swap = !swap;
           prev = null;
         }
@@ -1504,7 +1507,7 @@ function previewTick(now: number) {
           }
         }
         if (x !== state.shown || turned) {
-          state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
+          state.draw(x, alternatesArms(state.key) && Math.floor(t / period) % 2 === 1);
           state.shown = x;
         }
       }

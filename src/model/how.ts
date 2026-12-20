@@ -58,6 +58,11 @@ const FORM_NOTES = {
     s: ['Stand tall, one arm at a time'],
     d: ['Thumb up at the bottom, turn palm up early', 'Curl to about 90° or a bit higher, lower to straight'],
   },
+  hammerDB: {
+    w: 'Brachialis, brachioradialis · biceps',
+    s: ['Stand tall, palms facing your thighs', 'One arm at a time'],
+    d: ['Keep the thumb up the whole rep', 'Curl to about 90° or a bit higher, lower to straight'],
+  },
   latM: {
     w: 'Side delts',
     s: ['Pads on the outside of the elbows'],
