@@ -3,14 +3,13 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import {flip} from 'svelte/animate';
-  import {saveCfg, store} from '../../model/store.svelte.ts';
   import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
   import {
-    checkCheers,
-    checkRequests,
+    checkFriendNews,
     cheerName,
     cheers,
     friends,
+    dismissShareOffer,
     loadFriends,
     markCheersSeen,
     myHandle,
@@ -21,13 +20,13 @@
     streakOf,
     weekXpOf,
   } from '../../app/friends.svelte.ts';
-  import {ui} from '../../app/ui.svelte.ts';
   import {reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
   import {grow, pulse, reveal, rise} from '../motion.ts';
   import Switch from '../parts/Switch.svelte';
   import {openFriend} from '../sheets/index.ts';
   import FindFriend from './FindFriend.svelte';
+  import {avatarInitial} from './avatar.ts';
   import FriendRequests from './FriendRequests.svelte';
   import UsernameField from './UsernameField.svelte';
 
@@ -36,15 +35,11 @@
 
   function load() {
     loadFriends();
-    checkRequests();
-    checkCheers().then(markCheersSeen);
+    checkFriendNews().then(markCheersSeen);
   }
   onMount(() => {
-    // opening Friends answers the "Train with friends" card on Today (saved over the server's settings, not a cached copy)
-    if (!store.cfg.share && ui.serverData) {
-      store.cfg.share = {};
-      saveCfg();
-    }
+    // opening Friends answers the "Train with friends" card on Today
+    dismissShareOffer();
     if (sharing()) load();
   });
   async function toggle() {
@@ -62,13 +57,12 @@
       .map((entry) => ({...entry, xp: entry.me ? (entry.profile?.weekXp ?? 0) : weekXpOf(entry.profile)}))
       .sort((a, b) => b.xp - a.xp || +b.me - +a.me),
   );
-  const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
   const flipTiming = () => ({duration: reducedMotion.matches ? 0 : 320});
 </script>
 
 {#snippet line(entry: (typeof board)[number], i: number)}
   <span class="rank" use:pulse={i}>{i + 1}</span>
-  <span class="avatar" aria-hidden="true">{initial(entry.name)}</span>
+  <span class="avatar" aria-hidden="true">{avatarInitial(entry.name)}</span>
   <span class="name">
     {entry.name}{#if entry.me && myHandle()}<em>&nbsp;(you)</em>{/if}
     <small>

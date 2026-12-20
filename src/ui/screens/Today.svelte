@@ -35,7 +35,7 @@
   import {chooseGym} from '../sheets/gymChoice.ts';
   import UpcomingSheet from '../sheets/UpcomingSheet.svelte';
   import {openFriends, openProgress} from '../sheets/index.ts';
-  import {canShare} from '../../app/friends.svelte.ts';
+  import {canShare, dismissShareOffer} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
   import {arrive} from '../../lib/motion.ts';
   import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
@@ -158,15 +158,7 @@
         <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
         <span class="name">Train with friends<small>Share your level and streak. Never weights.</small></span>
       </button>
-      <button
-        class="round"
-        id="shareOfferClose"
-        aria-label="Not now"
-        onclick={() => {
-          store.cfg.share = {};
-          saveCfg();
-        }}
-      >
+      <button class="round" id="shareOfferClose" aria-label="Not now" onclick={dismissShareOffer}>
         <Icon name="close" size={17} />
       </button>
     </div>

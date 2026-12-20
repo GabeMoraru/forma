@@ -2,7 +2,7 @@
   import {goTo} from '../../app/navigation.ts';
   import {EQALL} from '../../model/catalog.ts';
   import {gyms, store} from '../../model/store.svelte.ts';
-  import {account, webAuth} from '../../services/cloud.svelte.ts';
+  import {authState, webAuth} from '../../app/auth.ts';
   import Icon from '../Icon.svelte';
   import {grow, reveal} from '../motion.ts';
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
@@ -33,9 +33,9 @@
   </div>
 </section>
 <button class="primary" id="setupDone" onclick={() => goTo('week')}>Review schedule <Icon name="arrow" /></button>
-{#if account.signedIn}
+{#if authState.signedIn}
   <p class="note account">
-    {account.email || 'Signed in'} ·
+    {authState.email || 'Signed in'} ·
     <button class="text" id="signOut" onclick={() => webAuth.signOut()}>Sign out</button>
   </p>
 {/if}

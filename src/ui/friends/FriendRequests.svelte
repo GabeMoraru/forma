@@ -2,8 +2,9 @@
 <script lang="ts">
   import {acceptRequest, declineRequest, requests} from '../../app/friends.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import type {FriendRequest} from '../../services/social.ts';
+  import type {FriendRequest} from '../../app/friends.svelte.ts';
   import Icon from '../Icon.svelte';
+  import {avatarInitial} from './avatar.ts';
   import {grow, pulse, reveal} from '../motion.ts';
 
   let busy = $state('');
@@ -13,7 +14,6 @@
     busy = '';
     if (done && accept) toast(`${request.handle} added`);
   }
-  const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
 </script>
 
 {#if requests.incoming.length}
@@ -24,7 +24,7 @@
     <ul class="peopleList" use:reveal>
       {#each requests.incoming as r (r.uid)}
         <li class="row personRow" data-request={r.uid} transition:grow>
-          <span class="avatar" aria-hidden="true">{initial(r.handle)}</span>
+          <span class="avatar" aria-hidden="true">{avatarInitial(r.handle)}</span>
           <span class="name">{r.handle}</span>
           <button
             class="round declineBtn"

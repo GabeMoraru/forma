@@ -4,7 +4,7 @@ import {liveSession, store} from '../model/store.svelte.ts';
 import {endRest, resumeRest} from './session.ts';
 import {ui, type RestState} from './ui.svelte.ts';
 
-export const RESUME_KEY = 'wp1r';
+const RESUME_KEY = 'wp1r';
 /** older than this, a launch opens on Today as usual */
 const KEEP_MS = 6 * 3600_000;
 
@@ -16,7 +16,7 @@ interface Saved {
 }
 
 /** Saves the open workout, or forgets it when none is open. */
-export function saveResume() {
+function saveResume() {
   try {
     if (ui.view === 'sess' && ui.session.id) {
       const saved: Saved = {at: Date.now(), ...$state.snapshot({session: ui.session, draft: ui.draft, rest: ui.rest})};

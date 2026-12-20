@@ -4,18 +4,10 @@
   import {sheet} from './app/sheet.svelte.ts';
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
-  import {
-    checkCheers,
-    checkRequests,
-    keepPublished,
-    linkedHandleWaiting,
-    sharedProfile,
-    sharing,
-  } from './app/friends.svelte.ts';
-  import {settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
-  import {toast} from './lib/feedback.svelte.ts';
-  import {saveCfg, saveSess, store} from './model/store.svelte.ts';
-  import {account} from './services/cloud.svelte.ts';
+  import {authState} from './app/auth.ts';
+  import {watchFriends} from './app/friends.svelte.ts';
+  import {keepWeeksSettled} from './app/weeks.svelte.ts';
+  import {store} from './model/store.svelte.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
   import LevelButton from './ui/parts/LevelButton.svelte';
@@ -31,53 +23,12 @@
   import Welcome from './ui/screens/Welcome.svelte';
   import {openFriends, openGuide} from './ui/sheets/index.ts';
 
-  // the weeks are kept in cfg once the account's data is in from the server (a cached copy may be stale), and again
-  // whenever the plan, a skip or the date changes; a week that just ended says how it went
-  // (not during first-run setup: the usual week isn't chosen yet)
-  $effect(() => {
-    if (!ui.serverData || !store.cfg.gyms || store.cfg.onboarding) return;
-    untrack(() => stampPlanned()).forEach((id) => saveSess(id));
-    const ended = settleWeeks();
-    if (!ended) return;
-    saveCfg();
-    const last = ended.at(-1);
-    if (last) untrack(() => toast(weekSummary(last)));
-  });
-
-  // while sharing, friends see the latest progress
-  $effect(() => {
-    if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
-  });
-  // a Home Screen app stays open for days: look for new cheers and requests again when it comes back to the front
-  let cheersCheckedAt = 0;
-  $effect(() => {
-    const look = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - cheersCheckedAt < 120_000) return;
-      cheersCheckedAt = Date.now();
-      checkCheers();
-      checkRequests();
-    };
-    document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
-  });
-  // once signed in and set up: new cheers and friend requests, and a username link this visit opened with
-  let greeted = false;
-  $effect(() => {
-    if (greeted || ui.booting || !store.cfg.gyms || !account.signedIn) return;
-    greeted = true;
-    untrack(() => {
-      // after a moment, so a toast about the week that just ended isn't replaced at once
-      setTimeout(() => {
-        checkCheers();
-        checkRequests();
-      }, 3500);
-      if (linkedHandleWaiting()) openFriends();
-    });
-  });
+  keepWeeksSettled();
+  watchFriends(() => openFriends());
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
-  const screen = $derived(account.signedOut ? 'signin' : !store.cfg.gyms ? 'welcome' : ui.view);
+  const screen = $derived(authState.signedOut ? 'signin' : !store.cfg.gyms ? 'welcome' : ui.view);
   const headerHidden = $derived(screen === 'sess' || screen === 'signin' || screen === 'welcome');
   const tabsHidden = $derived(!!store.cfg.onboarding);
 

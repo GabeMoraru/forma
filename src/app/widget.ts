@@ -7,11 +7,11 @@ import {pagesOf, prescribe} from '../model/select.svelte.ts';
 import {doneList, liveSession} from '../model/store.svelte.ts';
 import type {Session} from '../model/types.ts';
 import {SHORT_NAMES} from '../ui/names.ts';
-import {account} from './sync.svelte.ts';
+import {accountDocs} from './sync.svelte.ts';
 
 let lastWidget = '';
 export function syncWidget(s: Session) {
-  if (!account) return;
+  if (!accountDocs) return;
   const ex = pagesOf(s).flatMap((pg) =>
     pg.map(({sl, i, ex: k}, n) => {
       const p = prescribe(s, i, 0);
@@ -48,7 +48,7 @@ export function syncWidget(s: Session) {
     j = JSON.stringify(d);
   if (j === lastWidget) return;
   lastWidget = j;
-  account.write('widget', {...d, at: new Date().toISOString()}).catch(() => {
+  accountDocs.write('widget', {...d, at: new Date().toISOString()}).catch(() => {
     lastWidget = '';
   });
 }

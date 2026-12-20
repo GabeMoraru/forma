@@ -1,6 +1,8 @@
 /* Where data syncs: Google sign-in and Firestore, under data/users/<uid>/<doc>.
    Firestore rules (firestore.rules) let each account read and write only its own path. */
+import {errorCode} from '../lib/errors.ts';
 import {toast} from '../lib/feedback.svelte.ts';
+import {isHomeScreenApp} from '../lib/platform.ts';
 import {clearLocal, unsentToAccount} from '../model/store.svelte.ts';
 import type {AuthUser, SyncBackend} from './backend.ts';
 
@@ -15,8 +17,8 @@ const FIREBASE = {
 // The dev server opened over the Wi-Fi (http://<mac>.local:5173, the live preview): the Firebase emulators on that Mac,
 // under a demo- project, so it can never reach production.
 const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
-/** signedOut: show the sign-in screen */
-export const account = $state({
+/** who is signed in; signedOut: show the sign-in screen */
+export const authState = $state({
   signedOut: false,
   signedIn: false,
   email: null as string | null,
@@ -35,13 +37,13 @@ export const onWeb = () =>
   );
 
 /** the backend once signed in, for documents outside the account's own (services/social.ts) */
-export const signedInBackend = (): SyncBackend | null => (account.signedIn ? backend : null);
+export const signedInBackend = (): SyncBackend | null => (authState.signedIn ? backend : null);
 
 /** documents under the signed-in account, already decoded */
 export interface AccountDocs {
   uid: string;
   /** each document as its JSON text, so unchanged ones are skipped without parsing */
-  watch(next: (docs: {id: string; json: string}[], fromCache: boolean) => void, fail: () => void): void;
+  watch(next: (docs: {id: string; json: string}[], fromCache: boolean) => void, fail: (error: unknown) => void): void;
   write(docId: string, value: unknown): Promise<void>;
 }
 const ACCOUNT_KEY = 'wp1u';
@@ -51,6 +53,13 @@ export function deviceAccount(): string | null {
     return localStorage.getItem(ACCOUNT_KEY);
   } catch {
     return null;
+  }
+}
+/** Firebase could not start (its code failed to load: an offline launch). Connecting again later may work. */
+export class BackendUnavailable extends Error {
+  constructor(cause: unknown) {
+    super('Sync backend unavailable', {cause});
+    this.name = 'BackendUnavailable';
   }
 }
 // loaded once; a failed load (offline launch) is tried again on the next connect
@@ -64,10 +73,10 @@ const loadBackend = (): Promise<SyncBackend> =>
         )
         .catch((error: unknown) => {
           backendLoading = null;
-          throw error;
+          throw new BackendUnavailable(error);
         }));
-/** Signs in (waiting on the sign-in screen if needed); null when this device has no sync. Rejects when Firebase
-    fails to load: call it again later. */
+/** Signs in (waiting on the sign-in screen if needed); null when this device has no sync. Rejects with
+    BackendUnavailable when Firebase fails to start: call it again later. Any other rejection is a bug. */
 export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): Promise<AccountDocs | null> {
   if (!onWeb()) return null;
   const sync = (backend = await loadBackend());
@@ -76,22 +85,27 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
     const m = authError(e);
     if (m) toast(m);
   });
-  const user = await new Promise<AuthUser>((done) => {
+  const user = await new Promise<AuthUser>((done, fail) => {
     let got = false;
-    sync.onAuthStateChanged((u) => {
-      if (got) return;
-      if (u) {
-        got = true;
-        done(u);
-      } else account.signedOut = true;
-    });
+    try {
+      sync.onAuthStateChanged((u) => {
+        if (got) return;
+        if (u) {
+          got = true;
+          done(u);
+        } else authState.signedOut = true;
+      });
+    } catch (error) {
+      // Auth could not start listening: as unavailable as a failed load
+      fail(new BackendUnavailable(error));
+    }
   });
-  account.signedOut = false;
-  account.signedIn = true;
-  account.email = user.email || null;
-  account.uid = user.uid;
+  authState.signedOut = false;
+  authState.signedIn = true;
+  authState.email = user.email || null;
+  authState.uid = user.uid;
   // never the email: friends would see the address's handle
-  account.firstName = (user.displayName || '').trim().split(/\s+/)[0];
+  authState.firstName = (user.displayName || '').trim().split(/\s+/)[0];
   // the device copy belongs to one account: another account's starts empty
   let sameAccount = false;
   try {
@@ -136,15 +150,12 @@ const authError = (e: unknown) =>
       'auth/cancelled-popup-request': '',
       'auth/user-cancelled': '',
     }) as Record<string, string>
-  )[(e as {code?: string})?.code ?? ''] ?? 'Could not sign in. Try again.';
-const errorCode = (e: unknown) => String((e as {code?: string})?.code ?? '');
-/** opened from its Home Screen icon (iOS): no popups there */
-const homeScreenApp = () => !!(navigator as Navigator & {standalone?: boolean}).standalone;
+  )[errorCode(e)] ?? 'Could not sign in. Try again.';
 export const webAuth = {
   /** popups may be refused (always on a Home Screen app): sign in by leaving the page instead */
   google(): Promise<string> {
     const sync = backend as SyncBackend;
-    if (homeScreenApp()) return sync.signInWithRedirect().then(() => '', authError);
+    if (isHomeScreenApp()) return sync.signInWithRedirect().then(() => '', authError);
     return sync
       .signInWithPopup()
       .catch((e) =>
@@ -176,7 +187,14 @@ export const webAuth = {
       return;
     }
     // Firestore's own cache of this account's documents, so the next account on this device can't read them
-    await sync.clearCache().catch(() => {});
+    await sync
+      .clearCache()
+      .catch((error: unknown) =>
+        console.error(
+          'Could not clear Firestore’s cache after sign-out: the last account’s documents may remain',
+          error,
+        ),
+      );
     clearLocal();
     try {
       localStorage.removeItem(ACCOUNT_KEY);

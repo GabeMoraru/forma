@@ -1,4 +1,5 @@
 /* Boot and sync: the device copy first, then the account's documents as they change. */
+import {reportUnlessConnectionError} from '../lib/errors.ts';
 import {toast} from '../lib/feedback.svelte.ts';
 import {
   applyAccountCfg,
@@ -16,12 +17,13 @@ import {
   store,
 } from '../model/store.svelte.ts';
 import type {Config, Session} from '../model/types.ts';
-import {cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
+import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
+import {WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
 import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
 /** the signed-in account's documents, once connected */
-export let account: AccountDocs | null = null;
+export let accountDocs: AccountDocs | null = null;
 
 const ready = () => {
   ui.booting = false;
@@ -58,7 +60,7 @@ export async function startSync() {
 
 // a device with nothing to show keeps the logo until the account's data comes: the setup screen would start over
 // and overwrite the account's setup
-const WAITING = 'Waiting for connection';
+const notConnectedMessage = () => (ui.booting ? WAITING_FOR_CONNECTION_MESSAGE : WORKING_FROM_DEVICE_MESSAGE);
 
 async function connect() {
   let docs: AccountDocs | null;
@@ -73,9 +75,11 @@ async function connect() {
       }
       ui.booting = !known;
     });
-  } catch {
-    // Firebase failed to load (offline launch): saves wait on the device, sign-in is tried again
-    toast(ui.booting ? WAITING : 'Working from this device for now');
+  } catch (error) {
+    // only Firebase failing to start (offline launch) is waited out; anything else is a bug and must surface
+    if (!(error instanceof BackendUnavailable)) throw error;
+    // saves wait on the device, sign-in is tried again
+    toast(notConnectedMessage());
     retryWhenBack(connect, 30000);
     return;
   }
@@ -84,14 +88,24 @@ async function connect() {
     ui.serverData = true;
     return ready();
   }
-  account = docs;
+  accountDocs = docs;
   // saves made before sign-in go first, so the account's older copies never replace them
   setRemoteWriter(docs.write);
   watchAccount(docs);
 }
 
+/** A synced document's value; undefined (and reported) when its JSON is unreadable. */
+function parseSyncedDocument(id: string, json: string): unknown {
+  try {
+    return JSON.parse(json) as unknown;
+  } catch (error) {
+    console.error(`Synced document ${id} is not valid JSON; skipped`, error);
+    return undefined;
+  }
+}
+
 function watchAccount(docs: AccountDocs) {
-  const timer = setTimeout(() => toast(ui.booting ? WAITING : 'Working from this device for now'), 10000);
+  const timer = setTimeout(() => toast(notConnectedMessage()), 10000);
   // each document's JSON as last taken in: a snapshot repeats every document, most of them unchanged
   const lastTaken: Record<string, string> = {};
   let failures = 0;
@@ -108,11 +122,17 @@ function watchAccount(docs: AccountDocs) {
           if (id === 'widget') continue;
           if (id === 'cfg') hasCfg = true;
           if (lastTaken[id] === json) continue;
+          if (id !== 'cfg' && (hasUnsent(id) || (ui.view === 'sess' && id === ui.session.id))) continue;
+          const parsed = parseSyncedDocument(id, json);
+          if (parsed === undefined) {
+            // unreadable: told once (until it changes), and the rest of the snapshot still comes in
+            lastTaken[id] = json;
+            continue;
+          }
           // only what changed is replaced, so an echo of our own save redraws nothing
-          if (id === 'cfg') changed = applyAccountCfg(norm(JSON.parse(json) as Partial<Config>)) || changed;
-          else if (hasUnsent(id) || (ui.view === 'sess' && id === ui.session.id)) continue;
+          if (id === 'cfg') changed = applyAccountCfg(norm(parsed as Partial<Config>)) || changed;
           else {
-            const value = JSON.parse(json) as Session;
+            const value = parsed as Session;
             if (canon(value) !== canon(store.sess[id])) {
               store.sess[id] = value;
               changed = true;
@@ -129,9 +149,10 @@ function watchAccount(docs: AccountDocs) {
         }
         if (!fromCache || store.cfg.gyms) ready();
       },
-      () => {
+      (error) => {
+        reportUnlessConnectionError('Sync listener stopped', error);
         // the listener stops on an error: listen again later
-        toast(ui.booting ? WAITING : 'Sync paused; saving on this device');
+        toast(ui.booting ? WAITING_FOR_CONNECTION_MESSAGE : 'Sync paused; saving on this device');
         retryWhenBack(watch, Math.min(60000, 5000 * 2 ** failures++));
       },
     );

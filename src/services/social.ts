@@ -7,6 +7,7 @@
    handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed; name repeats
                                    the username (older ones hold the name their owner chose before)
    handleOf/<uid>                  {handle}: the one username an account holds, only it reads it */
+import {errorCode, reportUnlessConnectionError, ServerTimeout} from '../lib/errors.ts';
 import {levelOf, multiplierFor, POINTS, STREAK_MAX_WEEKS, WEEK_TARGET} from '../model/points.svelte.ts';
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
@@ -52,7 +53,7 @@ export const HANDLE_MIN = 3;
 export const HANDLE_MAX = 20;
 const HANDLE_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
 /** usernames that would pass for the app itself: nobody may take them */
-export const RESERVED_HANDLES = ['forma', 'liftforma', 'admin', 'support', 'official'];
+const RESERVED_HANDLES = ['forma', 'liftforma', 'admin', 'support', 'official'];
 export const reservedHandle = (handle: string) => RESERVED_HANDLES.includes(handle);
 export const validHandle = (handle: string) => HANDLE_PATTERN.test(handle) && !reservedHandle(handle);
 /** what was typed as a username: lower case, no @, only letters, digits and _ */
@@ -64,9 +65,15 @@ export const normalizeHandle = (typed: string) =>
 
 type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument' | 'writeBatch'>;
 const WAIT_MS = 15000;
+const DAY_MS = 864e5;
 // with no connection a write waits for the server forever: give up instead, so the screen never hangs
 const within = <T>(work: Promise<T>): Promise<T> =>
-  Promise.race([work, new Promise<T>((_, fail) => setTimeout(() => fail(new Error('timeout')), WAIT_MS))]);
+  Promise.race([work, new Promise<T>((_, fail) => setTimeout(() => fail(new ServerTimeout()), WAIT_MS))]);
+/** a document the rules refuse to show reads as missing; any other failure (no connection) rejects */
+const nullWhenRefused = (error: unknown) => {
+  if (errorCode(error) === 'permission-denied') return null;
+  throw error;
+};
 function signedIn(): {backend: Documents; uid: string} {
   const sync = signedInBackend(),
     uid = sync?.currentUser?.uid;
@@ -164,15 +171,12 @@ export function parseProfile(json: string): SharedProfile | null {
     badges: [...new Set(shared.badges)],
   };
 }
-/** a friend's profile; null while they don't share (or the rules refuse it, or it is malformed) */
+/** A friend's profile; null while they don't share (or the rules refuse it, or it is malformed). Rejects when the
+    server can't be reached: that says nothing about their sharing. */
 export async function readProfile(friendUid: string): Promise<SharedProfile | null> {
   const {backend} = signedIn();
-  try {
-    const raw = (await backend.getDocument('share/' + friendUid)) as {j?: unknown} | null;
-    return isText(raw?.j) ? parseProfile(raw.j) : null;
-  } catch {
-    return null;
-  }
+  const raw = (await backend.getDocument('share/' + friendUid).catch(nullWhenRefused)) as {j?: unknown} | null;
+  return isText(raw?.j) ? parseProfile(raw.j) : null;
 }
 
 /** who has this username; null when nobody does */
@@ -212,14 +216,14 @@ export async function claimHandle(handle: string, previous?: string) {
     ]);
   } catch (e) {
     // taken a moment ago by someone else: the rules refuse writing over another account's username
-    if ((e as {code?: string})?.code === 'permission-denied' && (await lookUpHandle(handle))?.uid !== uid)
+    if (errorCode(e) === 'permission-denied' && (await lookUpHandle(handle))?.uid !== uid)
       throw new HandleTaken(handle);
     throw e;
   }
 }
 
 /** a request is good for this long; an older one can no longer make you friends (firestore.rules) */
-export const REQUEST_DAYS = 30;
+const REQUEST_DAYS = 30;
 /** Asks someone to be friends (or asks again) under your username, with the name stored on it (the rules check both
     match). Refused (permission-denied) while they don't share or have declined you. Asking someone you declined
     lets their requests through again. */
@@ -235,7 +239,7 @@ export async function sendRequest(to: string, handle: string) {
 export async function requestFrom(them: string): Promise<FriendRequest | null> {
   const {backend, uid} = signedIn();
   const r = (await backend.getDocument(`share/${uid}/requests/${them}`)) as {handle?: unknown; at?: unknown} | null;
-  return r && Number(r.at) >= Date.now() - REQUEST_DAYS * 864e5
+  return r && Number(r.at) >= Date.now() - REQUEST_DAYS * DAY_MS
     ? {uid: them, handle: String(r.handle ?? ''), at: Number(r.at)}
     : null;
 }
@@ -245,7 +249,7 @@ export async function requestWaiting(to: string): Promise<boolean> {
     path = `share/${to}/requests/${uid}`,
     sent = (await backend.getDocument(path)) as {at?: unknown} | null;
   if (!sent) return false;
-  if (Number(sent.at) >= Date.now() - REQUEST_DAYS * 864e5) return true;
+  if (Number(sent.at) >= Date.now() - REQUEST_DAYS * DAY_MS) return true;
   await backend.deleteDocument(path);
   return false;
 }
@@ -256,14 +260,19 @@ export async function cancelRequest(to: string) {
 /** requests received, oldest first; expired ones are cleared */
 export async function listRequests(): Promise<FriendRequest[]> {
   const {backend, uid} = signedIn(),
-    oldest = Date.now() - REQUEST_DAYS * 864e5;
+    oldest = Date.now() - REQUEST_DAYS * DAY_MS;
   const all = (await backend.listDocuments(`share/${uid}/requests`)).map((d) => {
     const r = d.data() as {handle?: unknown; at?: unknown};
     return {uid: d.id, handle: String(r.handle ?? ''), at: Number(r.at) || 0};
   });
   all
     .filter((r) => r.at < oldest)
-    .forEach((r) => backend.deleteDocument(`share/${uid}/requests/${r.uid}`).catch(() => {}));
+    // still expired next time if this fails: cleared then
+    .forEach((r) =>
+      backend
+        .deleteDocument(`share/${uid}/requests/${r.uid}`)
+        .catch((error: unknown) => reportUnlessConnectionError('Could not clear an expired friend request', error)),
+    );
   return all.filter((r) => r.at >= oldest).sort((a, b) => a.at - b.at);
 }
 /** Each side may then read the other: their list (the rules check their request to you) and your own, and the
@@ -320,10 +329,11 @@ export async function sendCheer(friendUid: string, session: string, label: strin
     at: Date.now(),
   });
 }
-/** whether you are still in the friend's list (a friend may read their own entry there) */
+/** Whether you are still in the friend's list (the rules let a friend read their own entry there, so a refusal is
+    never an answer). Rejects when the server can't be reached. */
 export async function stillFriendOf(friendUid: string): Promise<boolean> {
   const {backend, uid} = signedIn();
-  return !!(await backend.getDocument(`share/${friendUid}/friends/${uid}`).catch(() => null));
+  return !!(await backend.getDocument(`share/${friendUid}/friends/${uid}`));
 }
 const CHEERS_KEPT_DAYS = 30;
 /** cheers read at a time: the screens show far fewer */
@@ -334,8 +344,13 @@ export async function listCheers(): Promise<Cheer[]> {
   const {backend, uid} = signedIn(),
     now = Date.now(),
     docs = await backend.listDocuments(`share/${uid}/cheers`, {byField: 'at', maxDocuments: CHEERS_READ}),
-    old = docs.filter((d) => (d.data() as Cheer).at < now - CHEERS_KEPT_DAYS * 864e5);
-  old.forEach((d) => backend.deleteDocument(`share/${uid}/cheers/${d.id}`).catch(() => {}));
+    old = docs.filter((d) => (d.data() as Cheer).at < now - CHEERS_KEPT_DAYS * DAY_MS);
+  // still old next time if this fails: cleared then
+  old.forEach((d) =>
+    backend
+      .deleteDocument(`share/${uid}/cheers/${d.id}`)
+      .catch((error: unknown) => reportUnlessConnectionError('Could not clear an old cheer', error)),
+  );
   return docs
     .filter((d) => !old.includes(d))
     .map((d) => {
