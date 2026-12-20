@@ -6,7 +6,7 @@ import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
 import {errorCode, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
 import {toast} from '../lib/feedback.svelte.ts';
-import {templatesOf} from '../model/plan.svelte.ts';
+import {workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {doneList, saveCfg, store, totalLogged, workoutMinutes} from '../model/store.svelte.ts';
 import type {SentRequest} from '../model/types.ts';
@@ -45,7 +45,7 @@ const profile = $derived.by((): SharedProfile => {
     .map((s) => ({
       id: s.id,
       date: s.date,
-      label: templatesOf(s)[s.tpl].name,
+      label: workoutName(s),
       sets: totalLogged(s),
       minutes: workoutMinutes(s),
     }));

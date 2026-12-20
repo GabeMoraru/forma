@@ -15,7 +15,6 @@
     gymName,
     isVisit,
     liveSession,
-    saveCfg,
     store,
     totalLogged,
     trainedOn,
