@@ -30,6 +30,23 @@ export default ts.config(
       parserOptions: {projectService: true, extraFileExtensions: ['.svelte'], parser: ts.parser, svelteConfig},
     },
   },
+  {files: ['src/**/*.ts'], languageOptions: {parserOptions: {projectService: true}}},
+  // type-aware rules that catch real bugs at little cost (the full strict presets mostly fight house style)
+  {
+    files: ['src/**/*.ts', 'src/**/*.svelte'],
+    rules: {
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/no-array-delete': 'error',
+      '@typescript-eslint/no-misused-promises': ['error', {checksVoidReturn: false}],
+      '@typescript-eslint/prefer-includes': 'error',
+    },
+  },
+  // in rune files the linter can't see $state's types, so it would call needed assertions unnecessary
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.svelte.ts'],
+    rules: {'@typescript-eslint/no-unnecessary-type-assertion': 'error'},
+  },
   // the model's Maps and Sets are scratch space inside one computation, never state to observe
   {files: ['src/model/**'], rules: {'svelte/prefer-svelte-reactivity': 'off'}},
   // tests and scripts run in Node; the callbacks tests pass to page.evaluate run in the browser

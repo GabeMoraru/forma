@@ -1,6 +1,6 @@
-# Exercise planner
+# Forma
 
-Hypertrophy planner (Upper/Lower ×2), a web app on GitHub Pages.
+Hypertrophy planner and workout logger (Upper/Lower ×2), live at https://liftforma.com (GitHub Pages).
 
 - Web app for iPhone, run from Safari's Add to Home Screen icon (desktop works, out of scope), built with [Svelte 5](https://svelte.dev) and TypeScript, bundled by [Vite](https://vite.dev). Served from an unknown host it saves to `localStorage` only.
 - On GitHub Pages and `localhost` it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
@@ -24,15 +24,15 @@ npm run test:rules                    # firestore.rules against the Firestore em
 npm run format                        # apply Prettier
 ```
 
-| Path                            | What                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, screen, toast, sheet)                                               |
-| `src/model/`                    | typed domain: catalog, reactive store and saving, blocks, scheduling, exercise selection, prescription |
-| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, boot, sync, reload onto a new deploy   |
-| `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion                |
-| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub  |
-| `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers            |
-| `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is           |
-| `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                    |
+| Path                            | What                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, screen, toast, sheet)                                              |
+| `src/model/`                    | domain: exercise catalog, program rules, store and saving, blocks, schedule, selection, prescription  |
+| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, sync, reload onto a new deploy        |
+| `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion               |
+| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub |
+| `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers           |
+| `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is          |
+| `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                   |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).

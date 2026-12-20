@@ -10,7 +10,12 @@ import {installPressFeedback} from './ui/motion.ts';
 // dev server only: ?fresh forgets everything this address saved (data, sign-in, Firestore cache), for a first run
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
   localStorage.clear();
-  await Promise.all((await indexedDB.databases()).map(({name}) => name && indexedDB.deleteDatabase(name)));
+  const deleted = (name: string) =>
+    new Promise((settle) => {
+      const request = indexedDB.deleteDatabase(name);
+      request.onsuccess = request.onerror = request.onblocked = settle;
+    });
+  await Promise.all((await indexedDB.databases()).flatMap(({name}) => (name ? [deleted(name)] : [])));
   history.replaceState(null, '', location.pathname);
 }
 

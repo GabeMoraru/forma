@@ -93,7 +93,7 @@ void main(){
 export const studioGPU = ((): ((slot?: number) => StudioSurface | null) => {
   const shared: (StudioSurface | null | undefined)[] = [];
   // a canvas whose context was lost while starting stays referenced so its webglcontextrestored can retry
-  const waitingForRestore: HTMLCanvasElement[] = [];
+  const waitingForRestore: (HTMLCanvasElement | undefined)[] = [];
   function create(slot: number): StudioSurface | null {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl', {antialias: true, alpha: true, depth: true});
@@ -103,7 +103,7 @@ export const studioGPU = ((): ((slot?: number) => StudioSurface | null) => {
     canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => {
       shared[slot] = undefined;
-      delete waitingForRestore[slot];
+      waitingForRestore[slot] = undefined;
     });
     function program(vertexSource: string, fragmentSource: string) {
       const linked = gl.createProgram();
