@@ -6,7 +6,7 @@ Svelte 5 (runes) + strict TS + Vite.
 
 Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both). Keep UI text short. Changing a path, name or rule documented here, in `src/model/CLAUDE.md`, a skill (`.claude/skills/`) or README: fix the doc in the same change (`test/docs.js` fails on names that no longer exist). Delete lines the code now shows.
 
-Skills for recurring changes: `add-exercise`, `change-program-rule`, `change-saved-data`, `add-screen-or-sheet`. Saved field names (`g`, `n`, `s`, `blk`, `ex`, …) are short and a data contract: never rename them; new identifiers get verbose, self-explaining names.
+Skills for recurring changes: `add-exercise`, `change-program-rule`, `change-saved-data`, `add-screen-or-sheet`. `.claude/settings.json`: edited files are Prettier-formatted by a hook (`.claude/hooks/`); gate commands run without asking. Saved field names (`g`, `n`, `s`, `blk`, `ex`, …) are short and a data contract: never rename them; new identifiers get verbose, self-explaining names.
 
 ## State and UI
 
