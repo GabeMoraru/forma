@@ -16,10 +16,16 @@ import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 
-// pages at once: half the cores (other test files run beside this one), so a small CI runner isn't starved
-const WORKERS = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+// pages at once: TAPS_PAGES (CI's taps job, alone on its runner), else half the cores (other test files run beside
+// this one), so a small runner isn't starved
+const WORKERS = process.env.TAPS_PAGES
+  ? Number(process.env.TAPS_PAGES)
+  : Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('TAPS_PAGES must be a positive whole number');
 // taps past a scene's own path that open more screens or sheets to crawl
 const MAX_DEPTH = 2;
+// how long a tap may take to start doing something (a slow runner, an awaited sheet) before it counts as doing nothing
+const REACTION_MS = 300;
 // controls that look alike (same tag, id, data-* names, classes, pressed state): tap the first two and the last
 const PER_KIND = 3;
 // Taps that may change the screen without animating, each with its reason. Keep this tiny.
@@ -47,7 +53,7 @@ const SIGNED_IN = {
 };
 
 /** In the page, before the app: restores a saved state, records animations and settles. Exposed as window.__taps. */
-function pageTools({signedIn, perKind}) {
+function pageTools({signedIn, perKind, reactionMs}) {
   const pending = sessionStorage.getItem('__tapsRestore');
   if (pending) {
     const {local, session} = JSON.parse(pending);
@@ -113,7 +119,8 @@ function pageTools({signedIn, perKind}) {
   new MutationObserver((records) => {
     for (const r of records) {
       const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-      if (watchVolatile && target) {
+      // the screen itself drops its entrance class once (App.svelte), and is never volatile
+      if (watchVolatile && target && target.tagName !== 'MAIN') {
         const times = watchVolatile.get(target) || [];
         if (!times.length || performance.now() - times.at(-1) > 200) times.push(performance.now());
         watchVolatile.set(target, times);
@@ -266,15 +273,23 @@ function pageTools({signedIn, perKind}) {
   const same = (a, b) => tools.difference(a, b).count === 0;
 
   /**
-   * Marks what changes by itself, again and again, over `ms`: a countdown, the dumbbell's bob, a demo's caption
-   * (once is not enough: a screen drops its entrance class once). Returns their paths to mark them again.
+   * Marks what changes by itself, again and again: a countdown, the dumbbell's bob, a demo's caption (once is not
+   * enough: a screen drops its entrance class once). Watches `ms`, and on past it until whatever changed once has had
+   * `tickMs` to change again (a 1-s countdown ticks twice), up to `maxMs`. Returns their paths to mark them again.
    */
-  tools.findVolatile = async (ms = 2200) => {
+  tools.findVolatile = async (ms = 1200, tickMs = 1100, maxMs = 2400) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
-    // --bob) and a demo's rep progress (inline scaleX)
-    for (const el of document.querySelectorAll('.model, .repCycle i')) volatile.add(el);
+    // --bob), a demo's rep progress (inline scaleX) and its phase (data-phase)
+    for (const el of document.querySelectorAll('.model, .repCycle i, .repTempo')) volatile.add(el);
     watchVolatile = new Map();
+    const start = performance.now();
     await sleep(ms);
+    for (;;) {
+      const now = performance.now(),
+        lastOnce = Math.max(...[...watchVolatile.values()].filter((times) => times.length === 1).map(([t]) => t));
+      if (!(lastOnce + tickMs > now) || now - start >= maxMs) break;
+      await sleep(Math.min(lastOnce + tickMs - now, start + maxMs - now));
+    }
     for (const [el, times] of watchVolatile)
       if (times.length > 1 && el.isConnected && el !== document.body && el !== document.documentElement)
         volatile.add(el);
@@ -406,6 +421,15 @@ function pageTools({signedIn, perKind}) {
     return true;
   };
 
+  // the press pulse every button gets (installPressFeedback in ui/motion.ts): its icon pops from .82 (from .96 a
+  // button without one, on a keyboard press): feedback for the tap, not motion for what it changed
+  const pressPulse = (a, tapped) =>
+    a.kind === 'waapi' &&
+    tapped.contains(a.target) &&
+    a.detail.frames.length === 2 &&
+    ['.82', '.96'].includes(String(a.detail.frames[0].scale)) &&
+    String(a.detail.frames[1].scale) === '1';
+  const outline = (a) => a.kind === 'css-transition' && /^outline/.test(a.detail.property);
   /**
    * Taps one control of the scene and reports what changed on screen, what animated and what no animation
    * touched (`still`), whether it saved and whether it opened another sheet or screen. Or that it is gone or covered.
@@ -426,13 +450,22 @@ function pageTools({signedIn, perKind}) {
       viewBefore = screenName();
     log = [];
     recording = true;
+    const clickedAt = performance.now();
     click(el);
-    // a slow runner (CI) can take a few hundred ms to react (an awaited sheet): wait longer before calling it quiet,
-    // and keep recording until the snapshot, so motion that starts late still counts
-    await tools.settle(250, 150);
+    // a slow runner (CI) can take a few hundred ms to react (an awaited sheet): until the tap has done something
+    // besides its press pulse, wait up to reactionMs before calling it quiet; keep recording until the snapshot, so
+    // motion that starts late still counts
+    await sleep(120);
+    while (
+      performance.now() - clickedAt < reactionMs &&
+      lastMutation < clickedAt &&
+      log.every((a) => pressPulse(a, el) || outline(a))
+    )
+      await sleep(25);
+    await tools.settle(0, 100);
     // a field the tap focused (exempt) shows no focus ring in the comparison
     document.activeElement?.blur?.();
-    await tools.settle(0, 100);
+    await tools.settle(0, 60);
     recording = false;
     tools.markVolatile(volatilePaths);
     const after = tools.snapshot();
@@ -440,19 +473,7 @@ function pageTools({signedIn, perKind}) {
     const accepted = log
       .filter((a) => (a.drawn || drawn(a.target)) && !inVolatile(a.target))
       .filter((a) => !(a.kind === 'waapi' && a.detail.duration <= 0))
-      // the press pulse every button gets (installPressFeedback in ui/motion.ts): its icon pops from .82 (from .96 a
-      // button without one, on a keyboard press): feedback for the tap, not motion for what it changed
-      .filter(
-        (a) =>
-          !(
-            a.kind === 'waapi' &&
-            el.contains(a.target) &&
-            a.detail.frames.length === 2 &&
-            ['.82', '.96'].includes(String(a.detail.frames[0].scale)) &&
-            String(a.detail.frames[1].scale) === '1'
-          ),
-      )
-      .filter((a) => !(a.kind === 'css-transition' && /^outline/.test(a.detail.property)));
+      .filter((a) => !pressPulse(a, el) && !outline(a));
     // changed elements on screen that no animation touches (not the animated element, inside it or around it, nor
     // what an element animating its size pushes along: what follows it)
     const whole = accepted.some((a) => a.kind === 'view-transition');
@@ -518,7 +539,7 @@ function pageTools({signedIn, perKind}) {
       p.errors = [];
       p.on('pageerror', (e) => p.errors.push(e.message));
       await p.addInitScript({
-        content: `window.__fakeFirebase = ${firebaseSource};\n(${pageTools})(${JSON.stringify({signedIn: SIGNED_IN, perKind: PER_KIND})});`,
+        content: `window.__fakeFirebase = ${firebaseSource};\n(${pageTools})(${JSON.stringify({signedIn: SIGNED_IN, perKind: PER_KIND, reactionMs: REACTION_MS})});`,
       });
       await open(p, {settleMs: 0});
       return p;
