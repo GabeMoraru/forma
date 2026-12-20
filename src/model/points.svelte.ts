@@ -4,10 +4,12 @@
    freezes in cfg.weekTargets (settleWeeks) so later settings or a changed clock leave it alone. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
+import {plural} from '../lib/format.ts';
 import {slotIndexOfLogKey} from './keys.ts';
 import {blockEnd, blocks, slotAt} from './plan.svelte.ts';
 import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from './program.ts';
 import {countSets} from './select.svelte.ts';
+import {roundOfSet} from './sets.ts';
 import {doneList, isLiftDay, isVisit, liveSession, store} from './store.svelte.ts';
 import type {DateKey, Session, SetEntry} from './types.ts';
 
@@ -72,6 +74,9 @@ export const isDeadDay = (d: DateKey) => deadDays.has(d);
 const forcedDay = (d: DateKey) => !!store.cfg.on[d] && !store.cfg.skip[d] && !deadDays.has(d);
 /** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
+/** announced skips (cfg.skip) in the calendar week of `date` */
+export const skipsInWeek = (date: DateKey) =>
+  Object.keys(store.cfg.skip).filter((d) => monday(d) === monday(date)).length;
 /** The week's plan days, Monday first: lift days from the first workout on, outside deload. This week's days that have
     passed keep what they were when last seen (cfg.weekLiftDays), so a later change of plan (usual week, forced days, a
     deload starting) re-judges only the days left and never forgives a day already missed. */
@@ -253,14 +258,13 @@ function setsForXp(s: Session) {
       sets = new Map<number, boolean>();
     entries.forEach((x, j) => {
       if (!x) return;
-      const set = perSide ? j >> 1 : j;
+      const set = perSide ? roundOfSet(j) : j;
       sets.set(set, !!sets.get(set) || !!x.restSkipped);
     });
     sets.forEach((restSkipped) => (restSkipped ? skipped++ : full++));
   }
   return {full, skipped};
 }
-const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 
 // what each finished workout earns on its own (sets, finishing, every set): week inputs (usual week, skips, the date)
 // don't touch it, so changing them only re-runs the cheap part below

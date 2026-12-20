@@ -1,7 +1,7 @@
 /* Training blocks (mesocycles), their phases, and each workout slot's sets and per-set RIR. The rules: program.ts. */
 import {add} from '../lib/dates.ts';
 import {EX} from './catalog.ts';
-import {generatedBlockId} from './keys.ts';
+import {generatedBlockId, sessionId} from './keys.ts';
 import {M4} from './legacy.ts';
 import {
   ACCESSORY_MUSCLES,
@@ -27,13 +27,24 @@ import {
   blockShapeV1,
   SECONDARY_FOCUS_MAX_SETS_FROM,
   SESSIONS_PER_WEEK,
+  TEMPLATE_DAYS,
   UNILATERAL_REST_SECONDS,
   type Role,
 } from './program.ts';
 import {plan} from './schedule.svelte.ts';
 import {autoTpl, exAt, primaryExercise} from './select.svelte.ts';
-import {doneList, store} from './store.svelte.ts';
-import type {Block, BlockShape, DateKey, PlannedSession, PrescribedSlot, Session, Slot, Templates} from './types.ts';
+import {doneList, gymFor, store} from './store.svelte.ts';
+import type {
+  Block,
+  BlockShape,
+  DateKey,
+  PlannedSession,
+  PrescribedSlot,
+  Session,
+  Slot,
+  TemplateId,
+  Templates,
+} from './types.ts';
 
 /** a generated block's shape under the current rules (a started block keeps the one saved in cfg.blockShapes) */
 const currentBlockShape = (index: number): BlockShape => ({weeks: BLOCK_WEEKS, ...ROTATION[index % ROTATION.length]});
@@ -85,6 +96,10 @@ export function blockAt(n: number): Block {
 export const curBlock = () => blockAt(doneList().length);
 export const blockOf = (s: {blk?: string}) => blocks().find((b) => b.id === s.blk) || blocks()[0];
 export const templatesOf = (s: {blk?: string}) => blockOf(s).tpl;
+/** a workout's name ("Upper A"): its block's templates name it (frozen with a started block); a planned workout not
+    yet placed in a block goes by the program's name for its day (`TEMPLATE_DAYS`) */
+export const workoutName = (s: {blk?: string; tpl: TemplateId}): string =>
+  (s.blk ? templatesOf(s)[s.tpl]?.name : undefined) ?? TEMPLATE_DAYS[s.tpl].name;
 export const microOf = (b: Block, n: number) => (b.startMicro || 1) + Math.floor((n - b.start) / SESSIONS_PER_WEEK);
 export const microNo = () => microOf(curBlock(), doneList().length);
 /** the last session number in a block */
@@ -201,6 +216,23 @@ export function timeline(): TimelineEntry[] {
     const end = at(blockEnd(b));
     return {b, a: at(b.start), z: end, dead: i < bl.length - 1 && end ? [add(end, 1), add(end, DELOAD_DAYS)] : null};
   });
+}
+
+/** A new session for the next planned workout on `date`, at that date's gym, in the current block and week. Each set
+    of a unilateral exercise is done once per side. */
+export function createSession(next: PlannedSession, date: DateKey): Session {
+  const block = curBlock();
+  return {
+    id: sessionId(date, next.tpl),
+    tpl: next.tpl,
+    date,
+    gym: gymFor(date),
+    log: {},
+    started: Date.now(),
+    blk: block.id,
+    micro: microNo(),
+    unilateralSetsPerSide: 1,
+  };
 }
 
 /** a planned workout as a session, n workouts after the next one, for showing its exercises and targets */

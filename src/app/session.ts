@@ -1,28 +1,29 @@
-/* Starting and finishing a workout session. */
+/* A workout session's state changes: starting it, logging sets, the rest between sets, finishing, skipping today and
+   today's gym. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
-import {sessionId, slotIndexOfLogKey, stationKey} from '../model/keys.ts';
-import {curBlock, freezeBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
-import {badges, points, sessionPoints} from '../model/points.svelte.ts';
+import {EX} from '../model/catalog.ts';
+import {logKey} from '../model/keys.ts';
+import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
+import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
-import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
+import {countSets, freezeVer, pagesOf, sessionComparison, setSeq, slotsOf} from '../model/select.svelte.ts';
+import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
 import {
   gymFor,
   gymName,
   liveSession,
-  loggedSets,
   saveCfg,
   saveSess,
   store,
   totalLogged,
   trainedOn,
+  unloggedSessionToday,
   workoutMinutes,
 } from '../model/store.svelte.ts';
-import type {PlannedSession, Session} from '../model/types.ts';
-import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
+import type {PlannedSession, Session, SetEntry} from '../model/types.ts';
 import {goTo} from './navigation.ts';
-import {openSheet} from './sheet.svelte.ts';
 import {ui, type RestState} from './ui.svelte.ts';
 
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
@@ -35,36 +36,95 @@ export function startSess(next: PlannedSession) {
     if (!slotsOf(preview({...next, gym: gymFor(today())})).length)
       return toast('No exercises available. Check gym equipment.');
     if (trainedOn(today())) return toast('One workout a day. The next one is tomorrow.');
-    const id = sessionId(today(), next.tpl),
+    const created = createSession(next, today()),
       b = curBlock();
-    store.sess[id] = {
-      id,
-      tpl: next.tpl,
-      date: today(),
-      gym: gymFor(today()),
-      log: {},
-      started: Date.now(),
-      blk: b.id,
-      micro: microNo(),
-      unilateralSetsPerSide: 1,
-    };
-    s = store.sess[id];
+    store.sess[created.id] = created;
+    s = store.sess[created.id];
     if (freezeBlock(b)) saveCfg();
     if (freezeVer(b)) saveCfg();
     if (store.cfg.skip[today()]) {
       delete store.cfg.skip[today()];
       saveCfg();
     }
-    saveSess(id);
+    saveSess(created.id);
   }
   const session = s;
-  const first = pagesOf(session).findIndex((pg) => pg.some(({sl, i}) => loggedSets(session, i) < sl.sets));
+  const first = pagesOf(session).findIndex((page) => pageHasSetsLeft(session, page));
   if (ui.session.id !== session.id) {
     endRest();
     ui.session = {id: session.id, page: first < 0 ? 0 : first, set: undefined};
     ui.draft = {};
   }
   goTo('sess');
+}
+
+/* ---------- logging a set ---------- */
+/** the key of a set's unsaved field values in `ui.draft`, before 'L' (weight), 'R' (reps) or 'I' (RIR) */
+export const setDraftKey = (slotIndex: number, setIndex: number) => slotIndex + '_' + setIndex;
+export interface SetLogOutcome {
+  /** the set already had an entry: this updated it (a running rest is left alone) */
+  updated: boolean;
+  /** a new set with sets still to log: where the logger moves on to */
+  next: NextSet | null;
+  /** a new set: the rest to start once the logger has moved on (`startRest`); null for an update */
+  rest: Parameters<typeof startRest>[0] | null;
+  /** what the rest bar says without a countdown: "Go: <superset partner>", "Next set" or "All sets logged" */
+  headline: string;
+}
+/** Saves a set (a new entry, or an update of one already logged) and pins the slot's exercise for the session. Says
+    where the logger goes next and the rest before it; the caller moves the logger, then starts that rest (leaving a
+    screen ends its "Go: B" rest, so the new rest must start after the move). */
+export function logSet(
+  sessionId: string,
+  {
+    slotIndex,
+    setIndex,
+    load,
+    reps,
+    rir,
+  }: {slotIndex: number; setIndex: number; load: number; reps: number; rir: number},
+): SetLogOutcome {
+  const s = store.sess[sessionId];
+  if (!s || s.done) throw new Error('logSet: no open session ' + sessionId);
+  const pageIndex = pagesOf(s).findIndex((page) => page.some((x) => x.i === slotIndex)),
+    page = pagesOf(s)[pageIndex];
+  if (!page) throw new Error('logSet: slot ' + slotIndex + ' is not on a screen of ' + sessionId);
+  const order = setSeq(page),
+    position = order.findIndex((x) => page[x.e].i === slotIndex && x.k === setIndex);
+  if (position < 0) throw new Error('logSet: no set ' + setIndex + ' in slot ' + slotIndex);
+  const logged = order[position],
+    slotKey = logKey(s.tpl, slotIndex),
+    previousEntry = s.log[slotKey]?.[setIndex],
+    // updating a set keeps the mark of a rest skipped after it
+    entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})},
+    ts = entry.ts as number;
+  s.log[slotKey] ??= [];
+  s.log[slotKey][setIndex] = entry;
+  s.ex = {...s.ex, [slotIndex]: page[logged.e].ex};
+  for (const field of ['L', 'R', 'I']) delete ui.draft[setDraftKey(slotIndex, setIndex) + field];
+  saveSess(s.id);
+  if (previousEntry) {
+    // an update leaves a running rest alone; if the rest follows this very set, it follows the updated entry
+    const r = ui.rest;
+    if (r?.session_id === s.id && r.logged.slot === slotKey && r.logged.k === setIndex) r.logged = {...r.logged, ts};
+    return {updated: true, next: null, rest: null, headline: 'All sets logged'};
+  }
+  const next = nextSetAfter(s, pagesOf(s), pageIndex, position),
+    seconds = next ? restAfterSet(page, logged, next.set) : null,
+    headline = !next ? 'All sets logged' : seconds === null ? 'Go: ' + EX[page[1 - logged.e].ex].n : 'Next set';
+  return {
+    updated: false,
+    next,
+    rest: {
+      session_id: s.id,
+      seconds,
+      headline,
+      nothing_left_to_log: !next,
+      logged: {slot: slotKey, k: setIndex, ts},
+      page: next ? next.page : pageIndex,
+    },
+    headline,
+  };
 }
 
 /* ---------- rest between sets ---------- */
@@ -136,27 +196,29 @@ export function nextWorkout(): {name: string; day: string} | null {
   const next = plan(1)[0];
   if (!next) return null;
   const session = preview(next as PlannedSession);
-  return {name: templatesOf(session)[session.tpl].name, day: weekdayAndDayOfMonth(session.date)};
+  return {name: workoutName(session), day: weekdayAndDayOfMonth(session.date)};
 }
 
-/** Marks a session done and shows how its sets compare with last time. */
-export function finish(s: Session) {
+/** what the finished-workout sheet shows (ui/sheets `finishWorkout` opens it) */
+export interface FinishedWorkout {
+  name: string;
+  sets: number;
+  gym: string;
+  up: number;
+  same: number;
+  down: number;
+  volume: number;
+  minutes: number | null;
+  next: {name: string; day: string} | null;
+  earned: SessionPoints | null;
+  xpBefore: number;
+  streak: number;
+  newBadges: string[];
+}
+/** Marks a session done, goes back to Today, and returns how its sets compare with last time and what it earned. */
+export function finish(s: Session): FinishedWorkout {
   endRest();
-  let up = 0,
-    same = 0,
-    down = 0,
-    volume = 0;
-  Object.entries(s.log).forEach(([key, arr]) => {
-    const station = stationKey(exAt(s, slotIndexOfLogKey(key)), s.gym);
-    arr.forEach((x, j) => {
-      if (!x) return;
-      volume += x.load * x.reps;
-      const result = verdict(x, prevEntry(station, j, s.id));
-      if (result === 'up') up++;
-      else if (result === 'down') down++;
-      else if (result) same++;
-    });
-  });
+  const {up, same, down, volume} = sessionComparison(s);
   const xpBefore = points().xp,
     earnedBefore = new Set(
       badges()
@@ -168,7 +230,8 @@ export function finish(s: Session) {
   s.finished = Date.now();
   saveSess(s.id);
   goTo('today');
-  openSheet(templatesOf(s)[s.tpl].name + ' complete', CompleteSheet, {
+  return {
+    name: workoutName(s),
     sets: totalLogged(s),
     gym: gymName(s.gym),
     up,
@@ -183,5 +246,42 @@ export function finish(s: Session) {
     newBadges: badges()
       .filter((b) => b.earned && !earnedBefore.has(b.id))
       .map((b) => b.name),
-  });
+  };
+}
+
+/* ---------- today ---------- */
+/** "Can't train today?": marks today No lift (the plan moves on) and puts a workout opened today with nothing logged
+    back to not started. Returns where the workout moved, whether this week now has more skips than it excuses, and
+    the undo. */
+export function skipToday(): {moved: {name: string; day: string} | null; streakAtRisk: boolean; undo: () => void} {
+  const skippedDate = today(),
+    unstarted = unloggedSessionToday(),
+    startedAt = unstarted?.started;
+  if (unstarted) {
+    delete unstarted.started;
+    saveSess(unstarted.id);
+  }
+  store.cfg.skip[skippedDate] = 1;
+  saveCfg();
+  const undo = () => {
+    delete store.cfg.skip[skippedDate];
+    saveCfg();
+    if (unstarted && startedAt) {
+      unstarted.started = startedAt;
+      saveSess(unstarted.id);
+    }
+  };
+  return {moved: nextWorkout(), streakAtRisk: skipsInWeek(skippedDate) > SKIPS_EXCUSED, undo};
+}
+/** Today's gym (later days follow the usual week). The open workout moves with it: its pinned exercises and unsaved
+    fields go, since another gym has other machines. */
+export function setTodaysGym(gymId: string, live?: Session) {
+  if (live && live.gym !== gymId) {
+    live.gym = gymId;
+    delete live.ex;
+    ui.draft = {};
+    saveSess(live.id);
+  }
+  store.cfg.gym[today()] = gymId;
+  saveCfg();
 }

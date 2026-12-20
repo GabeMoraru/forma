@@ -2,16 +2,16 @@
   import {tick} from 'svelte';
   import {TABS, ui} from '../../app/ui.svelte.ts';
   import {shortDate} from '../../lib/dates.ts';
-  import {fmtL} from '../../lib/format.ts';
+  import {fmtL, plural} from '../../lib/format.ts';
   import {animate} from '../../lib/motion.ts';
   import {EX, MUSC} from '../../model/catalog.ts';
-  import {sparkPts, stations, strength, type HistoryEntry} from '../../model/select.svelte.ts';
+  import {exerciseGyms, sparkPts, stations, strengthTrendPercent} from '../../model/select.svelte.ts';
   import type {MuscleGroup} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import {reveal, revealRows} from '../motion.ts';
   import {SHORT_NAMES} from '../names.ts';
-  import {exGyms, openExerciseSheet} from '../sheets/exercise.ts';
+  import {openExerciseSheet} from '../sheets/exercise.ts';
 
   /* Exercises: one list across gyms. An exercise's sheet holds its form demo, and per gym its machine setup and history. */
   const exercises = $derived([...new Set(stations().map(([, o]) => o.ex))]);
@@ -29,14 +29,6 @@
   const grouped = $derived(
     groups.map((g) => [g, list.filter((ex) => EX[ex].g === g)] as const).filter(([, exs]) => exs.length),
   );
-  // estimated strength change over the history shown (first set each day, like the sparkline)
-  const trendPercent = (h: HistoryEntry[]) => {
-    if (h.length < 2) return null;
-    const [a, z] = [h[0].sets[0], h[h.length - 1].sets[0]];
-    const percent = Math.round((strength(z.load, z.reps, z.rir) / strength(a.load, a.reps, a.rir) - 1) * 100);
-    // a 0 lb start (bodyweight logged as 0) has no ratio
-    return Number.isFinite(percent) ? percent : null;
-  };
   let matches: HTMLElement, resultCount: HTMLElement, queryField: HTMLInputElement;
 </script>
 
@@ -70,17 +62,17 @@
     {#each groups as g (g)}<option value={g}>{MUSC[g]}</option>{/each}
   </select>
 </div>
-<p id="resultCount" role="status" bind:this={resultCount}>{list.length} exercise{list.length === 1 ? '' : 's'}</p>
+<p id="resultCount" role="status" bind:this={resultCount}>{plural(list.length, 'exercise')}</p>
 <div id="matches" bind:this={matches} use:reveal>
   {#each grouped as [g, exs] (g)}
     <section class="libGroup">
       <h2 class="libHead">{MUSC[g]}<small>{exs.length}</small></h2>
       {#each exs as ex (ex)}
         {@const e = EX[ex]}
-        {@const h = exGyms(ex)[0]?.h || []}
+        {@const h = exerciseGyms(ex)[0]?.h || []}
         {@const last = h.at(-1)}
         {@const pts = sparkPts(h)}
-        {@const trend = trendPercent(h)}
+        {@const trend = strengthTrendPercent(h)}
         <button class="row" data-x={ex} onclick={() => openExerciseSheet(ex)}>
           <RepPreview key={ex} />
           <span class="name">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {Action} from 'svelte/action';
   import {closeSheet} from '../../app/sheet.svelte.ts';
+  import {countWord, plural} from '../../lib/format.ts';
   import {reducedMotion} from '../../lib/motion.ts';
   import type {SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
@@ -34,7 +35,6 @@
     newBadges: string[];
   } = $props();
   const compared = $derived(up + same + down);
-  const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 
   // a number counts up from 0 after the sheet has slid in (shown final at once with reduced motion)
   const countUp: Action<HTMLElement, number> = (element, target) => {
@@ -60,7 +60,7 @@
 </div>
 <dl class="finishStats">
   <div style="--i:0">
-    <dt>{sets === 1 ? 'Set' : 'Sets'}</dt>
+    <dt>{countWord(sets, 'Set')}</dt>
     <dd use:countUp={sets}>{sets}</dd>
   </div>
   <div style="--i:1">

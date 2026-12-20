@@ -8,6 +8,7 @@
   import {watchFriends} from './app/friends.svelte.ts';
   import {keepWeeksSettled} from './app/weeks.svelte.ts';
   import {store} from './model/store.svelte.ts';
+  import {syncWidgetWithNextWorkout} from './app/widget.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
   import LevelButton from './ui/parts/LevelButton.svelte';
@@ -25,6 +26,10 @@
 
   keepWeeksSettled();
   watchFriends(() => openFriends());
+  // the widget doc follows the next workout (app/widget.ts), once the account's data is in
+  $effect(() => {
+    if (ui.serverData && store.cfg.gyms && !store.cfg.onboarding) syncWidgetWithNextWorkout();
+  });
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();

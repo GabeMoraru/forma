@@ -2,7 +2,8 @@
   import {shortDate} from '../../lib/dates.ts';
   import {EX} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
-  import {exHistory} from '../../model/select.svelte.ts';
+  import {dateOfVisitGym, stationKey} from '../../model/keys.ts';
+  import {exerciseGyms, exHistory} from '../../model/select.svelte.ts';
   import {gymIcon, gymName, gyms, isVisit} from '../../model/store.svelte.ts';
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';
@@ -11,13 +12,13 @@
   import HistTable from '../parts/HistTable.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import Trend from '../parts/Trend.svelte';
-  import {exGyms, openExerciseSheet} from './exercise.ts';
+  import {openExerciseSheet} from './exercise.ts';
   import {openMachineSetup} from './index.ts';
 
   let {ex, gym}: {ex: string; gym?: string} = $props();
-  const gs = $derived(exGyms(ex));
+  const gs = $derived(exerciseGyms(ex));
   const cur = $derived(gs.find((x) => x.g === gym) || gs[0]);
-  const station = $derived(cur?.k || ex + '@' + (gym || gyms()[0].id));
+  const station = $derived(cur?.k || stationKey(ex, gym || gyms()[0].id));
   // Back runs after this sheet is gone (its props are then undefined): read everything now
   function setup() {
     const [shownEx, shownGym] = [ex, cur?.g];
@@ -32,7 +33,7 @@
   <div class="pair exGym" use:pill>
     {#each gs as x (x.g)}
       <button data-xg={x.g} aria-pressed={x === cur} onclick={() => openExerciseSheet(ex, x.g, 'swap')}>
-        <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(x.g.slice(2)) : ''}
+        <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(dateOfVisitGym(x.g)) : ''}
       </button>
     {/each}
   </div>

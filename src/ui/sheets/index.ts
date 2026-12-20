@@ -1,13 +1,16 @@
 /* Opening each sheet. Components call these instead of importing each other's sheets. */
 import {closeSheet, openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
+import {finish} from '../../app/session.ts';
 import {timeLabel} from '../../lib/dates.ts';
 import {EX} from '../../model/catalog.ts';
+import {exerciseOfStation} from '../../model/keys.ts';
 import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
 import {toast} from '../../lib/feedback.svelte.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
+import CompleteSheet from './CompleteSheet.svelte';
 import DemoSheet from './DemoSheet.svelte';
 import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
@@ -17,7 +20,12 @@ import {exAt, pagesOf} from '../../model/select.svelte.ts';
 
 /** a station's machine settings and weight step; Back returns to the sheet it came from (`back`), else closes */
 export function openMachineSetup(station: string, back?: () => void) {
-  openSheet(EX[station.split('@')[0]].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
+  openSheet(EX[exerciseOfStation(station)].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
+}
+/** Finishes a workout and shows how it went (how its sets compare with last time, XP, the next workout). */
+export function finishWorkout(s: Session) {
+  const {name, ...summary} = finish(s);
+  openSheet(name + ' complete', CompleteSheet, summary);
 }
 /** an exercise's form demo and cues */
 export function demoSheet(ex: string, back?: () => void) {

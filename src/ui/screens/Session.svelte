@@ -4,19 +4,22 @@
   import {cubicOut} from 'svelte/easing';
   import {fade, slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
+  import {endRest, logSet, setDraftKey, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
-  import {fmtL} from '../../lib/format.ts';
+  import {countWord, fmtL, plural} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
-  import {templatesOf} from '../../model/plan.svelte.ts';
+  import {logKey, stationKey} from '../../model/keys.ts';
+  import {workoutName} from '../../model/plan.svelte.ts';
+  import {POINTS} from '../../model/points.svelte.ts';
   import {countSets, exHistory, pagesOf, prescribe, setSeq, stepOf, warmupSets} from '../../model/select.svelte.ts';
-  import {loggedSets, saveSess, store, totalLogged} from '../../model/store.svelte.ts';
-  import type {Session, SetEntry, SlotView} from '../../model/types.ts';
+  import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
+  import {loggedSets, store, totalLogged} from '../../model/store.svelte.ts';
+  import type {Session, SlotView} from '../../model/types.ts';
   import {DEMO} from '../demo/form.ts';
   import Muscle from '../demo/Muscle.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
@@ -28,7 +31,7 @@
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
-  import {demoSheet, openMachineSetup} from '../sheets/index.ts';
+  import {demoSheet, finishWorkout, openMachineSetup} from '../sheets/index.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
   import JumpSheet from '../sheets/JumpSheet.svelte';
 
@@ -45,8 +48,24 @@
   const pageIndex = $derived(Math.max(0, Math.min(ui.session.page, pages.length - 1)));
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
 
-  // what each reps-in-reserve pick means, said plainly under the choices
-  const warmupLabel = (n: number) => (n ? n + (n > 1 ? ' warm-ups' : ' warm-up') : '');
+  const warmupLabel = (n: number) => (n ? plural(n, 'warm-up') : '');
+  // the share of a set's XP a skipped rest keeps (POINTS), for the Skip button: "½ XP"
+  const skippedRestXpShare = POINTS.setRestSkipped / POINTS.set;
+  const skippedRestXp =
+    skippedRestXpShare === 0.5
+      ? {short: '½', words: 'half'}
+      : {short: Math.round(skippedRestXpShare * 100) + '%', words: Math.round(skippedRestXpShare * 100) + '%'};
+
+  // the set the logger shows: the one picked (ui.session.set), else the screen's first set not logged yet
+  const order = $derived(pg ? setSeq(pg) : []);
+  const isLogged = ({e, k}: SetPosition) => !!s && !!pg && isSetLogged(s, pg[e].i, k);
+  const position = $derived.by(() => {
+    const firstLeft = order.findIndex((x) => !isLogged(x));
+    return Math.min(ui.session.set ?? (firstLeft < 0 ? order.length - 1 : firstLeft), order.length - 1);
+  });
+  // a set's tab: "Set 2", "Left 2", or in a superset "A2", "A2 L"
+  const tabName = ({e, k}: SetPosition) =>
+    pg && pg.length > 1 ? pairSetName('AB'[e], pg[e].sl, k) : setName((pg as SlotView[])[e].sl, k);
 
   // the rest digits update four times a second while it runs; the ring drains as one CSS animation (app.css)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
@@ -156,44 +175,13 @@
 
   // swipe between screens: the card follows the finger, rubber-bands at the ends
   let swipe: {x: number; y: number; time: number; axis: 'x' | 'y' | null; dx: number} | null = null;
-</script>
 
-{#if s && !s.done && pg}
-  {@render logger(s, pg)}
-{/if}
-
-{#snippet logger(s: Session, pg: SlotView[])}
-  {@const pair = pg.length > 1}
-  {@const seq = setSeq(pg)}
-  {@const isLogged = ({e, k}: {e: number; k: number}) => !!(s.log[s.tpl + ':' + pg[e].i] || [])[k]}
-  {@const next = seq.findIndex((x) => !isLogged(x))}
-  {@const pos = Math.min(ui.session.set ?? (next < 0 ? seq.length - 1 : next), seq.length - 1)}
-  {@const {e: ei, k} = seq[pos]}
-  {@const {sl, i, ex} = pg[ei]}
-  {@const e = EX[ex]}
-  {@const key = ex + '@' + s.gym}
-  {@const lg = s.log[s.tpl + ':' + i] || []}
-  {@const id = i + '_' + k}
-  {@const done = lg[k]}
-  {@const p = prescribe(s, i, k)}
-  {@const L = ui.draft[id + 'L'] ?? done?.load ?? p.load ?? ''}
-  {@const R = ui.draft[id + 'R'] ?? done?.reps ?? p.reps}
-  {@const rv = ui.draft[id + 'I'] ?? done?.rir}
-  {@const restHere = !!rest && rest.page === pageIndex}
-  {@const gated = resting && restHere && !done}
-  {@const restLeft = rest?.ends_at && !rest.finished ? Math.max(0, rest.ends_at - now) : 0}
-  {@const count = totalLogged(s)}
-  {@const total = countSets(s)}
-  {@const last = pageIndex === pages.length - 1}
-  {@const all = count === total}
-  {@const pageLeft = (q: SlotView[]) => q.some((x) => loggedSets(s, x.i) < x.sl.sets)}
-  {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
-  {@const tabName = ({e: x, k: j}: {e: number; k: number}) =>
-    pair ? pairSetName('AB'[x], pg[x].sl, j) : setName(sl, j)}
-  {@const move = (n: number, j?: number, fromExercise = ei) => {
+  // to screen n (and its set j): the card turns toward it; on the same screen, the set's fields rise in
+  function move(n: number, j?: number, fromExercise = order[position]?.e) {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
-      swap = !dir && j != null && seq[j]?.e !== fromExercise;
+      pair = !!pg && pg.length > 1,
+      swap = !dir && j != null && order[j]?.e !== fromExercise;
     // a superset's "Go: B" (no countdown) belongs to its own screen: leaving that screen ends it
     if (dir && rest && !rest.ends_at && !rest.nothing_left_to_log) endRest();
     ui.session.page = n;
@@ -210,11 +198,16 @@
         {opacity: 1, transform: 'none'},
       ]),
     );
-  }}
-  {@const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement}
-  {@const setField = (t: 'L' | 'R', value: number, sign: number) => {
+  }
+  const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement;
+  // the shown set's unsaved field values (ui.draft)
+  const shownSetDraftKey = () => {
+    const {e, k} = order[position];
+    return setDraftKey((pg as SlotView[])[e].i, k);
+  };
+  function setField(t: 'L' | 'R', value: number, sign: number) {
     const inp = field(t);
-    ui.draft[id + t] = inp.value = String(value);
+    ui.draft[shownSetDraftKey() + t] = inp.value = String(value);
     // the number rolls: up on +, down on −
     animate(
       inp,
@@ -224,49 +217,42 @@
       ],
       180,
     );
-  }}
-  {@const step = (t: 'L' | 'R', sign: number) => {
-    const inp = field(t),
-      inc = t === 'L' ? stepOf(key) : 1;
+  }
+  function step(t: 'L' | 'R', sign: number) {
+    if (!s || !pg) return;
+    const {e, k} = order[position],
+      {i, ex} = pg[e],
+      inp = field(t),
+      inc = t === 'L' ? stepOf(stationKey(ex, s.gym)) : 1;
     const val = Number(inp.value.replace(',', '.')) || 0;
     // an empty weight starts from the prescription, else a light first guess (4 steps), not from 0
     const nextValue =
       t === 'L' && !inp.value.trim()
-        ? (p.load ?? inc * 4)
+        ? (prescribe(s, i, k).load ?? inc * 4)
         : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
     setField(t, nextValue, sign);
-  }}
-  {@const log = () => {
-    // {@const} values are live: take the set being logged before the log changes them
-    const at = {
-      pos,
-      ei,
-      k,
-      i,
-      ex,
-      id,
-      done,
-      seq,
-      pair,
-      page: pageIndex,
-      name: tabName(seq[pos]),
-      partnerName: pair ? EX[pg[1 - ei].ex].n : '',
-      restSeconds: Math.max(...pg.map((x) => x.sl.rest)),
-      sides: !!sl.sides,
-      sideRestSeconds: sl.rest,
-    };
-    const load = Number(field('L').value.replace(',', '.')),
-      reps = Number(field('R').value),
-      rir = (ui.draft[at.id + 'I'] as number | undefined) ?? at.done?.rir;
-    if (!field('L').value.trim() || !Number.isFinite(load) || load < 0) {
-      field('L').focus();
-      return toast('Enter a weight in lb');
-    }
-    if (!Number.isInteger(reps) || reps < 1) {
-      field('R').focus();
-      return toast('Enter whole reps');
-    }
-    if (rir == null) {
+  }
+  function log() {
+    if (!s || !pg) return;
+    // the shown set changes once it is logged: take what is needed first
+    const {e: ei, k} = order[position],
+      {i} = pg[ei],
+      at = {pos: position, ei, page: pageIndex, name: tabName(order[position]), id: setDraftKey(i, k)},
+      done = s.log[logKey(s.tpl, i)]?.[k];
+    const entry = readSetEntry(
+      field('L').value,
+      field('R').value,
+      (ui.draft[at.id + 'I'] as number | undefined) ?? done?.rir,
+    );
+    if ('invalidField' in entry) {
+      if (entry.invalidField === 'load') {
+        field('L').focus();
+        return toast('Enter a weight in lb');
+      }
+      if (entry.invalidField === 'reps') {
+        field('R').focus();
+        return toast('Enter whole reps');
+      }
       animate(document.getElementById('rir'), [
         {transform: 'translateX(-6px)'},
         {transform: 'translateX(6px)'},
@@ -274,57 +260,18 @@
       ]);
       return toast('Choose reps in reserve');
     }
-    const slotKey = s.tpl + ':' + at.i,
-      previousEntry = s.log[slotKey]?.[at.k],
-      // updating a set keeps the mark of a rest skipped after it
-      entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})};
-    s.log[slotKey] ??= [];
-    s.log[slotKey][at.k] = entry;
-    s.ex = {...s.ex, [at.i]: at.ex};
-    for (const t of ['L', 'R', 'I']) delete ui.draft[at.id + t];
-    saveSess(s.id);
-    const completed = at.page,
-      remaining = pages.findIndex(pageLeft),
-      moving_on = !at.done && remaining >= 0;
-    const past_failure = rir === PAST_FAILURE;
-    let rest_seconds: number | null = null,
-      rest_page = at.page,
-      headline = 'All sets logged';
-    if (at.done) {
-      // an update leaves a running rest alone; if the rest follows this very set, it follows the updated entry
-      const r = ui.rest;
-      if (r?.session_id === s.id && r.logged.slot === slotKey && r.logged.k === at.k)
-        r.logged = {...r.logged, ts: entry.ts as number};
-    } else if (moving_on) {
-      // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
-      const here = [...at.seq.slice(at.pos + 1), ...at.seq.slice(0, at.pos)].find((x) => !isLogged(x)),
-        following = pages.findIndex((q, n) => n > at.page && pageLeft(q));
-      rest_page = here ? at.page : following < 0 ? remaining : following;
-      move(rest_page, here ? at.seq.indexOf(here) : undefined, at.ei);
-      // a superset's A goes straight to B; everything else rests
-      const straightToPartner = at.pair && here && here.e !== at.ei && at.ei === 0;
-      // between the two sides of a set: that exercise's own rest, even inside a superset
-      rest_seconds = straightToPartner ? null : here?.e === at.ei && at.sides ? at.sideRestSeconds : at.restSeconds;
-      headline = straightToPartner ? 'Go: ' + at.partnerName : 'Next set';
-    }
+    const outcome = logSet(s.id, {slotIndex: i, setIndex: k, ...entry});
+    if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
     // the bar under Log set shows what was logged (a toast there would cover the controls)
-    if (!at.done)
-      startRest({
-        session_id: s.id,
-        seconds: rest_seconds,
-        headline,
-        nothing_left_to_log: !moving_on,
-        logged: {slot: slotKey, k: at.k, ts: entry.ts as number},
-        page: rest_page,
-      });
+    if (outcome.rest) startRest(outcome.rest);
     toast(
-      past_failure
+      entry.rir === PAST_FAILURE
         ? 'Past failure: stop a rep sooner'
-        : at.done
+        : outcome.updated
           ? at.name + ' updated'
-          : moving_on
+          : outcome.next
             ? at.name + ' logged'
-            : headline,
+            : outcome.headline,
     );
     tick().then(() => {
       // the set's check draws itself (again, for an update)
@@ -337,7 +284,7 @@
           ],
           280,
         );
-      if (at.done) {
+      if (outcome.updated) {
         // an update: the numbers just saved grow and settle back, and the set's tab with them
         const pop = [{transform: 'none'}, {transform: 'scale(1.06)', offset: 0.4}, {transform: 'none'}];
         animate(document.querySelector('#entry .steps'), pop, {duration: 420, easing: EASE.spring});
@@ -345,7 +292,7 @@
         drawCheck();
       } else {
         // a screen whose sets are all in: its pill fills with mint from the left
-        const pill = document.querySelector(`.track i.ok[data-page="${completed}"] span`);
+        const pill = document.querySelector(`.track i.ok[data-page="${at.page}"] span`);
         animate(pill, [{transform: 'scaleX(0)'}, {transform: 'none'}], 420);
         animate(document.getElementById('list'), [{transform: 'scale(1.15)'}, {transform: 'none'}]);
         if (pageIndex === at.page) drawCheck();
@@ -356,19 +303,44 @@
         {transform: 'none'},
       ]);
     });
-  }}
-  {@const jump = () =>
-    openSheet(templatesOf(s)[s.tpl].name, JumpSheet, {
-      session: s,
-      pages,
-      current: pageIndex,
-      onjump: (n: number) => move(n),
-    })}
-  {@const snapBack = (card: HTMLElement) => {
+  }
+  function jump() {
+    if (!s) return;
+    openSheet(workoutName(s), JumpSheet, {session: s, pages, current: pageIndex, onjump: (n: number) => move(n)});
+  }
+  function snapBack(card: HTMLElement) {
     const from = card.style.transform;
     card.style.transform = '';
     if (from) animate(card, [{transform: from}, {transform: 'none'}], {duration: 320, easing: EASE.spring});
-  }}
+  }
+</script>
+
+{#if s && !s.done && pg}
+  {@render logger(s, pg)}
+{/if}
+
+{#snippet logger(s: Session, pg: SlotView[])}
+  {@const pair = pg.length > 1}
+  {@const seq = order}
+  {@const pos = position}
+  {@const {e: ei, k} = seq[pos]}
+  {@const {sl, i, ex} = pg[ei]}
+  {@const e = EX[ex]}
+  {@const key = stationKey(ex, s.gym)}
+  {@const id = setDraftKey(i, k)}
+  {@const done = s.log[logKey(s.tpl, i)]?.[k]}
+  {@const p = prescribe(s, i, k)}
+  {@const L = ui.draft[id + 'L'] ?? done?.load ?? p.load ?? ''}
+  {@const R = ui.draft[id + 'R'] ?? done?.reps ?? p.reps}
+  {@const rv = ui.draft[id + 'I'] ?? done?.rir}
+  {@const restHere = !!rest && rest.page === pageIndex}
+  {@const gated = resting && restHere && !done}
+  {@const restLeft = rest?.ends_at && !rest.finished ? Math.max(0, rest.ends_at - now) : 0}
+  {@const count = totalLogged(s)}
+  {@const total = countSets(s)}
+  {@const last = pageIndex === pages.length - 1}
+  {@const all = count === total}
+  {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
 
   <header class="sbar">
     <button class="round" id="back" aria-label="Back to Today" onclick={() => goTo('today')}>
@@ -385,15 +357,15 @@
           </span>
         </button>
       {:else}
-        <span id="dayName" transition:fade={{duration: 150}}>{templatesOf(s)[s.tpl].name}</span>
+        <span id="dayName" transition:fade={{duration: 150}}>{workoutName(s)}</span>
       {/if}
     </span><button
       class="text"
       id="finish"
       onclick={() => {
         if (!count) return toast('Log a set before finishing');
-        if (all) return finish(s);
-        openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finish(s)});
+        if (all) return finishWorkout(s);
+        openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finishWorkout(s)});
       }}
     >
       Finish
@@ -518,7 +490,7 @@
               <!-- before a pick it says the target; a pick says what it means -->
               <span class={['rirCaption', rv === PAST_FAILURE && 'over', rv == null && 'goalCaption']} use:pulse={rv}>
                 {rv == null
-                  ? `Target ${rirLabel(p.rir)} rep${p.rir === 1 ? '' : 's'} left`
+                  ? `Target ${rirLabel(p.rir)} ${countWord(p.rir, 'rep')} left`
                   : rirLabel(rv as number) + ' · ' + rirMeaning(rv as number)}
               </span>
             </div>
@@ -562,8 +534,12 @@
                   {rest.ends_at ? timeLabel(Math.ceil(restLeft / 1000)) : rest.headline}
                 </b>
               </div>
-              {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
-                  Skip<small>½ XP</small>
+              {#if resting}<button
+                  id="restSkip"
+                  aria-label="Skip rest: the set earns {skippedRestXp.words} XP"
+                  onclick={skipRest}
+                >
+                  Skip<small>{skippedRestXp.short} XP</small>
                 </button>{/if}
             </div>
           {/if}
@@ -608,7 +584,11 @@
       <button class="text" id="list" onclick={jump}>
         <Icon name="list" size={18} />{pages.slice(0, pageIndex).flat().length + ei + 1}/{pages.flat().length} exercises
       </button>
-      <button id="next" onclick={() => (all ? finish(s) : move(last ? pages.findIndex(pageLeft) : pageIndex + 1))}>
+      <button
+        id="next"
+        onclick={() =>
+          all ? finishWorkout(s) : move(last ? pages.findIndex((q) => pageHasSetsLeft(s, q)) : pageIndex + 1)}
+      >
         {all ? 'Finish' : last ? 'Missed sets' : 'Next'}
         <Icon name="right" size={17} />
       </button>

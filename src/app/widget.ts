@@ -1,14 +1,20 @@
 /* A summary doc for a future home-screen widget: the schedule as the app plans it, and the next session's first-set targets. */
 import {today} from '../lib/clock.svelte.ts';
 import {MUSC, EX, rirLabel} from '../model/catalog.ts';
-import {curBlock, microNo, timeline} from '../model/plan.svelte.ts';
+import {curBlock, microNo, preview, timeline} from '../model/plan.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {pagesOf, prescribe} from '../model/select.svelte.ts';
+import {setsPerSide} from '../model/sets.ts';
 import {doneList, liveSession} from '../model/store.svelte.ts';
-import type {Session} from '../model/types.ts';
-import {SHORT_NAMES} from '../ui/names.ts';
+import type {PlannedSession, Session} from '../model/types.ts';
 import {accountDocs} from './sync.svelte.ts';
 
+/** Keeps the widget doc on the workout Today shows: the open one, else the next planned. Runs from an App effect. */
+export function syncWidgetWithNextWorkout() {
+  const live = liveSession(),
+    next = live || plan(1)[0];
+  if (next) syncWidget(live || preview(next as PlannedSession));
+}
 let lastWidget = '';
 export function syncWidget(s: Session) {
   if (!accountDocs) return;
@@ -16,8 +22,8 @@ export function syncWidget(s: Session) {
     pg.map(({sl, i, ex: k}, n) => {
       const p = prescribe(s, i, 0);
       return {
-        n: SHORT_NAMES[k] || EX[k].n,
-        sets: sl.sides ? sl.sets / 2 : sl.sets,
+        n: EX[k].shortName || EX[k].n,
+        sets: setsPerSide(sl),
         ...(sl.sides && {perSide: 1}),
         reps: sl.range.join('–'),
         load: p.load,

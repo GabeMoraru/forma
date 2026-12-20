@@ -2,13 +2,14 @@
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {EX} from '../../model/catalog.ts';
+  import {exerciseOfStation, gymOfStation} from '../../model/keys.ts';
   import {stepOf} from '../../model/select.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
   import {DEMO} from '../demo/form.ts';
   import {SETUP_LABELS} from './setupLabels.ts';
 
   let {station, back}: {station: string; back?: () => void} = $props();
-  const gym = $derived(station.split('@')[1]);
+  const gym = $derived(gymOfStation(station));
   const EXAMPLES: Record<string, string> = {
     Seat: 'e.g. 4',
     Back: 'e.g. 2nd notch',
@@ -19,7 +20,7 @@
   };
   // only the settings this station has (from its demo's setup), plus any saved before
   const settingsOfStation = $derived.by(() => {
-    const exercise = station.split('@')[0],
+    const exercise = exerciseOfStation(station),
       spec = DEMO[exercise],
       machine = EX[exercise].eq === 'stack' || EX[exercise].eq === 'plate',
       cable = !!spec?.cable || EX[exercise].eq === 'cable';
