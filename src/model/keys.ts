@@ -15,6 +15,11 @@ export const slotIndexOfLogKey = (key: string) => +key.split(':')[1];
 
 /** a one-off visit to another gym, one per date ("x_<date>", in cfg.visits) */
 export const visitGymId = (date: DateKey) => 'x_' + date;
+/** the date of a one-off visit's gym id */
+export const dateOfVisitGym = (visitId: string): DateKey => visitId.slice(2);
+
+/** a new gym of your own ("g<time in base 36>") */
+export const newGymId = () => 'g' + Date.now().toString(36);
 
 /** a workout session ("s_<date>_<tpl>") */
 export const sessionId = (date: DateKey, tpl: TemplateId) => 's_' + date + '_' + tpl;

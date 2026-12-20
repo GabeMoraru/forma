@@ -1,6 +1,7 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
-  import {DAYS} from '../../model/catalog.ts';
+  import {WEEKDAYS} from '../../lib/dates.ts';
+  import {MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from '../../model/program.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {DayMode} from '../../model/types.ts';
   import {pill} from '../motion.ts';
@@ -33,17 +34,20 @@
 
 <section>
   <div class="heading"><h2>Usual week</h2></div>
-  <p class="note">Choose your available lifting days. The plan uses at most 4 a week, never more than 2 in a row.</p>
+  <p class="note">
+    Choose your available lifting days. The plan uses at most {MAX_TRAINING_DAYS_PER_WEEK} a week, never more than {MAX_TRAINING_DAYS_IN_A_ROW}
+    in a row.
+  </p>
   <div class="surface">
     {#each WEEK as d (d)}
       {@const mode = days[d]?.s === 'pref' ? 'pref' : 'rest'}
       <div class="row wk">
-        <span class="wkDay">{DAYS[d]}</span>
+        <span class="wkDay">{WEEKDAYS[d]}</span>
         <div class="wkBody">
           <div class="choices" use:pill>
             {#each MODES as [k, l] (k)}
               <button
-                aria-label="{DAYS[d]} · {l}"
+                aria-label="{WEEKDAYS[d]} · {l}"
                 data-wd={d}
                 data-mode={k}
                 aria-pressed={mode === k}
@@ -59,7 +63,7 @@
               class:away={mode !== 'pref'}
               inert={mode !== 'pref'}
               data-wg={d}
-              aria-label="{DAYS[d]} gym"
+              aria-label="{WEEKDAYS[d]} gym"
               value={gymOf(d)}
               onchange={(e) => setGym(e, d)}
             >

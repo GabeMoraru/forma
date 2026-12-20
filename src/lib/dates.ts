@@ -1,7 +1,10 @@
 /* Dates as local "YYYY-MM-DD" strings (DateKey): they sort and compare as text. */
 import type {DateKey} from '../model/types.ts';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** weekday labels, Sunday first (as `Date.getDay()` and `dow()`) */
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** one-letter weekday labels, Sunday first */
+export const WEEKDAY_LETTERS = WEEKDAYS.map((day) => day[0]);
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const dateKey = (d: Date): DateKey => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export const pd = (s: DateKey) => {

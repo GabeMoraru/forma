@@ -2,9 +2,10 @@
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow, monday} from '../lib/dates.ts';
 import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK, ORDER} from './program.ts';
-import {blockEnd, blocks, microNo, preview} from './plan.svelte.ts';
+import {blockEnd, blocks, microNo, preview, timeline} from './plan.svelte.ts';
+import {isDeadDay} from './points.svelte.ts';
 import {slotsOf} from './select.svelte.ts';
-import {doneList, gymFor, isLiftDay, liveSession, nextTpl, store} from './store.svelte.ts';
+import {dayMode, doneList, gymFor, isLiftDay, liveSession, nextTpl, store} from './store.svelte.ts';
 import type {DateKey, PlannedSession, Session, TemplateId} from './types.ts';
 
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
@@ -131,4 +132,59 @@ const planned = $derived.by(() => computePlan(horizon));
 /** the next n workouts: a live session first, then planned ones */
 export function plan(n = 8): (Session | PlannedSession)[] {
   return n <= planned.length || planned.length < horizon ? planned.slice(0, n) : computePlan(n);
+}
+
+/** Workouts the planner passed over before `nextTemplate` (none of their exercises fit the gym; the queue moved on):
+    the queue from the one due (`nextTpl()`) up to it. */
+export function passedOverTemplates(nextTemplate: TemplateId): TemplateId[] {
+  const passedOver: TemplateId[] = [];
+  let tpl = nextTpl();
+  for (let step = 0; step < ORDER.length && tpl !== nextTemplate; step++) {
+    passedOver.push(tpl);
+    tpl = ORDER[(ORDER.indexOf(tpl) + 1) % ORDER.length];
+  }
+  return passedOver;
+}
+
+/* ---------- a calendar day ---------- */
+/** how far ahead a day can show its planned workout (Schedule's calendar, this week's strip) */
+const DAYS_PLANNED_FOR_STATUS = 70;
+const plannedByDate = $derived.by(() => {
+  const out = new Map<DateKey, Session | PlannedSession>();
+  for (const x of plan(DAYS_PLANNED_FOR_STATUS)) if (!out.has(x.date)) out.set(x.date, x);
+  return out;
+});
+// deload days: after each finished block (points.svelte.ts) and after each block still to come (timeline)
+const upcomingDeloadDays = $derived.by(() => {
+  const out = new Set<DateKey>();
+  for (const {dead} of timeline()) if (dead) for (let d = dead[0]; d <= dead[1]; d = add(d, 1)) out.add(d);
+  return out;
+});
+/** done: a workout finished that day; workout: the open or a planned one; skipped: No lift that date (cfg.skip);
+    deload: the dead week between blocks; liftDay: a lift day the planner left empty; rest: none of these */
+export type DayStatusKind = 'done' | 'workout' | 'skipped' | 'deload' | 'liftDay' | 'rest';
+export interface DayStatus {
+  kind: DayStatusKind;
+  /** the finished, open or planned workout of that day */
+  session?: Session | PlannedSession;
+  /** that workout is the open one (liveSession) */
+  open: boolean;
+}
+/** What a date holds, first match wins: a finished workout, the open or a planned one, No lift, deload, a lift day or
+    rest. Schedule's calendar and the Progress sheet's week both read it. */
+export function dayStatus(d: DateKey): DayStatus {
+  const done = doneList().find((x) => x.date === d);
+  if (done) return {kind: 'done', session: done, open: false};
+  const live = liveSession();
+  if (live?.date === d) return {kind: 'workout', session: live, open: true};
+  const planned = plannedByDate.get(d);
+  if (planned) return {kind: 'workout', session: planned, open: false};
+  const kind: DayStatusKind = store.cfg.skip[d]
+    ? 'skipped'
+    : isDeadDay(d) || upcomingDeloadDays.has(d)
+      ? 'deload'
+      : dayMode(d) === 'pref' || store.cfg.on[d]
+        ? 'liftDay'
+        : 'rest';
+  return {kind, open: false};
 }

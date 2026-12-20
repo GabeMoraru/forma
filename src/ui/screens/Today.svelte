@@ -1,31 +1,27 @@
 <script lang="ts">
   import {tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
-  import {nextWorkout, startSess} from '../../app/session.ts';
+  import {skipToday as skipTodayAndPlanOn, startSess} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
-  import {syncWidget} from '../../app/widget.ts';
   import {today} from '../../lib/clock.svelte.ts';
-  import {dow, monday, nice, pd} from '../../lib/dates.ts';
+  import {dow, nice, pd, WEEKDAYS} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {DAYS} from '../../model/catalog.ts';
-  import {ORDER} from '../../model/program.ts';
-  import {TPL} from '../../model/legacy.ts';
-  import {blockOf, preview, templatesOf} from '../../model/plan.svelte.ts';
-  import {plan} from '../../model/schedule.svelte.ts';
+  import {plural} from '../../lib/format.ts';
+  import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
+  import {passedOverTemplates, plan} from '../../model/schedule.svelte.ts';
   import {countSets, slotsOf} from '../../model/select.svelte.ts';
   import {
     gymFor,
     gymName,
     isVisit,
     liveSession,
-    nextTpl,
     saveCfg,
-    saveSess,
     store,
     totalLogged,
     trainedOn,
+    unloggedSessionToday,
   } from '../../model/store.svelte.ts';
-  import type {PlannedSession, TemplateId} from '../../model/types.ts';
+  import type {PlannedSession} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
@@ -39,7 +35,7 @@
   import {sheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {arrive} from '../../lib/motion.ts';
-  import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
+  import {points} from '../../model/points.svelte.ts';
 
   const live = $derived(liveSession());
   const planned = $derived(plan(4));
@@ -53,20 +49,7 @@
   const allSets = $derived(session ? countSets(session) : 0);
   const block = $derived(session ? blockOf(session) : null);
   // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
-  const skippedTpls = $derived.by(() => {
-    const skipped: TemplateId[] = [];
-    if (live || !next) return skipped;
-    let tpl = nextTpl();
-    for (let step = 0; step < ORDER.length && tpl !== next.tpl; step++) {
-      skipped.push(tpl);
-      tpl = ORDER[(ORDER.indexOf(tpl) + 1) % ORDER.length];
-    }
-    return skipped;
-  });
-
-  $effect(() => {
-    if (session) syncWidget(session);
-  });
+  const skippedTpls = $derived(live || !next ? [] : passedOverTemplates(next.tpl));
   function start() {
     if (!next) return;
     if (early) chooseGym(gymFor(today()), undefined, () => startSess(next));
@@ -89,38 +72,26 @@
         );
     });
   // a workout opened today with nothing logged yet can still be skipped: it goes back to not started
-  const unloggedToday = $derived(live?.date === today() && !totalLogged(live) ? live : undefined);
+  const unloggedToday = $derived(unloggedSessionToday());
   function skipToday() {
-    const skippedDate = today(),
-      unstarted = unloggedToday,
-      startedAt = unstarted?.started;
-    if (unstarted) {
-      delete unstarted.started;
-      saveSess(unstarted.id);
-    }
-    store.cfg.skip[skippedDate] = 1;
-    saveCfg();
+    const {moved, streakAtRisk, undo} = skipTodayAndPlanOn();
     redrawn();
-    const moved = nextWorkout(),
-      // one announced skip a week keeps the streak; say so when this one is past that
-      skipsThisWeek = Object.keys(store.cfg.skip).filter((d) => monday(d) === monday(skippedDate)).length,
-      risk = skipsThisWeek > SKIPS_EXCUSED ? ' · Streak at risk' : '';
-    toast((moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day') + risk, {
-      action_label: 'Undo',
-      on_action: () => {
-        delete store.cfg.skip[skippedDate];
-        saveCfg();
-        if (unstarted && startedAt) {
-          unstarted.started = startedAt;
-          saveSess(unstarted.id);
-        }
-        redrawn();
+    // one announced skip a week keeps the streak; say so when this one is past that
+    toast(
+      (moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day') +
+        (streakAtRisk ? ' · Streak at risk' : ''),
+      {
+        action_label: 'Undo',
+        on_action: () => {
+          undo();
+          redrawn();
+        },
       },
-    });
+    );
   }
   function openUpcoming(n: number) {
     const x = preview(upcoming[n] as PlannedSession, n + 1);
-    openSheet(templatesOf(x)[x.tpl].name, UpcomingSheet, {session: x});
+    openSheet(workoutName(x), UpcomingSheet, {session: x});
   }
   const progress = $derived(points());
   // what the week chip shows: held while a sheet is open (the finish sheet plays the result first)
@@ -185,7 +156,7 @@
         <canvas width="912" height="768" {@attach dumbbell}></canvas>
       </button>
       <div class="copy">
-        <h2 id="heroName" use:pulse={session.tpl}>{templatesOf(session)[session.tpl].name}</h2>
+        <h2 id="heroName" use:pulse={session.tpl}>{workoutName(session)}</h2>
         {#if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
         {#if live || isToday}
           <button class="place" id="place" use:pulse={session.gym} onclick={() => chooseGym(session.gym, live)}>
@@ -198,8 +169,8 @@
           <span class="place"><Icon name="pin" size={17} />{gymName(session.gym)}</span>
         {/if}
         <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
-          {slotCount} exercise{slotCount === 1 ? '' : 's'} <i></i>
-          {live ? totalLogged(live) + '/' : ''}{allSets} set{allSets === 1 ? '' : 's'}
+          {plural(slotCount, 'exercise')} <i></i>
+          {live ? totalLogged(live) + '/' : ''}{plural(allSets, 'set')}
         </div>
       </div>
       {#if noExercises && !early}
@@ -230,8 +201,8 @@
       <div class="surface">
         {#each upcoming as x, i (x.date)}
           <button class="row" data-next={i} id="up{x.date}" onclick={() => openUpcoming(i)}>
-            <span class="datebox">{DAYS[dow(x.date)]}<b>{pd(x.date).getDate()}</b></span><span class="name">
-              {TPL[x.tpl].name}<small>{gymName(x.gym)}</small>
+            <span class="datebox">{WEEKDAYS[dow(x.date)]}<b>{pd(x.date).getDate()}</b></span><span class="name">
+              {workoutName(x)}<small>{gymName(x.gym)}</small>
             </span><span class="tag {x.tpl[0]}">{countSets(preview(x as PlannedSession, i + 1))} sets</span><Icon
               name="right"
               size={17}
@@ -257,7 +228,7 @@
     </div>
     {#if skippedTpls.length}
       <p class="note" id="queueSkipped" transition:grow>
-        {skippedTpls.map((x) => templatesOf(session)[x].name).join(', ')} skipped: no exercises at {gymName(
+        {skippedTpls.map((tpl) => workoutName({blk: session.blk, tpl})).join(', ')} skipped: no exercises at {gymName(
           session.gym,
         )}.
       </p>

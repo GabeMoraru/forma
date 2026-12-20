@@ -3,17 +3,17 @@
   import type {Action} from 'svelte/action';
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
-  import {add, nice, pd} from '../../lib/dates.ts';
+  import {add, nice, pd, WEEKDAY_LETTERS} from '../../lib/dates.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
-  import {TPL} from '../../model/legacy.ts';
-  import {toggleDay} from '../../model/schedule.svelte.ts';
-  import {dayMode, doneList, gymIcon, gymName, liveSession, saveCfg, store} from '../../model/store.svelte.ts';
-  import type {DateKey, PlannedSession, Session} from '../../model/types.ts';
+  import {workoutName} from '../../model/plan.svelte.ts';
+  import {MAX_TRAINING_DAYS_IN_A_ROW} from '../../model/program.ts';
+  import {dayStatus, toggleDay, type DayStatusKind} from '../../model/schedule.svelte.ts';
+  import {gymIcon, gymName, saveCfg} from '../../model/store.svelte.ts';
+  import type {DateKey} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
 
   // calendar tap: workout -> no lift -> auto; a plain rest day -> forced workout (toggleDay)
-  let {planned, dead}: {planned: (Session | PlannedSession)[]; dead: (d: DateKey) => boolean} = $props();
 
   const t = $derived(today());
   const thisMonth = $derived(t.slice(0, 8) + '01');
@@ -24,27 +24,29 @@
   const label = $derived(first.toLocaleDateString('en-US', {month: 'long', year: 'numeric'}));
   // rest: a Usual week No lift day; off: this date only (cfg.skip); free: a lift day the planner left empty
   const LABELS = {rest: 'No lift', off: 'No lift', dead: 'Off week', free: 'Rest'} as Record<string, string>;
+  // a day's class (model/schedule.svelte.ts `dayStatus`)
+  const STATE: Record<DayStatusKind, string> = {
+    done: 'done',
+    workout: 'lift',
+    skipped: 'off',
+    deload: 'dead',
+    liftDay: 'free',
+    rest: 'rest',
+  };
   const days = $derived.by(() => {
-    const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(),
-      live = liveSession();
+    const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     return Array.from({length: n}, (_, k) => {
       const d = add(month, k),
-        done = doneList().find((x) => x.date === d),
-        active = live?.date === d,
-        it = done || (active ? live : planned.find((x) => x.date === d));
-      const state = it
-        ? done
-          ? 'done'
-          : 'lift'
-        : store.cfg.skip[d]
-          ? 'off'
-          : dead(d)
-            ? 'dead'
-            : dayMode(d) === 'pref' || store.cfg.on[d]
-              ? 'free'
-              : 'rest';
+        status = dayStatus(d),
+        state = STATE[status.kind];
       // the dead week before a block is the deload: the planner never trains there
-      return {d, k, it, state, fixed: d < t || !!done || active || state === 'dead'};
+      return {
+        d,
+        k,
+        it: status.session,
+        state,
+        fixed: d < t || status.kind === 'done' || status.open || state === 'dead',
+      };
     });
   });
 
@@ -102,7 +104,7 @@
     // only this tap's own redraw treats the day as the tapped one
     setTimeout(() => (tapped = null), 0);
     if (!toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest'))
-      return toast('That would be 3 days in a row');
+      return toast(`That would be ${MAX_TRAINING_DAYS_IN_A_ROW + 1} days in a row`);
     saveCfg();
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
   }
@@ -128,7 +130,7 @@
   </div>
   <div class="surface">
     <div class="calHead">
-      {#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as x, i (i)}<span>{x}</span>{/each}
+      {#each [...WEEKDAY_LETTERS.slice(1), WEEKDAY_LETTERS[0]] as x, i (i)}<span>{x}</span>{/each}
     </div>
     <div class="calGrid" bind:this={grid}>
       {#each {length: lead}, i (i)}<i></i>{/each}
@@ -139,7 +141,7 @@
           data-day={d}
           data-row={Math.floor((lead + k) / 7)}
           data-w={it ? 1 : ''}
-          aria-label="{nice(d)}{it ? ', ' + TPL[it.tpl].name + ', ' + gymName(it.gym) : ', ' + LABELS[state]}"
+          aria-label="{nice(d)}{it ? ', ' + workoutName(it) + ', ' + gymName(it.gym) : ', ' + LABELS[state]}"
           use:changed={state + (it ? it.tpl + it.gym : '')}
           onclick={(e) => tap(e, d, !!it, state)}
         >

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
   import {EX} from '../../model/catalog.ts';
+  import {stationKey} from '../../model/keys.ts';
   import {pagesOf} from '../../model/select.svelte.ts';
   import {gymName} from '../../model/store.svelte.ts';
   import type {Session, SlotView} from '../../model/types.ts';
@@ -38,7 +39,7 @@
   // Back runs after this sheet is gone (its props are then undefined): read everything now
   function setup() {
     const [shownSession, shownIndex, shownPick] = [session, current, pair ? picked : 0];
-    openMachineSetup(page[picked].ex + '@' + session.gym, () =>
+    openMachineSetup(stationKey(page[picked].ex, session.gym), () =>
       openSlotSheet(shownSession, shownIndex, shownPick, 'back'),
     );
   }

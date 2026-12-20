@@ -3,9 +3,6 @@
    (`ui/demo/form.ts`) and a role that can pick it (`program.ts` POOL / VAR). */
 import type {Exercise, Loading, MuscleGroup} from './types.ts';
 
-/** weekday labels, Sunday first (as `Date.getDay()`) */
-export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 /* ---------- equipment ---------- */
 // equipment a gym can have, grouped for the setup screen
 export const EQ = [

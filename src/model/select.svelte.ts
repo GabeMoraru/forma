@@ -1,5 +1,5 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
-import {fmtL} from '../lib/format.ts';
+import {fmtL, plural} from '../lib/format.ts';
 import {EX, MUSC, STEP, rirLabel, type ExerciseId} from './catalog.ts';
 import {exerciseOfStation, gymOfStation, logKey, slotIndexOfLogKey, stationKey, templateOfLogKey} from './keys.ts';
 import {BASE} from './legacy.ts';
@@ -201,6 +201,16 @@ export function exHistory(key: string, excludedSessionId?: string): HistoryEntry
   const logged = (stationIndex.get(key) ?? []).filter((e) => e.sid !== excludedSessionId);
   return logged.length ? logged : baseHistory(key);
 }
+/** estimated strength change (percent) over a history, first set each day (like the sparkline); null for fewer than
+    two days or a 0 lb start (bodyweight logged as 0 has no ratio) */
+export function strengthTrendPercent(h: HistoryEntry[]): number | null {
+  if (h.length < 2) return null;
+  const [first, last] = [h[0].sets[0], h[h.length - 1].sets[0]];
+  const percent = Math.round(
+    (strength(last.load, last.reps, last.rir) / strength(first.load, first.reps, first.rir) - 1) * 100,
+  );
+  return Number.isFinite(percent) ? percent : null;
+}
 export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetEntry | null {
   const h = exHistory(key, beforeSid);
   for (let i = h.length - 1; i >= 0; i--) {
@@ -252,7 +262,7 @@ function fromSet(
   return {load: 0, reps: Math.max(lo, Math.min(hi, reps)), rir: t};
 }
 const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
-const repsAdded = (n: number) => (n > 0 ? '+' + n + ' rep' + (n > 1 ? 's' : '') + ', ' : '');
+const repsAdded = (n: number) => (n > 0 ? '+' + plural(n, 'rep') + ', ' : '');
 /** the load, reps and RIR to aim for on a set, and why */
 export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
@@ -340,6 +350,27 @@ export function verdict(cur: SetEntry, prev: SetEntry | null): 'up' | 'down' | '
   return q > 1.004 ? 'up' : q < 0.99 ? 'down' : 'same';
 }
 
+/** How a session's sets compare with the same set last time at each station (up, same or down by estimated strength;
+    sets with nothing to compare count in none), and its volume (load × reps, lb). */
+export function sessionComparison(s: Session): {up: number; same: number; down: number; volume: number} {
+  let up = 0,
+    same = 0,
+    down = 0,
+    volume = 0;
+  Object.entries(s.log).forEach(([key, arr]) => {
+    const station = stationKey(exAt(s, slotIndexOfLogKey(key)), s.gym);
+    arr.forEach((x, j) => {
+      if (!x) return;
+      volume += x.load * x.reps;
+      const result = verdict(x, prevEntry(station, j, s.id));
+      if (result === 'up') up++;
+      else if (result === 'down') down++;
+      else if (result) same++;
+    });
+  });
+  return {up, same, down, volume};
+}
+
 /** a session's slots that run at its gym (dropped ones left out) */
 export function slotsOf(s: AnySession): SlotView[] {
   const {slots} = templatesOf(s)[s.tpl];
@@ -362,6 +393,16 @@ export function stations(): [string, {ex: string; g: string}][] {
   for (const s of Object.values(store.sess))
     for (const [, ex] of Object.entries(s.ex || {})) out.set(stationKey(ex, s.gym), {ex, g: s.gym});
   return [...out.entries()];
+}
+/** the gyms (stations) an exercise is planned or logged at, with their history: your own gyms first, then the most
+    recently trained */
+export function exerciseGyms(ex: string): {k: string; g: string; h: HistoryEntry[]}[] {
+  const found = stations()
+    .filter(([, o]) => o.ex === ex)
+    .map(([k, o]) => ({k, g: o.g, h: exHistory(k)}));
+  return found.sort(
+    (a, b) => +isVisit(a.g) - +isVisit(b.g) || (b.h.at(-1)?.date || '').localeCompare(a.h.at(-1)?.date || ''),
+  );
 }
 /** polyline points of estimated strength over a history */
 export function sparkPts(h: HistoryEntry[], w = 90, hh = 34) {

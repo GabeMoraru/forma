@@ -169,6 +169,7 @@ export interface Config {
   gyms?: Gym[];
   /** by weekday, 0 = Sunday */
   days?: DayPlan[];
+  /** older saves only, never read */
   maxRow?: number;
   /** the original two-gym setup with the Meso 4 carry-over */
   legacy?: 1;

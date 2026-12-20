@@ -5,8 +5,7 @@
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {pulse} from '../motion.ts';
-  import {EQALL} from '../../model/catalog.ts';
-  import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
+  import {newUserConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import {onWeb} from '../../app/auth.ts';
   import Contours from '../Contours.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
@@ -73,13 +72,7 @@
   function setUp() {
     // signed in, the account's setup not in yet: starting over would overwrite it
     if (onWeb() && !ui.serverData) return toast(WAITING_FOR_CONNECTION_MESSAGE);
-    store.cfg = {
-      ...emptyConfig(),
-      gyms: [{id: 'g' + Date.now().toString(36), name: 'My gym', ic: 'home', db: 100, eq: [...EQALL]}],
-      days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: null, s: [1, 2, 4, 6].includes(d) ? 'pref' : 'rest'})),
-      maxRow: 2,
-      onboarding: 1,
-    };
+    store.cfg = newUserConfig();
     saveCfg();
     goTo('setup');
   }

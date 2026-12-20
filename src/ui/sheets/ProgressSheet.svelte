@@ -1,10 +1,9 @@
 <!-- Progress: level and XP, the streak, this week against its target, recent weeks and badges. -->
 <script lang="ts">
   import {today} from '../../lib/clock.svelte.ts';
-  import {add, dow, monday} from '../../lib/dates.ts';
-  import {badges, isDeadDay, points, weeks, type WeekResult} from '../../model/points.svelte.ts';
-  import {plan} from '../../model/schedule.svelte.ts';
-  import {doneList, store} from '../../model/store.svelte.ts';
+  import {add, dow, monday, WEEKDAY_LETTERS} from '../../lib/dates.ts';
+  import {badges, points, weeks, type WeekResult} from '../../model/points.svelte.ts';
+  import {dayStatus, type DayStatusKind} from '../../model/schedule.svelte.ts';
   import Icon from '../Icon.svelte';
   import {reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
@@ -13,24 +12,23 @@
 
   const progress = $derived(points());
   const week = $derived(progress.week);
-  const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  // each day of this week: trained, planned, skipped (No lift), deload, or nothing
+  // each day of this week: trained, planned, skipped (No lift), deload, or nothing (model/schedule.svelte.ts `dayStatus`)
+  const STATE: Record<DayStatusKind, string> = {
+    done: 'done',
+    workout: 'plan',
+    skipped: 'skip',
+    deload: 'dead',
+    liftDay: 'rest',
+    rest: 'rest',
+  };
   const days = $derived.by(() => {
-    const m = monday(today()),
-      trained = new Set(doneList().map((s) => s.date)),
-      planned = new Set(plan(8).map((s) => s.date));
+    const m = monday(today());
     return [0, 1, 2, 3, 4, 5, 6].map((i) => {
-      const d = add(m, i);
-      const state = trained.has(d)
-        ? 'done'
-        : planned.has(d) && d >= today()
-          ? 'plan'
-          : store.cfg.skip[d]
-            ? 'skip'
-            : isDeadDay(d)
-              ? 'dead'
-              : 'rest';
-      return {d, letter: LETTERS[dow(d)], state, isToday: d === today()};
+      const d = add(m, i),
+        {kind} = dayStatus(d),
+        // a workout still open from an earlier day is not a plan for that day
+        state = kind === 'workout' && d < today() ? 'rest' : STATE[kind];
+      return {d, letter: WEEKDAY_LETTERS[dow(d)], state, isToday: d === today()};
     });
   });
   const weekText = $derived(

@@ -1,14 +1,14 @@
 <script lang="ts">
   import {today} from '../../lib/clock.svelte.ts';
-  import {gymById, gymFor, gyms, store} from '../../model/store.svelte.ts';
+  import {visitGymId} from '../../model/keys.ts';
+  import {addVisitGym, gymById, gymFor, gyms, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import EquipmentChecks from '../parts/EquipmentChecks.svelte';
   import {pill} from '../motion.ts';
 
   // a one-off gym for today: its own equipment, its sets kept apart
   let {done}: {done: (id: string) => void} = $props();
-  const id = 'x_' + today();
-  const start = store.cfg.visits[id] || (gymById(gymFor(today())) as Gym | undefined) || gyms()[0];
+  const start = store.cfg.visits[visitGymId(today())] || (gymById(gymFor(today())) as Gym | undefined) || gyms()[0];
   let form: HTMLFormElement;
   let copied = $state('');
 
@@ -20,11 +20,7 @@
   function submit(e: SubmitEvent) {
     e.preventDefault();
     const f = new FormData(form);
-    store.cfg.visits = {
-      ...store.cfg.visits,
-      [id]: {id, name: 'Other gym', ic: 'pin', db: Number(f.get('db')) || 50, eq: f.getAll('eq').map(String)},
-    };
-    done(id);
+    done(addVisitGym(today(), {db: Number(f.get('db')), eq: f.getAll('eq').map(String)}));
   }
 </script>
 

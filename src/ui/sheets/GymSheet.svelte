@@ -3,9 +3,9 @@
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
-  import {EQALL, MUSC} from '../../model/catalog.ts';
+  import {MUSC} from '../../model/catalog.ts';
   import {untrainedGroups} from '../../model/select.svelte.ts';
-  import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
+  import {addGym, DEFAULT_HEAVIEST_DUMBBELL_LB, gymById, gyms, newGym, saveCfg} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {grow, pulse} from '../motion.ts';
@@ -15,13 +15,7 @@
   let {id}: {id?: string} = $props();
   // the gym as it was when the sheet opened; a new one starts with everything selected
   const old = untrack(() => gymById(id));
-  const gym: Gym = old || {
-    id: 'g' + Date.now().toString(36),
-    name: 'Gym ' + (gyms().length + 1),
-    ic: 'pin',
-    db: 100,
-    eq: [...EQALL],
-  };
+  const gym: Gym = old || newGym('Gym ' + (gyms().length + 1), 'pin');
   let ic = $state(gym.ic);
   let iconButton: HTMLButtonElement;
   let form: HTMLFormElement;
@@ -66,15 +60,10 @@
     Object.assign(target, {
       name: String(f.get('name')).trim() || 'Gym',
       ic,
-      db: Number(f.get('db')) || 100,
+      db: Number(f.get('db')) || DEFAULT_HEAVIEST_DUMBBELL_LB,
       eq: f.getAll('eq').map(String),
     });
-    if (!old) {
-      (store.cfg.gyms ??= []).push(gym);
-      store.cfg.days?.forEach((x) => {
-        if (!gymById(x.g)) x.g = gyms()[0].id;
-      });
-    }
+    if (!old) addGym(gym);
     saveCfg();
     closeSheet();
     toast('Gym saved');

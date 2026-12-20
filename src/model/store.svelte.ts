@@ -2,7 +2,8 @@
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
-import {generatedBlockIndex, logKey} from './keys.ts';
+import {EQALL} from './catalog.ts';
+import {generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
 import {blockShapeV1, ORDER} from './program.ts';
 import type {AppData, Config, DateKey, Gym, Session, TemplateId} from './types.ts';
@@ -17,6 +18,16 @@ export const emptyConfig = (): Config => ({
   visits: {},
   ver: {},
 });
+/** A new user's settings: one gym with every piece of equipment, lifting Mon, Tue, Thu and Sat, and the onboarding
+    steps (gym setup, then Schedule) still to do. */
+export const newUserConfig = (): Config => ({
+  ...emptyConfig(),
+  gyms: [newGym('My gym', 'home')],
+  days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: null, s: NEW_USER_LIFT_DAYS.includes(d) ? 'pref' : 'rest'})),
+  onboarding: 1,
+});
+/** a new user's lift days (0 = Sunday): Mon, Tue, Thu, Sat */
+const NEW_USER_LIFT_DAYS = [1, 2, 4, 6];
 /** Everything the app saves. Mutate it in place, then call saveCfg() or saveSess(id). */
 export const store: AppData = $state({cfg: emptyConfig(), sess: {}});
 
@@ -52,7 +63,6 @@ export function norm(saved: Partial<Config>): Config {
   if (!c.gyms && hasData(c)) {
     c.gyms = structuredClone(MYGYMS);
     c.days = MYDAYS.map(([g, s]) => ({g, s}));
-    c.maxRow = 2;
     c.legacy = 1;
     for (const m in c.fri || {}) if (c.fri?.[m]) c.on[add(m, 4)] = 1;
   }
@@ -272,6 +282,45 @@ export const gymFor = (d: DateKey): string => {
   const g = store.cfg.gym[d] || store.cfg.days?.[dow(d)]?.g;
   return gymById(g) ? (g as string) : gyms()[0]?.id;
 };
+/** A gym's heaviest dumbbell when none is given: a gym of your own is assumed to have a full rack. */
+export const DEFAULT_HEAVIEST_DUMBBELL_LB = 100;
+/** A one-off visit's heaviest dumbbell when none is given. Lower than your own gym's default, so first sets there
+    (estimated from your gyms) never ask for a dumbbell a small gym is unlikely to have. */
+export const VISIT_HEAVIEST_DUMBBELL_LB = 50;
+/** a new gym of your own, with every piece of equipment */
+export const newGym = (name: string, ic: Gym['ic']): Gym => ({
+  id: newGymId(),
+  name,
+  ic,
+  db: DEFAULT_HEAVIEST_DUMBBELL_LB,
+  eq: [...EQALL],
+});
+/** Adds a gym of your own. Weekdays without a gym that exists train at the first gym. */
+export function addGym(gym: Gym) {
+  (store.cfg.gyms ??= []).push(gym);
+  store.cfg.days?.forEach((x) => {
+    if (!gymById(x.g)) x.g = gyms()[0].id;
+  });
+}
+/** Removes a gym of your own: its weekdays train at the first gym left, and its date overrides go. Its logged sets
+    stay in the history. */
+export function removeGym(id: string) {
+  store.cfg.gyms = gyms().filter((x) => x.id !== id);
+  const first = gyms()[0].id;
+  store.cfg.days?.forEach((x) => {
+    if (x.g === id) x.g = first;
+  });
+  for (const d in store.cfg.gym) if (store.cfg.gym[d] === id) delete store.cfg.gym[d];
+}
+/** Saves a one-off visit to another gym on `date` (its own equipment; its sets kept apart) and returns its id. */
+export function addVisitGym(date: DateKey, {db, eq}: Pick<Gym, 'db' | 'eq'>): string {
+  const id = visitGymId(date);
+  store.cfg.visits = {
+    ...store.cfg.visits,
+    [id]: {id, name: 'Other gym', ic: 'pin', db: db || VISIT_HEAVIEST_DUMBBELL_LB, eq},
+  };
+  return id;
+}
 export const dayMode = (d: DateKey) => (store.cfg.days?.[dow(d)]?.s === 'pref' ? 'pref' : 'rest');
 /** a day the plan trains on: a Lift day of the usual week, or a forced one */
 export const isLiftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
@@ -312,6 +361,11 @@ export function workoutMinutes(s: Pick<Session, 'log' | 'started' | 'finished'>)
   return Math.max(1, Math.round((finishedAt - startedAt) / 60000));
 }
 const hasLoggedSets = (s: Session) => Object.values(s.log || {}).some((x) => Array.isArray(x) && x.some(Boolean));
+/** today's open workout while nothing is logged in it yet: it can still be skipped (it goes back to not started) */
+export const unloggedSessionToday = (): Session | undefined => {
+  const live = liveSession();
+  return live?.date === today() && !totalLogged(live) ? live : undefined;
+};
 /** a started session is live if it is today's or has sets logged; one opened on an earlier day and never logged is ignored */
 export const liveSession = (): Session | undefined =>
   Object.values(store.sess).find(
