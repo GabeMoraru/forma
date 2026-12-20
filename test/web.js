@@ -12,6 +12,7 @@ const check = (ok, name, info) => {
     p = await b.newPage({viewport: {width: 390, height: 844}});
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
+  // fixed Date, timers on the page's clock: fastForward fires the app's own delays at once
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
   await p.addInitScript(fakeFirebase);
   // a redirect sign-in or reload may still be loading: read the screen once the app is up again
@@ -138,6 +139,14 @@ const check = (ok, name, info) => {
     check(kept.join() === '2,1,2,1', 'refused writes stay on this device, not rolled back', kept);
     check(!(await docOf('u1')).cfg.skip['2026-12-24'], 'refused writes never reach the account');
     const toastText = () => p.evaluate(() => document.querySelector('#toast span').textContent);
+    // with writes waiting, sign-out gives them 3 s to go before it asks (webAuth.signOut)
+    const signOutWithUnsentChanges = async () => {
+      await p.click('#signOut');
+      await p.clock.fastForward(3000);
+      await p
+        .waitForFunction(() => document.querySelector('#toast span')?.textContent === 'Some changes are not synced yet')
+        .catch(() => {});
+    };
     // sign out: offline changes are asked about first; a failed sign-out says so; the cached documents go
     await p.evaluate(() => {
       window.refuseWrites = false;
@@ -147,8 +156,7 @@ const check = (ok, name, info) => {
       T.goTo('setup');
     });
     await p.waitForTimeout(300);
-    await p.click('#signOut');
-    await p.waitForTimeout(3400);
+    await signOutWithUnsentChanges();
     check(
       (await toastText()) === 'Some changes are not synced yet' && (await p.locator('#signOut').count()) === 1,
       'signing out with unsent changes asks first',
@@ -163,8 +171,7 @@ const check = (ok, name, info) => {
       await toastText(),
     );
     await p.evaluate(() => (window.signOutError = undefined));
-    await p.click('#signOut');
-    await p.waitForTimeout(3400);
+    await signOutWithUnsentChanges();
     await p.click('#toastAction');
     await p.waitForTimeout(700);
     s = await screen();
