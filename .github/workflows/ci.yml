@@ -32,14 +32,25 @@ jobs:
           retention-days: 1
   test:
     runs-on: ubuntu-latest
-    # test files split over four runners (node --test-shard); CPU is the limit (test/support/app.js): a runner has 4 vCPUs,
-    # so 3 files at a time (local `npm test` runs 6); the slowest, taps.js (~3 min), then shares its runner with light files
+    # every test file but taps.js, in groups balanced by time (test/support/groups.js, which fails the job when a test
+    # file is in no group); CPU is the limit (test/support/app.js): a runner has 4 vCPUs, so 3 files at a time
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        group: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/playwright
-      # npm test, one shard of it
-      - run: node --test --test-global-setup=test/support/setup.js --test-concurrency=3 --test-shard=${{ matrix.shard }}/4 "test/*.js"
+      - run: |
+          files=$(node test/support/groups.js ${{ matrix.group }}/3)
+          node --test --test-global-setup=test/support/setup.js --test-concurrency=3 $files
+  # taps.js, the longest file (it crawls every screen and sheet), alone on its runner so it can crawl more pages at once
+  taps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/playwright
+      - run: node --test --test-global-setup=test/support/setup.js test/taps.js
+        env:
+          TAPS_PAGES: 3

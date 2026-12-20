@@ -19,6 +19,7 @@ npm run dev                           # dev server with hot reload (localhost si
 firebase emulators:start --project demo-forma   # Auth + Firestore emulators, used by the dev server on http://<mac>.local (needs Java)
 npm run check                         # ESLint, Prettier check, svelte-check types, production build
 npm test                              # every test/*.js; or run one: node test/form.js
+npm run test:quick                    # every test but taps.js (the slowest)
 npm run test:rules                    # firestore.rules against the Firestore emulator (needs Java)
 npm run format                        # apply Prettier
 ```
