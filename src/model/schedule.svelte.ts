@@ -14,7 +14,7 @@ function allowed(d: DateKey) {
   return !blocked(d) || !!store.cfg.on[d];
 }
 /** calendar tap: workout -> no lift (that date only, workouts shift) -> auto (planner decides); a plain rest day -> forced
- * workout. Returns false when that forced workout cannot fit (it would make 3 days in a row): the date stays as it was. */
+ * workout. Returns false when that forced workout cannot fit (it would break MAX_TRAINING_DAYS_IN_A_ROW): the date stays as it was. */
 export function toggleDay(d: DateKey, shown: 'workout' | 'off' | 'rest'): boolean {
   const c = store.cfg,
     wasForced = c.on[d];
@@ -30,7 +30,7 @@ export function toggleDay(d: DateKey, shown: 'workout' | 'off' | 'rest'): boolea
     }
   }
   return true;
-} // a forced date that cannot fit (3rd in a row) shows as rest: a tap clears it
+} // a forced date that cannot fit (past the in-a-row limit) shows as rest: a tap clears it
 
 /** how far ahead the planner looks for a workout's day (a long holiday or a one-day week can leave weeks empty) */
 const SEARCH_DAYS = 366;

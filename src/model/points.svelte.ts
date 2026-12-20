@@ -83,7 +83,7 @@ function planDaysOf(week: DateKey, first: DateKey): boolean[] {
     return kept && d < today() ? !!kept[i] : d >= first && !deadDays.has(d) && isLiftDay(d);
   });
 }
-/* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: plan days, never 3 in a row
+/* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: plan days, never more than MAX_TRAINING_DAYS_IN_A_ROW in a row
    counting the days trained before and the forced days just after (into next week too). A day already trained always
    counts, whatever the settings say now, so the target never drops below what was done. `excused` skipped days count
    as closed (the target after announced skips); other skips stay open. */

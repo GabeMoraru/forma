@@ -17,7 +17,7 @@ Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both)
 - Class names, ids, `data-*` are the contract: tests read them; keep when editing markup. No hover styles: use `:active`.
 - Motion: every tap that changes the UI animates. Reduced motion: no movement, opacity fades ≤150ms. Use `animate()`/`arrive()`/`glide()` (FLIP: what a change moves slides there) (`lib/motion.ts`) or `use:pill` (choice group), `use:pulse={value}` (changing value), `use:reveal` (lists) from `ui/motion.ts`.
 
-Guide (header book icon): bullets in `ui/guide/content.ts`; every number it states comes from the model (`program.ts`, `points.svelte.ts`), never typed. Changing a training rule: check its Guide text still reads right. Test: `guide.js`.
+Guide (header book icon): bullets in `ui/guide/content.ts`; numbers it states come from the model (`program.ts`, `points.svelte.ts`). Changing a training rule: check its Guide text still reads right. Test: `guide.js`.
 
 Planning, schedule, gym and superset rules: `src/model/CLAUDE.md` (loads when a model file is read).
 

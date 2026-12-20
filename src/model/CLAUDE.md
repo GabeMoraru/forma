@@ -13,7 +13,7 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 ## Change the program
 
 - Add an exercise: an `EXERCISES` entry (with `q`), `how.ts` notes, a `ui/demo/form.ts` preset (`group`), and a role that picks it (`POOL` or a `VAR` list). `npm run typecheck` and `node test/catalog.js` name what is missing.
-- Change a rule: edit its constant in `program.ts`. Started blocks keep their shape and workouts; only blocks not started yet follow. `BLOCK_SHAPE_RULES_V1` is history: never edit it.
+- Change a rule: edit its constant in `program.ts`. Started blocks keep their length, focus and workouts (`cfg.blockShapes`, `cfg.frozen`); every other rule applies at once, to the running block too. Changing `ORDER` re-reads past sessions' blocks and weeks: migrate saved sessions. `BLOCK_SHAPE_RULES_V1` is history: never edit it.
 - Persisted field names (`g`, `n`, `q`, `blk`, `ex`, …) and `keys.ts` formats are a data contract: changing one needs a migration in `norm()`.
 
 ## Planning

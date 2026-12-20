@@ -19,7 +19,20 @@ function history(n, last, weekdays) {
     dates.map((date, i) => {
       const tpl = ORDER[i % ORDER.length],
         id = sessionId(date, tpl);
-      return [id, {id, tpl, date, gym: 'home', log: {}, done: true, finished: i + 1, blk: 'a1', micro: 1 + (i >> 2)}];
+      return [
+        id,
+        {
+          id,
+          tpl,
+          date,
+          gym: 'home',
+          log: {},
+          done: true,
+          finished: i + 1,
+          blk: 'a1',
+          micro: 1 + Math.floor(i / ORDER.length),
+        },
+      ];
     }),
   );
 }

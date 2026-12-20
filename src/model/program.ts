@@ -1,13 +1,15 @@
 /* The training program's rules, one named constant each: change the program here, in one place. Pure data, no runes.
-   The Guide (ui/guide/content.ts) reads these, so its text follows. A started block keeps the shape and workouts it
-   started with (cfg.blockShapes, cfg.frozen): a rule change reshapes only blocks not started yet. Rules that read
+   The Guide (ui/guide/content.ts) reads these, so its text follows. A started block keeps its length, focus and
+   workouts (cfg.blockShapes, cfg.frozen); every other rule here applies at once, to the running block too. Changing
+   ORDER (or its length) re-reads every past session's block and week: that needs a migration. Rules that read
    these: plan.svelte.ts (blocks, sets, RIR, reps, rest), select.svelte.ts (exercise selection, progression),
    schedule.svelte.ts and points.svelte.ts (the week). */
 import type {ExerciseId} from './catalog.ts';
-import type {Loading, MuscleGroup, TemplateId} from './types.ts';
+import type {BlockShape, Loading, MuscleGroup, TemplateId} from './types.ts';
 
 /* ---------- the week ---------- */
-/** the workout queue, in order; it repeats */
+/** the workout queue, in order; it repeats. Past sessions' blocks and weeks are counted with its length: changing it
+    needs a migration of saved sessions. */
 export const ORDER = ['UA', 'LA', 'UB', 'LB'] as const;
 /** a training week runs the whole queue once */
 export const SESSIONS_PER_WEEK = ORDER.length;
@@ -207,3 +209,8 @@ export const BLOCK_SHAPE_RULES_V1 = {
     {f1: ['triceps', 'biceps', 'calves'], f2: ['back', 'traps', 'quads']},
   ],
 } as const satisfies {weeks: number; rotation: readonly {f1: readonly MuscleGroup[]; f2: readonly MuscleGroup[]}[]};
+/** the shape BLOCK_SHAPE_RULES_V1 gave the k-th generated block (fresh arrays: they go into saved data) */
+export function blockShapeV1(index: number): BlockShape {
+  const {f1, f2} = BLOCK_SHAPE_RULES_V1.rotation[index % BLOCK_SHAPE_RULES_V1.rotation.length];
+  return {weeks: BLOCK_SHAPE_RULES_V1.weeks, f1: [...f1], f2: [...f2]};
+}

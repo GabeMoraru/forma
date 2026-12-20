@@ -24,6 +24,7 @@ import {
   REST_SECONDS,
   RIR_LADDER,
   ROTATION,
+  blockShapeV1,
   SECONDARY_FOCUS_MAX_SETS_FROM,
   SESSIONS_PER_WEEK,
   UNILATERAL_REST_SECONDS,
@@ -36,9 +37,13 @@ import type {Block, BlockShape, DateKey, PlannedSession, PrescribedSlot, Session
 
 /** a generated block's shape under the current rules (a started block keeps the one saved in cfg.blockShapes) */
 const currentBlockShape = (index: number): BlockShape => ({weeks: BLOCK_WEEKS, ...ROTATION[index % ROTATION.length]});
-/** the k-th generated block's shape: saved when it started, else the current rules */
-const blockShapeAt = (index: number): BlockShape =>
-  store.cfg.blockShapes?.[generatedBlockId(index)] ?? currentBlockShape(index);
+/** the k-th generated block's shape: saved when it started, else the current rules. A started block whose shape isn't
+    here yet (norm() backfills it, but an account copy merged per top-level key can bring frozen without it) started
+    under the old rules. */
+const blockShapeAt = (index: number): BlockShape => {
+  const id = generatedBlockId(index);
+  return store.cfg.blockShapes?.[id] ?? (store.cfg.frozen?.[id] ? blockShapeV1(index) : currentBlockShape(index));
+};
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;
@@ -95,7 +100,7 @@ export function freezeBlock(b: Block): boolean {
   }
   if (!store.cfg.blockShapes?.[b.id]) {
     if (!b.f1 || !b.f2) throw new Error('generated block ' + b.id + ' has no focus');
-    store.cfg.blockShapes = {...store.cfg.blockShapes, [b.id]: {weeks: b.len, f1: b.f1, f2: b.f2}};
+    store.cfg.blockShapes = {...store.cfg.blockShapes, [b.id]: {weeks: b.len, f1: [...b.f1], f2: [...b.f2]}};
     changed = true;
   }
   return changed;
@@ -171,7 +176,7 @@ function baseSlot(s: Session | PlannedSession, i: number): Slot {
     const slots = b.tpl[s.tpl].slots,
       // a role the gym can't fill hands its set to another (no adductor machine: the leg press takes it)
       takesDroppedSet = slots.some(
-        (x, j) => !!x.role && DROPPED_ROLE_SET_GOES_TO[x.role as Role] === sl.role && !exAt(s, j),
+        (x, j) => !!x.role && !!sl.role && DROPPED_ROLE_SET_GOES_TO[x.role as Role] === sl.role && !exAt(s, j),
       );
     ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +takesDroppedSet));
   }

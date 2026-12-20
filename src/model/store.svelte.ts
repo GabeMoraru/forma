@@ -4,8 +4,8 @@ import {add, dow} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
 import {generatedBlockIndex, logKey} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
-import {BLOCK_SHAPE_RULES_V1, ORDER} from './program.ts';
-import type {AppData, Config, DateKey, Gym, MuscleGroup, Session, TemplateId} from './types.ts';
+import {blockShapeV1, ORDER} from './program.ts';
+import type {AppData, Config, DateKey, Gym, Session, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
   skip: {},
@@ -82,11 +82,7 @@ function backfillBlockShapes(c: Config) {
   for (const id of Object.keys(c.frozen || {})) {
     const index = generatedBlockIndex(id);
     if (index === null || c.blockShapes?.[id]) continue;
-    const {f1, f2} = BLOCK_SHAPE_RULES_V1.rotation[index % BLOCK_SHAPE_RULES_V1.rotation.length];
-    c.blockShapes = {
-      ...c.blockShapes,
-      [id]: {weeks: BLOCK_SHAPE_RULES_V1.weeks, f1: [...f1] as MuscleGroup[], f2: [...f2] as MuscleGroup[]},
-    };
+    c.blockShapes = {...c.blockShapes, [id]: blockShapeV1(index)};
   }
 }
 
