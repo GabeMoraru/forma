@@ -46,6 +46,7 @@ const docs = {
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => m.text().startsWith('overflow') && console.log(m.text()));
+    // fixed Date, timers on the page's clock: fastForward fires the app's own delays at once
     await p.clock.setFixedTime(new Date('2026-12-18T10:00:00'));
     await p.addInitScript(fakeFirebase, {uid: 'u1', docs});
     const tap = (selector) => p.locator(selector).first().tap();
@@ -60,6 +61,8 @@ const docs = {
           ]);
           throw new Error(`sheet "${title}" never showed: ${JSON.stringify(now)}`);
         });
+    // the dialog stays open until its closing slide ends (SheetHost.svelte)
+    const sheetClosed = () => p.waitForFunction(() => !document.querySelector('dialog[open]'));
     const fits = () =>
       p.evaluate(() => {
         const dialog = document.querySelector('dialog[open]');
@@ -81,8 +84,17 @@ const docs = {
     const become = async (uid) => {
       await p.evaluate((uid) => sessionStorage.setItem('fbUser', uid), uid);
       await p.goto(new URL(p.url()).origin + '/?as=' + uid);
-      await p.waitForFunction(() => window.T && !T.ui.booting);
-      await p.waitForTimeout(400);
+      await p.waitForFunction(() => window.T && !T.ui.booting && T.ui.serverData);
+    };
+    // cheers and friend requests are checked 3.5 s after launch (App.svelte); were that timer not set yet, it
+    // still fires on time
+    const checkCheersAndRequestsNow = () => p.clock.fastForward(3500);
+    // the profile is published 600 ms after the last change (keepPublished)
+    const publishNow = () => p.clock.fastForward(600);
+    // a username is checked, and a friend looked up, a moment after typing stops (UsernameField, FindFriend)
+    const typeAndLookUp = async (selector, text) => {
+      await p.fill(selector, text);
+      await p.clock.fastForward(450);
     };
     const openFriendsFromRing = async () => {
       await tap('#levelBtn');
@@ -134,7 +146,8 @@ const docs = {
     assert.equal(await p.locator('.board').count(), 0, 'nothing but the switch while not sharing');
     await tap('#shareToggle');
     await p.waitForSelector('#shareToggle[aria-checked=true]');
-    await p.waitForTimeout(900);
+    await p.waitForFunction(() => JSON.parse(sessionStorage.getItem('fbDocs'))['share/u1']);
+    await publishNow();
     let shared = (await stored())['share/u1'];
     assert(shared, 'sharing publishes the profile');
     const profile = JSON.parse(shared.j);
@@ -159,7 +172,7 @@ const docs = {
     await p.fill('#newHandle', 'admin');
     assert.equal(await status('newHandle'), 'Not available', 'names that pass for the app are nobody’s');
     assert(await p.locator('#newHandleSave').isDisabled());
-    await p.fill('#newHandle', 'A n!a');
+    await typeAndLookUp('#newHandle', 'A n!a');
     assert.equal(
       await p.locator('#newHandle').inputValue(),
       'ana',
@@ -171,7 +184,8 @@ const docs = {
     assert.equal(await p.locator('#myHandle').innerText(), '@ana');
     assert.deepEqual((await stored())['handles/ana'], {uid: 'u1', name: 'ana'});
     assert.deepEqual((await stored())['handleOf/u1'], {handle: 'ana'}, 'one username per account, named beside it');
-    await p.waitForTimeout(900);
+    await publishNow();
+    await p.waitForFunction(() => /"handle":"ana"/.test(JSON.parse(sessionStorage.getItem('fbDocs'))['share/u1'].j));
     const named = JSON.parse((await stored())['share/u1'].j);
     assert.equal(named.handle, 'ana');
     assert.equal(named.name, 'ana', 'friends see the username as the name');
@@ -186,24 +200,26 @@ const docs = {
     await sheet('Friends');
     await tap('#shareToggle');
     await p.waitForSelector('#newHandle');
-    await p.fill('#newHandle', 'ana');
+    await typeAndLookUp('#newHandle', 'ana');
     await p.waitForFunction(() => document.getElementById('newHandleStatus').textContent === 'Taken. Try another.');
     assert(await p.locator('#newHandleSave').isDisabled());
-    await p.fill('#newHandle', 'bea');
+    await typeAndLookUp('#newHandle', 'bea');
     await p.waitForFunction(() => document.getElementById('newHandleStatus').textContent === 'Available');
     await tap('#newHandleSave');
     await p.waitForSelector('#findFriend');
-    await p.fill('#findFriend', 'nobody');
+    await typeAndLookUp('#findFriend', 'nobody');
     await p.waitForSelector('#findMiss');
     assert.equal(await p.locator('#findMiss').innerText(), 'No one has that username');
-    await p.fill('#findFriend', '@bea');
+    await typeAndLookUp('#findFriend', '@bea');
     await p.waitForFunction(() => document.getElementById('findMiss')?.textContent === 'That’s you');
-    await p.fill('#findFriend', '@ANA');
+    await typeAndLookUp('#findFriend', '@ANA');
     await p.waitForSelector('#personCard[data-person=u1]');
     assert.match(await p.locator('#personCard .name').innerText(), /^ana$/);
     assert(await fits(), 'a found person fits 320 px');
     await tap('#sendRequest');
     await p.waitForFunction(() => /Requested/.test(document.querySelector('#personCard .personState')?.textContent));
+    // the card shows it for a moment, then the field clears (FindFriend)
+    await p.clock.fastForward(1400);
     assert.deepEqual(Object.keys((await stored())['share/u1/requests/u2']).sort(), ['at', 'handle', 'name']);
     // the card clears for the next one and the request waits in the list
     await p.waitForSelector('#sentList [data-sent=u1]');
@@ -212,6 +228,7 @@ const docs = {
 
     // Ana hears about it, and accepts
     await become('u1');
+    await checkCheersAndRequestsNow();
     await p.waitForFunction(() => /bea wants to be friends/.test(document.getElementById('toast').textContent));
     assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring while a request waits');
     await tap('#levelBtn');
@@ -232,6 +249,7 @@ const docs = {
 
     // Bea hears it was accepted: friends, and nothing waits any more
     await become('u2');
+    await checkCheersAndRequestsNow();
     await p.waitForFunction(() => /ana accepted your request/.test(document.getElementById('toast').textContent));
     assert.equal(await p.evaluate(() => T.store.cfg.share.sent), undefined);
     await tap('#levelBtn');
@@ -242,7 +260,7 @@ const docs = {
     assert.match(await p.locator('[data-friend=u1]').innerText(), /ana[\s\S]*Level 1/);
     assert.equal(await p.locator('#sentList').count(), 0);
     // looking Ana up again says you're friends
-    await p.fill('#findFriend', 'ana');
+    await typeAndLookUp('#findFriend', 'ana');
     await p.waitForFunction(() => /Friends/.test(document.querySelector('#personCard .personState')?.textContent));
     await p.fill('#findFriend', '');
 
@@ -275,6 +293,7 @@ const docs = {
       sessionStorage.setItem('fbDocs', JSON.stringify(all));
     }, workout.id);
     await become('u1');
+    await checkCheersAndRequestsNow();
     await p.waitForFunction(() => /cheered your Upper A/.test(document.getElementById('toast').textContent));
     assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring until the cheer is seen');
     await tap('#levelBtn');
@@ -338,19 +357,18 @@ const docs = {
     assert(!(await stored())['share/u1'], 'sharing off deletes the profile');
     await sheet('Friends');
     await tap('#shClose');
-    await p.waitForTimeout(400);
+    // Friends' Back led to Progress, where it was opened from
+    await sheet('Progress');
     assert.equal(await p.locator('#shareOffer').count(), 0, 'having opened Friends, Today stops inviting');
 
-    // Friends' Back (just above) led to Progress, where it was opened from; opened from elsewhere (Today's invite),
-    // Friends closes
-    await sheet('Progress');
+    // opened from elsewhere (Today's invite), Friends closes
     await tap('#shClose');
-    await p.waitForTimeout(400);
+    await sheetClosed();
     await p.evaluate(() => T.openFriends());
     await sheet('Friends');
     assert.equal(await p.locator('#shClose').getAttribute('aria-label'), 'Close', 'Friends from Today closes');
     await tap('#shClose');
-    await p.waitForTimeout(400);
+    await sheetClosed();
 
     // removed, Bea asks again: refused while Ana doesn't share
     const openFriends = async () => {
@@ -361,7 +379,7 @@ const docs = {
     };
     const askAna = async () => {
       await p.fill('#findFriend', '');
-      await p.fill('#findFriend', 'ana');
+      await typeAndLookUp('#findFriend', 'ana');
       await p.waitForSelector('#personCard #sendRequest');
       await tap('#sendRequest');
     };
@@ -375,7 +393,7 @@ const docs = {
     await openFriends();
     await tap('#shareToggle');
     await p.waitForSelector('#shareToggle[aria-checked=true]');
-    await p.waitForTimeout(300);
+    await p.waitForFunction(() => JSON.parse(sessionStorage.getItem('fbDocs'))['share/u1']);
     await become('u2');
     await openFriends();
     await askAna();
@@ -396,7 +414,7 @@ const docs = {
     assert(all['share/u1/blocked/u2'], 'declined accounts are held back');
     // a username can change from its card: the old one is let go
     await tap('#changeHandle');
-    await p.fill('#editHandle', 'ana_lifts');
+    await typeAndLookUp('#editHandle', 'ana_lifts');
     await p.waitForFunction(() => document.getElementById('editHandleStatus').textContent === 'Available');
     await tap('#editHandleSave');
     await p.waitForFunction(() => document.getElementById('myHandle')?.textContent === '@ana_lifts');
@@ -405,10 +423,18 @@ const docs = {
     assert.deepEqual(all['handleOf/u1'], {handle: 'ana_lifts'});
     // Bea's waiting request settles once Ana declined it, and asking again is refused
     await become('u2');
-    await p.waitForTimeout(3700);
-    assert.equal(await p.evaluate(() => T.store.cfg.share.sent), undefined, 'a declined request stops waiting');
+    assert(
+      await p.evaluate(() => T.store.cfg.share.sent?.some((r) => r.uid === 'u1')),
+      'the request still waits at launch',
+    );
+    await checkCheersAndRequestsNow();
+    await p
+      .waitForFunction(() => T.store.cfg.share.sent === undefined)
+      .catch(() => {
+        throw new Error('a declined request stops waiting');
+      });
     await openFriends();
-    await p.fill('#findFriend', 'ana_lifts');
+    await typeAndLookUp('#findFriend', 'ana_lifts');
     await p.waitForSelector('#personCard #sendRequest');
     await tap('#sendRequest');
     await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));

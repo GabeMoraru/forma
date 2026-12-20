@@ -5,8 +5,8 @@ import ts from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
 export default ts.config(
-  // public/__/ is Firebase's sign-in helper, copied as-is
-  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/__/']},
+  // public/__/ is Firebase's sign-in helper, copied as-is; .claude/worktrees/ holds agents' copies of the repo
+  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/__/', '.claude/worktrees/']},
   {files: ['public/sw.js'], languageOptions: {globals: globals.serviceworker}},
   js.configs.recommended,
   ...ts.configs.recommended,
@@ -32,9 +32,9 @@ export default ts.config(
   },
   // the model's Maps and Sets are scratch space inside one computation, never state to observe
   {files: ['src/model/**'], rules: {'svelte/prefer-svelte-reactivity': 'off'}},
-  // tests run in Node; the callbacks they pass to page.evaluate run in the browser
+  // tests and scripts run in Node; the callbacks tests pass to page.evaluate run in the browser
   {
-    files: ['test/**/*.js', '*.config.*'],
+    files: ['test/**/*.js', 'scripts/**/*.js', '*.config.*'],
     languageOptions: {globals: {...globals.node, ...globals.browser, T: 'readonly'}},
   },
 );
