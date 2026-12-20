@@ -17,17 +17,17 @@ Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both)
 - Class names, ids, `data-*` are the contract: tests read them; keep when editing markup. No hover styles: use `:active`.
 - Motion: every tap that changes the UI animates. Reduced motion: no movement, opacity fades ≤150ms. Use `animate()`/`arrive()`/`glide()` (FLIP: what a change moves slides there) (`lib/motion.ts`) or `use:pill` (choice group), `use:pulse={value}` (changing value), `use:reveal` (lists) from `ui/motion.ts`.
 
-Guide (header book icon): bullets in `ui/guide/content.ts`, numbers read from the model. Changing a training rule: update its Guide text too. Test: `guide.js`.
+Guide (header book icon): bullets in `ui/guide/content.ts`; every number it states comes from the model (`program.ts`, `points.svelte.ts`), never typed. Changing a training rule: check its Guide text still reads right. Test: `guide.js`.
 
 Planning, schedule, gym and superset rules: `src/model/CLAUDE.md` (loads when a model file is read).
 
 ## Exercises
 
-Every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and a preset in `ui/demo/form.ts` (registered via `group`). `pose(key,u)`: stretch (0) → contraction (1). Check both endpoints and the full rep in both cameras.
+Catalog: `model/catalog.ts`; program rules: `model/program.ts` (steps in `src/model/CLAUDE.md`). Every exercise needs `HOW` (`model/how.ts`: muscles, setup, cues; own words, repo is public), a preset in `ui/demo/form.ts` (registered via `group`) and a role that picks it; `npm run typecheck` and `test/catalog.js` name what is missing. `pose(key,u)`: stretch (0) → contraction (1). Check both endpoints and the full rep in both cameras.
 
 ## Tests
 
-`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Also `motion.js`, `session.js`, `web.js`, `taps.js` (crawls every screen and sheet: everything a tap changes on screen must be in, around or pushed along by something that animates; a toast sliding in while the list behind it jumps fails).
+`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Pure model files (`catalog.ts`, `program.ts`, `keys.ts`, `legacy.ts`, `how.ts`) import straight into Node (`catalog.js` runs without a browser; fixtures can take `ORDER` and `keys.ts` helpers from them): keep them free of runes, the DOM and value imports from other files. Also `motion.js`, `session.js`, `web.js`, `taps.js` (crawls every screen and sheet: everything a tap changes on screen must be in, around or pushed along by something that animates; a toast sliding in while the list behind it jumps fails).
 
 ## Deploy and accounts
 
