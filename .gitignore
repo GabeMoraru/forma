@@ -1,5 +1,12 @@
-node_modules/
+# a symlink in a git worktree too
+node_modules
 test-results/
 dist/
 # Firebase emulator logs
 *-debug.log
+# agents' git worktrees, and each person's own Claude Code settings
+.claude/worktrees/
+.claude/settings.local.json
+.eslintcache
+.ruff_cache/
+.DS_Store
