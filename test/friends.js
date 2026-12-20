@@ -249,6 +249,18 @@ const docs = {
     // Bea cheers Ana's workout: the heart fills and stays
     await tap('[data-friend=u1]');
     await sheet('ana');
+    // a refused cheer whose friendship can't be checked (no connection) is no proof they're no longer friends
+    await p.evaluate(() => {
+      window.refuseWrites = true;
+      window.readsFail = 'unavailable';
+    });
+    await tap(`[data-cheer="${workout.id}"]`);
+    await p.waitForFunction(() => /Couldn’t cheer/.test(document.getElementById('toast').textContent));
+    assert.equal(await p.locator(`[data-cheer="${workout.id}"][aria-pressed=true]`).count(), 0);
+    await p.evaluate(() => {
+      window.refuseWrites = false;
+      window.readsFail = '';
+    });
     await tap(`[data-cheer="${workout.id}"]`);
     await p.waitForSelector(`[data-cheer="${workout.id}"][aria-pressed=true]`);
     assert((await stored())[`share/u1/cheers/u2_${workout.id}`], 'the cheer reaches Ana');
@@ -272,6 +284,14 @@ const docs = {
     await p.waitForSelector('[data-friend=u2]');
     assert.match(await p.locator('.cheerList').innerText(), /bea cheered your Upper A/);
     assert.match(await p.locator('[data-friend=u2]').innerText(), /Not sharing right now/);
+    // a friend's profile that can't be read (no connection) is no proof they stopped sharing
+    await p.evaluate(() => (window.readsFail = 'unavailable'));
+    await p.evaluate(() => T.loadFriends());
+    assert.match(await p.locator('[data-friend=u2]').innerText(), /Couldn’t load/);
+    assert.equal(await p.evaluate(() => T.friends.failed), false, 'the board still loads');
+    await p.evaluate(() => (window.readsFail = ''));
+    await p.evaluate(() => T.loadFriends());
+    await p.waitForFunction(() => /Not sharing right now/.test(document.querySelector('[data-friend=u2]').innerText));
     await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
     // a profile naming someone else's username (Ana's) shows the name on Ana's list
     await p.evaluate(() => {

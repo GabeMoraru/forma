@@ -35,8 +35,9 @@
   import {chooseGym} from '../sheets/gymChoice.ts';
   import UpcomingSheet from '../sheets/UpcomingSheet.svelte';
   import {openFriends, openProgress} from '../sheets/index.ts';
-  import {canShare} from '../../app/friends.svelte.ts';
+  import {canShare, dismissShareOffer} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
+  import {ui} from '../../app/ui.svelte.ts';
   import {arrive} from '../../lib/motion.ts';
   import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
 
@@ -150,23 +151,16 @@
       {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
     </button>
   {/if}
-  {#if canShare() && !store.cfg.share}
-    <!-- signed in and never set up sharing: invite them once, until they open Friends or close this -->
+  {#if canShare() && !store.cfg.share && ui.serverData}
+    <!-- signed in and never set up sharing (as the server's settings tell): invite them once, until they open Friends
+         or close this -->
     <!-- folds away, so Today below it closes the gap instead of jumping -->
     <div class="shareOffer" id="shareOffer" transition:grow>
       <button class="row" onclick={() => openFriends()}>
         <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
         <span class="name">Train with friends<small>Share your level and streak. Never weights.</small></span>
       </button>
-      <button
-        class="round"
-        id="shareOfferClose"
-        aria-label="Not now"
-        onclick={() => {
-          store.cfg.share = {};
-          saveCfg();
-        }}
-      >
+      <button class="round" id="shareOfferClose" aria-label="Not now" onclick={dismissShareOffer}>
         <Icon name="close" size={17} />
       </button>
     </div>

@@ -204,6 +204,22 @@ const cfg = {
   await offline.close();
   console.log('ok   a failed connect is tried again once back online');
 
+  // the account's cfg unreadable: a new device keeps waiting, and nothing is saved over it
+  const unreadable = await b.newPage({viewport: {width: 390, height: 844}});
+  await unreadable.addInitScript(fakeFirebase, {uid: 'u1', docs: {'data/users/u1/cfg': {j: '{not json'}}});
+  await open(unreadable, {settleMs: 300});
+  assert.deepEqual(
+    await unreadable.evaluate(() => [
+      T.ui.booting,
+      T.ui.serverData,
+      document.getElementById('toast').textContent,
+      JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/cfg'].j,
+    ]),
+    [true, false, 'Waiting for connection', '{not json'],
+  );
+  await unreadable.close();
+  console.log('ok   an unreadable account cfg keeps a new device waiting, never overwritten');
+
   const other = await lateSignIn('u9', 'Theirs', {'data/users/u1/cfg': {j: JSON.stringify(cfg)}});
   assert.equal((await state(other)).gym, 'Theirs');
   await other.clock.fastForward(3000);

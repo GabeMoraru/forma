@@ -1,6 +1,6 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
-  import {webAuth} from '../../services/cloud.svelte.ts';
+  import {webAuth} from '../../app/auth.ts';
   import Brand from '../parts/Brand.svelte';
   import {openGuideSection} from '../sheets/index.ts';
 

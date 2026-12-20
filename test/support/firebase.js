@@ -8,7 +8,8 @@
 // seed.connectFailures = n: the first n connects fail (Firebase failed to load), per page load.
 // Like Firestore, a refused write shows in snapshots at once and is rolled back when the server refuses it;
 // window.refuseWrites refuses the account's writes from then on, window.writesHang never sends them (offline),
-// window.signOutError makes sign-out fail. Sign-out's cache clear sets sessionStorage fbCacheCleared.
+// window.signOutError makes sign-out fail, window.readsFail = code makes document reads fail with that code (e.g.
+// 'unavailable': no connection). Sign-out's cache clear sets sessionStorage fbCacheCleared.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
   if (!sessionStorage.getItem('fbSeeded')) {
@@ -112,6 +113,7 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve();
     },
     getDocument(path) {
+      if (window.readsFail) return fail(window.readsFail);
       if (!mayRead(path)) return fail('permission-denied');
       return Promise.resolve(docs[path] ?? null);
     },

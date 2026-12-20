@@ -103,7 +103,11 @@
     </p>
   {/if}
 {:else}
-  <p class="note">{friend?.name || 'Your friend'} isn’t sharing right now.</p>
+  <p class="note">
+    {friend?.profileUnreadable
+      ? 'Couldn’t load their progress.'
+      : `${friend?.name || 'Your friend'} isn’t sharing right now.`}
+  </p>
 {/if}
 <button class={['text', 'removeFriend', confirmRemove && 'armed']} id="removeFriend" onclick={remove}>
   {confirmRemove ? 'Tap again to remove' : 'Remove friend'}

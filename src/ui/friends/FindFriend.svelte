@@ -15,6 +15,7 @@
   import {toast} from '../../lib/feedback.svelte.ts';
   import Icon from '../Icon.svelte';
   import {grow, popIn, rise, shake} from '../motion.ts';
+  import {avatarInitial} from './avatar.ts';
 
   // a username link opened Friends: its username is looked up at once
   let typed = $state(takeLinkedHandleOnce());
@@ -75,7 +76,6 @@
     await cancelRequest(uid);
     cancelling = '';
   }
-  const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
 </script>
 
 <form class="findForm" onsubmit={submit}>
@@ -106,7 +106,7 @@
     {@const person = result.person}
     {@const status = standingWith(person.uid)}
     <div class="personCard" id="personCard" data-person={person.uid} transition:rise>
-      <span class="avatar" aria-hidden="true">{initial(person.handle)}</span>
+      <span class="avatar" aria-hidden="true">{avatarInitial(person.handle)}</span>
       <span class="name">{person.handle}</span>
       {#if status === 'new' || status === 'asked'}
         <button class="addPerson" id="sendRequest" disabled={busy} onclick={add}>
@@ -127,7 +127,7 @@
     <ul class="peopleList" id="sentList">
       {#each waiting as p (p.uid)}
         <li class="row personRow" data-sent={p.uid} transition:grow>
-          <span class="avatar quiet" aria-hidden="true">{initial(p.handle)}</span>
+          <span class="avatar quiet" aria-hidden="true">{avatarInitial(p.handle)}</span>
           <span class="name">{p.handle}</span>
           <button class="text" data-cancel={p.uid} disabled={cancelling === p.uid} onclick={() => cancel(p.uid)}>
             Cancel

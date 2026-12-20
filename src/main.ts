@@ -23,7 +23,11 @@ startSync();
 if (import.meta.env.PROD) watchForNewBuild();
 // production only: offline launch and cached files (public/sw.js); the dev server and test build stay uncached
 if (import.meta.env.PROD && import.meta.env.MODE !== 'test' && 'serviceWorker' in navigator)
-  addEventListener('load', () => registerServiceWorker(warmLazySheets).catch(() => {}));
+  addEventListener('load', () =>
+    registerServiceWorker(warmLazySheets).catch((error: unknown) =>
+      console.error('Service worker registration failed: no offline launch', error),
+    ),
+  );
 
 // dev server and test build (`--mode test`) only: window.T reads any module's live exports, e.g. T.store, T.plan(4)
 if (import.meta.env.DEV || import.meta.env.MODE === 'test')
