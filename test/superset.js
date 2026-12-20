@@ -78,6 +78,66 @@ const check = (ok, name, info = '') => {
       .join(' '),
   );
   check(sided === 'A0 A1 B0 A2 A3 B1', 'both sides of a set stay together in a superset', sided);
+  // what follows a logged set (model/sets.ts): the next set, and the rest before it
+  const after = await p.evaluate(() => {
+    const set = {load: 100, reps: 5, rir: 1},
+      pair = [
+        {sl: {sets: 2, rest: 0}, i: 0, ex: 'a'},
+        {sl: {sets: 2, rest: 150}, i: 1, ex: 'b'},
+      ],
+      single = [{sl: {sets: 2, rest: 300}, i: 2, ex: 'c'}],
+      pages = [pair, single],
+      next = (log, page, position) => T.nextSetAfter({tpl: 'UA', log}, pages, page, position);
+    const sidedPair = [
+      {sl: {sets: 4, sides: 1, rest: 60}, i: 0, ex: 'a'},
+      {sl: {sets: 2, rest: 150}, i: 1, ex: 'b'},
+    ];
+    return {
+      // A1 logged: B1 on the same screen
+      afterA1: next({'UA:0': [set]}, 0, 0),
+      // A2 logged with B1 skipped: wraps back to B1
+      wraps: next({'UA:0': [set, set], 'UA:1': [null, set]}, 0, 2),
+      // the pair done: the next screen
+      nextScreen: next({'UA:0': [set, set], 'UA:1': [set, set]}, 0, 3),
+      // the last screen done with the pair unfinished: back to the pair
+      backToFirst: next({'UA:0': [set], 'UA:2': [set, set]}, 1, 1),
+      allDone: next({'UA:0': [set, set], 'UA:1': [set, set], 'UA:2': [set, set]}, 1, 1),
+      restAToB: T.restAfterSet(pair, {e: 0, k: 0}, {e: 1, k: 0}),
+      restBToA: T.restAfterSet(pair, {e: 1, k: 0}, {e: 0, k: 1}),
+      restBetweenSides: T.restAfterSet(sidedPair, {e: 0, k: 0}, {e: 0, k: 1}),
+      restToAnotherScreen: T.restAfterSet(single, {e: 0, k: 1}, undefined),
+      badWeight: T.readSetEntry('', '5', 1),
+      badReps: T.readSetEntry('100', '5.5', 1),
+      noRir: T.readSetEntry('100', '5', undefined),
+      commaWeight: T.readSetEntry('102,5', '5', 0.5),
+    };
+  });
+  const json = (x) => JSON.stringify(x);
+  check(
+    json(after.afterA1) === json({page: 0, position: 1, set: {e: 1, k: 0}}) &&
+      json(after.wraps) === json({page: 0, position: 1, set: {e: 1, k: 0}}) &&
+      json(after.nextScreen) === json({page: 1}) &&
+      json(after.backToFirst) === json({page: 0}) &&
+      after.allDone === null,
+    'after a set: the next one on its screen (wrapping), else the next screen with sets left, else the first',
+    json(after),
+  );
+  check(
+    after.restAToB === null &&
+      after.restBToA === 150 &&
+      after.restBetweenSides === 60 &&
+      after.restToAnotherScreen === 300,
+    'rest: none from A to B, the pair’s longest after B, the exercise’s own between sides',
+    json(after),
+  );
+  check(
+    after.badWeight.invalidField === 'load' &&
+      after.badReps.invalidField === 'reps' &&
+      after.noRir.invalidField === 'rir' &&
+      json(after.commaWeight) === json({load: 102.5, reps: 5, rir: 0.5}),
+    'a set needs a weight, whole reps and an RIR; a comma is a decimal point',
+    json(after),
+  );
   // Today groups the pair
   // Today shows the pair as one card: both names, both loads, one tap
   const card = await p.evaluate(() => {
