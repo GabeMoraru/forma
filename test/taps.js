@@ -24,8 +24,10 @@ const WORKERS = process.env.TAPS_PAGES
 if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('TAPS_PAGES must be a positive whole number');
 // taps past a scene's own path that open more screens or sheets to crawl
 const MAX_DEPTH = 2;
-// how long a tap may take to start doing something (a slow runner, an awaited sheet) before it counts as doing nothing
-const REACTION_MS = 300;
+// how long a tap may take to start doing something (a slow runner, an awaited sheet) before it counts as doing nothing,
+// and the least time from a tap to its snapshot (a late-reacting sheet on CI is still caught)
+const REACTION_MS = 300,
+  SNAPSHOT_FLOOR_MS = 250;
 // controls that look alike (same tag, id, data-* names, classes, pressed state): tap the first two and the last
 const PER_KIND = 3;
 // Taps that may change the screen without animating, each with its reason. Keep this tiny.
@@ -53,7 +55,7 @@ const SIGNED_IN = {
 };
 
 /** In the page, before the app: restores a saved state, records animations and settles. Exposed as window.__taps. */
-function pageTools({signedIn, perKind, reactionMs}) {
+function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   const pending = sessionStorage.getItem('__tapsRestore');
   if (pending) {
     const {local, session} = JSON.parse(pending);
@@ -119,6 +121,8 @@ function pageTools({signedIn, perKind, reactionMs}) {
   new MutationObserver((records) => {
     for (const r of records) {
       const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      // a playing demo's phase (tempoTick): only that attribute ticks, the labels' text and boxes still count
+      if (r.attributeName === 'data-phase' && target?.matches('.repTempo')) continue;
       // the screen itself drops its entrance class once (App.svelte), and is never volatile
       if (watchVolatile && target && target.tagName !== 'MAIN') {
         const times = watchVolatile.get(target) || [];
@@ -168,6 +172,7 @@ function pageTools({signedIn, perKind, reactionMs}) {
     'fontWeight',
     'clipPath',
   ];
+  const tempoColors = ['color', 'borderTopColor', 'borderBottomColor'];
   const ownText = (el) => {
     let text = '';
     for (const n of el.childNodes) if (n.nodeType === 3) text += n.data;
@@ -216,7 +221,8 @@ function pageTools({signedIn, perKind, reactionMs}) {
         Math.round(r.width),
         Math.round(r.height),
         ownText(el),
-        ...props.map((name) => look[name]),
+        // a demo's tempo label lights with its phase (tempoTick): its color ticks, and the borders' currentColor with it
+        ...props.map((name) => (tempoColors.includes(name) && el.matches('.repTempo [data-seg]') ? '' : look[name])),
         el.getAttribute('d') || el.getAttribute('points') || el.getAttribute('href') || '',
         el.tagName === 'INPUT' ? el.value + (el.checked ? '✓' : '') : '',
       ];
@@ -274,13 +280,14 @@ function pageTools({signedIn, perKind, reactionMs}) {
 
   /**
    * Marks what changes by itself, again and again: a countdown, the dumbbell's bob, a demo's caption (once is not
-   * enough: a screen drops its entrance class once). Watches `ms`, and on past it until whatever changed once has had
-   * `tickMs` to change again (a 1-s countdown ticks twice), up to `maxMs`. Returns their paths to mark them again.
+   * enough: a screen drops its entrance class once). Watches `ms`, and on past it until whatever has changed only once
+   * has had `tickMs` to change again (anything ticking every 2.2 s or faster), up to `maxMs`. Returns their paths to
+   * mark them again.
    */
-  tools.findVolatile = async (ms = 1200, tickMs = 1100, maxMs = 2400) => {
+  tools.findVolatile = async (ms = 1600, tickMs = 2200, maxMs = 4000) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
-    // --bob), a demo's rep progress (inline scaleX) and its phase (data-phase)
-    for (const el of document.querySelectorAll('.model, .repCycle i, .repTempo')) volatile.add(el);
+    // --bob) and a demo's rep progress (inline scaleX)
+    for (const el of document.querySelectorAll('.model, .repCycle i')) volatile.add(el);
     watchVolatile = new Map();
     const start = performance.now();
     await sleep(ms);
@@ -430,6 +437,9 @@ function pageTools({signedIn, perKind, reactionMs}) {
     ['.82', '.96'].includes(String(a.detail.frames[0].scale)) &&
     String(a.detail.frames[1].scale) === '1';
   const outline = (a) => a.kind === 'css-transition' && /^outline/.test(a.detail.property);
+  // a playing demo lighting its next phase's label: the demo's motion, not the tap's
+  const tempoTick = (a) =>
+    a.kind === 'css-transition' && a.detail.property === 'color' && a.target.matches?.('.repTempo [data-seg]');
   /**
    * Taps one control of the scene and reports what changed on screen, what animated and what no animation
    * touched (`still`), whether it saved and whether it opened another sheet or screen. Or that it is gone or covered.
@@ -459,13 +469,13 @@ function pageTools({signedIn, perKind, reactionMs}) {
     while (
       performance.now() - clickedAt < reactionMs &&
       lastMutation < clickedAt &&
-      log.every((a) => pressPulse(a, el) || outline(a))
+      log.every((a) => pressPulse(a, el) || outline(a) || tempoTick(a))
     )
       await sleep(25);
     await tools.settle(0, 100);
     // a field the tap focused (exempt) shows no focus ring in the comparison
     document.activeElement?.blur?.();
-    await tools.settle(0, 60);
+    await tools.settle(Math.max(0, clickedAt + snapshotFloorMs - performance.now()), 60);
     recording = false;
     tools.markVolatile(volatilePaths);
     const after = tools.snapshot();
@@ -473,7 +483,7 @@ function pageTools({signedIn, perKind, reactionMs}) {
     const accepted = log
       .filter((a) => (a.drawn || drawn(a.target)) && !inVolatile(a.target))
       .filter((a) => !(a.kind === 'waapi' && a.detail.duration <= 0))
-      .filter((a) => !pressPulse(a, el) && !outline(a));
+      .filter((a) => !pressPulse(a, el) && !outline(a) && !tempoTick(a));
     // changed elements on screen that no animation touches (not the animated element, inside it or around it, nor
     // what an element animating its size pushes along: what follows it)
     const whole = accepted.some((a) => a.kind === 'view-transition');
@@ -539,7 +549,7 @@ function pageTools({signedIn, perKind, reactionMs}) {
       p.errors = [];
       p.on('pageerror', (e) => p.errors.push(e.message));
       await p.addInitScript({
-        content: `window.__fakeFirebase = ${firebaseSource};\n(${pageTools})(${JSON.stringify({signedIn: SIGNED_IN, perKind: PER_KIND, reactionMs: REACTION_MS})});`,
+        content: `window.__fakeFirebase = ${firebaseSource};\n(${pageTools})(${JSON.stringify({signedIn: SIGNED_IN, perKind: PER_KIND, reactionMs: REACTION_MS, snapshotFloorMs: SNAPSHOT_FLOOR_MS})});`,
       });
       await open(p, {settleMs: 0});
       return p;
