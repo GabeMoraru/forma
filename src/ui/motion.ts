@@ -17,7 +17,7 @@ export const pill: Action<HTMLElement> = (group) => {
     current = next;
     if (!next || next === previous || reducedMotion.matches) return;
     // a first pick (nothing picked before): its fill pops in where it is
-    if (!previous || !previous.isConnected) {
+    if (!previous?.isConnected) {
       animate(
         next,
         [

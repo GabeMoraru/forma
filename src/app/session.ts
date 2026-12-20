@@ -195,7 +195,7 @@ function scheduleRestEnd() {
 export function nextWorkout(): {name: string; day: string} | null {
   const next = plan(1)[0];
   if (!next) return null;
-  const session = preview(next as PlannedSession);
+  const session = preview(next);
   return {name: workoutName(session), day: weekdayAndDayOfMonth(session.date)};
 }
 

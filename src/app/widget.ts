@@ -6,14 +6,14 @@ import {plan} from '../model/schedule.svelte.ts';
 import {pagesOf, prescribe} from '../model/select.svelte.ts';
 import {setsPerSide} from '../model/sets.ts';
 import {doneList, liveSession} from '../model/store.svelte.ts';
-import type {PlannedSession, Session} from '../model/types.ts';
+import type {Session} from '../model/types.ts';
 import {accountDocs} from './sync.svelte.ts';
 
 /** Keeps the widget doc on the workout Today shows: the open one, else the next planned. Runs from an App effect. */
 export function syncWidgetWithNextWorkout() {
   const live = liveSession(),
     next = live || plan(1)[0];
-  if (next) syncWidget(live || preview(next as PlannedSession));
+  if (next) syncWidget(live || preview(next));
 }
 let lastWidget = '';
 export function syncWidget(s: Session) {

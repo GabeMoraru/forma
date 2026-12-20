@@ -46,7 +46,7 @@ export function openSlotSheet(session: Session, index: number, pick = 0, arrival
 /** in Safari on an iPhone or iPad, not opened from the Home Screen: Forma can be added to it */
 export function canAddToHomeScreen() {
   const agent = navigator.userAgent,
-    iOS = /iP(hone|ad|od)/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+    iOS = /iP(hone|ad|od)/.test(agent) || (agent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   return iOS && !isHomeScreenApp();
 }
 /** where Forma can be added to the Home Screen: how to */
