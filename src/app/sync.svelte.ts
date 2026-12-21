@@ -136,7 +136,6 @@ function watchAccount(docs: AccountDocs) {
         if (fromCache && !incoming.length) return;
         clearTimeout(timer);
         failures = 0;
-        if (!fromCache) ui.syncProblem = '';
         let changed = false,
           hasCfg = false;
         for (const {id, json} of incoming) {
@@ -148,10 +147,7 @@ function watchAccount(docs: AccountDocs) {
           if (parsed === undefined) {
             // unreadable: told once (until it changes), and the rest of the snapshot still comes in
             lastTaken[id] = json;
-            if (id === 'cfg') {
-              cfgUnreadable = true;
-              ui.syncProblem = 'unreachable';
-            }
+            if (id === 'cfg') cfgUnreadable = true;
             continue;
           }
           if (id === 'cfg') cfgUnreadable = false;
@@ -184,6 +180,8 @@ function watchAccount(docs: AccountDocs) {
         }
         if (changed) saveLocal();
         if (!hasCfg) cfgUnreadable = false;
+        if (cfgUnreadable) ui.syncProblem = 'unreachable';
+        else if (!fromCache) ui.syncProblem = '';
         // with no readable cfg from the account, a setup here (or held settings) would overwrite the account's
         if (cfgUnreadable) return;
         if (!fromCache && !ui.serverData) {

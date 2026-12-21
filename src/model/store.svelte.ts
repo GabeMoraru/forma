@@ -292,6 +292,8 @@ async function send(docId: string, cached: boolean) {
       accountCfgCanons = cfgCanons(value as Config);
     }
     persistUnsent();
+    // the account has every change: nothing is lost even if this device can't store it
+    if (!unsent.size) saveStatus.dataAtRisk = '';
   } catch {
     // refused (Firestore rules): it stays unsent, so the account's copy never replaces it, and is tried next visit
     refused.add(docId);

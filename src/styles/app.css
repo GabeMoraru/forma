@@ -1144,7 +1144,6 @@ li.note {
 .note > .text {
   min-height: 44px;
   margin-left: 6px;
-  vertical-align: middle;
 }
 .target {
   margin-top: 18px;
