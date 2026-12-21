@@ -22,6 +22,10 @@ const WORKERS = process.env.TAPS_PAGES
   ? Number(process.env.TAPS_PAGES)
   : Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('TAPS_PAGES must be a positive whole number');
+// TAPS_SHARD=2/3 crawls the second of three shares of the starting scenes (CI's taps jobs split the crawl)
+const [SHARD, SHARDS] = (process.env.TAPS_SHARD ?? '1/1').split('/').map(Number);
+if (!(Number.isInteger(SHARD) && Number.isInteger(SHARDS) && SHARD >= 1 && SHARD <= SHARDS))
+  throw new Error('TAPS_SHARD must be <shard>/<shards>, e.g. 2/3');
 // taps past a scene's own path that open more screens or sheets to crawl
 const MAX_DEPTH = 2;
 // how long a tap may take to start doing something (a slow runner, an awaited sheet) before it counts as doing nothing,
@@ -540,7 +544,8 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     notes = [],
     pageErrors = [];
   let tapped = 0,
-    scenesCrawled = 0;
+    scenesCrawled = 0,
+    shareOfScenes = 1;
   try {
     const firebaseSource = fakeFirebase.toString();
     const workerPage = async () => {
@@ -611,26 +616,34 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     await builder.context().close();
 
     const logSet = [{fill: ['#L', '20']}, {fill: ['#R', '5']}, {click: '[data-rir]'}, {click: '#log'}];
-    const queue = [
-      {name: 'Welcome', state: 'fresh', path: []},
-      {name: 'Gym setup (onboarding)', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
-      {name: 'Schedule (onboarding)', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
-      {name: 'Today', state: 'planned', path: []},
+    // a scene's part: scenes that open the same sheets share one, so a shard crawls each of those sheets once
+    const scenes = [
+      {name: 'Welcome', part: 'setup', state: 'fresh', path: []},
+      {name: 'Gym setup (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
+      {name: 'Schedule (onboarding)', part: 'setup', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
+      {name: 'Today', part: 'today', state: 'planned', path: []},
       // tabs and gyms past onboarding, so their sheets' own sheets are in reach too
-      {name: 'Schedule', state: 'planned', path: [{eval: 'T.goTo("week")'}]},
-      {name: 'Exercises', state: 'planned', path: [{eval: 'T.goTo("hist")'}]},
-      {name: 'Gyms', state: 'planned', path: [{eval: 'T.goTo("setup")'}]},
-      {name: 'Workout', state: 'workout', path: [{click: '#start'}]},
-      {name: 'Workout resting', state: 'workout', path: [{click: '#start'}, ...logSet]},
-      {name: 'Workout superset', state: 'workout', path: [{click: '#start'}, {click: '#next'}]},
+      {name: 'Schedule', part: 'setup', state: 'planned', path: [{eval: 'T.goTo("week")'}]},
+      {name: 'Exercises', part: 'today', state: 'planned', path: [{eval: 'T.goTo("hist")'}]},
+      {name: 'Gyms', part: 'setup', state: 'planned', path: [{eval: 'T.goTo("setup")'}]},
+      {name: 'Workout', part: 'workout', state: 'workout', path: [{click: '#start'}]},
+      {name: 'Workout resting', part: 'workout', state: 'workout', path: [{click: '#start'}, ...logSet]},
+      {name: 'Workout superset', part: 'workout', state: 'workout', path: [{click: '#start'}, {click: '#next'}]},
       {
         name: 'Workout finished',
+        part: 'today',
         state: 'workout',
         path: [{click: '#start'}, ...logSet, {click: '#finish'}, {click: '#confirmFinish'}],
       },
-      {name: 'Today signed in', state: 'signedIn', path: []},
-      {name: 'Friends sharing', state: 'sharing', path: [{eval: 'T.openFriends()'}]},
-    ].map((scene) => ({...scene, depth: 0}));
+      {name: 'Today signed in', part: 'today', state: 'signedIn', path: []},
+      {name: 'Friends sharing', part: 'today', state: 'sharing', path: [{eval: 'T.openFriends()'}]},
+    ];
+    const parts = [...new Set(scenes.map((scene) => scene.part))];
+    if (SHARDS > parts.length) throw new Error(`TAPS_SHARD: at most ${parts.length} shards (${parts})`);
+    const queue = scenes
+      .filter((scene) => parts.indexOf(scene.part) % SHARDS === SHARD - 1)
+      .map((scene) => ({...scene, depth: 0}));
+    shareOfScenes = queue.length / scenes.length;
     const crawled = new Set();
     let active = 0;
 
@@ -791,7 +804,11 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   if (notes.length) console.log('Not tapped:\n  ' + notes.join('\n  '));
   if (exempted.length) console.log('Exempt:\n  ' + [...new Set(exempted)].join('\n  '));
   assert.deepEqual([...new Set(pageErrors)], []);
-  assert(scenesCrawled >= 12 && tapped >= 100, `crawled only ${scenesCrawled} scenes, ${tapped} taps`);
+  // a whole crawl: 12 scenes and 100 taps at least; a shard its share of them
+  assert(
+    scenesCrawled >= Math.ceil(12 * shareOfScenes) && tapped >= Math.ceil(100 * shareOfScenes),
+    `crawled only ${scenesCrawled} scenes, ${tapped} taps`,
+  );
   assert.deepEqual(
     failures,
     [],

@@ -51,14 +51,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pages: [5, 6, 8]
-        run: [1, 2]
+        shard: [1, 2, 3]
+        pages: [3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/node
       - uses: ./.github/actions/playwright
       - run: |
-          nproc; files=$(node test/support/groups.js own)
-          vmstat 10 > vmstat.txt & node --test --test-global-setup=test/support/setup.js $files; kill %1; cat vmstat.txt
+          files=$(node test/support/groups.js own)
+          node --test --test-global-setup=test/support/setup.js $files
         env:
           TAPS_PAGES: ${{ matrix.pages }}
+          TAPS_SHARD: ${{ matrix.shard }}/3
