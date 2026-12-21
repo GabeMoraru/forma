@@ -4498,7 +4498,7 @@ dialog .ssPick {
   column-gap: 4px;
 }
 .signOutAsk > .text {
-  margin-left: -6px;
+  margin-left: 0;
 }
 /* Friends' share-username button: the share icon gives way to a check once copied */
 .iconSwap {
