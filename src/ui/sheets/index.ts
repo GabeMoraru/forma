@@ -51,7 +51,7 @@ export function canAddToHomeScreen() {
 }
 /** how to add Forma to the Home Screen: the demo, on request anywhere (Schedule) */
 export const openHomeScreenGuide = () => openSheet('Add to Home Screen', InstallSheet, {});
-/** where Forma can be added to the Home Screen, unasked (the end of onboarding): how to */
+/** where Forma can be added to the Home Screen, unasked (a new user's first screen, App.svelte): how to */
 export function offerHomeScreen() {
   if (canAddToHomeScreen()) openHomeScreenGuide();
 }
