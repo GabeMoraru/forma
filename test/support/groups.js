@@ -1,8 +1,8 @@
-// How CI (.github/workflows/ci.yml) splits the test files over its runners: taps.js on one of its own (it crawls with
-// TAPS_PAGES pages), every other file in one of GROUPS, which run side by side. Keep the groups' CI times even (about
+// How CI (.github/workflows/ci.yml) splits the test files over its runners: taps.js on runners of its own (each crawls
+// a TAPS_SHARD of it with TAPS_PAGES pages), every other file in one of GROUPS, which run side by side. Keep the groups' CI times even (about
 // 75 s of files each; node --test prints each file's time) when adding a file or one gets slower.
 // node test/support/groups.js 2/3   prints group 2's files, checking CI runs 3 groups
-// node test/support/groups.js own   prints the files that get a runner of their own (CI's taps job)
+// node test/support/groups.js own   prints the files that get runners of their own (CI's taps jobs)
 // node test/support/groups.js quick prints every other file (npm run test:quick)
 // A test file in no group, in two, or listed but gone fails every CI test job: a new file can't be skipped.
 import {readdirSync} from 'node:fs';
