@@ -1,7 +1,6 @@
 /* Where data syncs: Google sign-in and Firestore, under data/users/<uid>/<doc>.
    Firestore rules (firestore.rules) let each account read and write only its own path. */
 import {errorCode} from '../lib/errors.ts';
-import {toast} from '../lib/feedback.svelte.ts';
 import {isHomeScreenApp} from '../lib/platform.ts';
 import {clearLocal, unsentToAccount} from '../model/store.svelte.ts';
 import type {AuthUser, SyncBackend} from './backend.ts';
@@ -25,6 +24,8 @@ export const authState = $state({
   uid: null as string | null,
   /** the Google account's first name, the default name friends see */
   firstName: '',
+  /** why a redirect sign-in failed (it only reports back on the next launch): the sign-in screen shows it */
+  redirectSignInProblem: '',
 });
 let backend: SyncBackend | null = null;
 
@@ -83,8 +84,7 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
   const sync = (backend = await loadBackend());
   // a failed redirect sign-in (the popup fallback) only reports back here
   sync.getRedirectResult().catch((e) => {
-    const m = authError(e);
-    if (m) toast(m);
+    authState.redirectSignInProblem = authError(e);
   });
   const user = await new Promise<AuthUser>((done, fail) => {
     let got = false;
@@ -167,10 +167,11 @@ export const webAuth = {
       )
       .then(() => '', authError);
   },
-  /** the device copy and the cached documents go with the account; changes not yet sent are asked about first */
-  async signOut(evenIfUnsent = false) {
+  /** The device copy and the cached documents go with the account, and the app reloads. Changes not yet sent are asked
+      about first: 'unsent' (call again with evenIfUnsent to sign out anyway); 'failed' when it could not sign out. */
+  async signOut(evenIfUnsent = false): Promise<'unsent' | 'failed' | 'signedOut'> {
     const sync = backend;
-    if (!sync) return;
+    if (!sync) return 'failed';
     if (!evenIfUnsent) {
       // offline, writes wait: give them a moment to go
       const sent = await Promise.race([
@@ -179,16 +180,12 @@ export const webAuth = {
       ]);
       // the app's own bookkeeping of those writes catches up
       await new Promise((done) => setTimeout(done, 0));
-      if (!sent || unsentToAccount()) {
-        toast('Some changes are not synced yet', {action_label: 'Sign out', on_action: () => webAuth.signOut(true)});
-        return;
-      }
+      if (!sent || unsentToAccount()) return 'unsent';
     }
     try {
       await sync.signOut();
     } catch {
-      toast('Could not sign out. Try again.');
-      return;
+      return 'failed';
     }
     // Firestore's own cache of this account's documents, so the next account on this device can't read them
     await sync
@@ -206,5 +203,6 @@ export const webAuth = {
       // nothing to clear
     }
     location.reload();
+    return 'signedOut';
   },
 };

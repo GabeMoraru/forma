@@ -8,13 +8,13 @@ import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
-import {toast} from '../../lib/feedback.svelte.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
 import CompleteSheet from './CompleteSheet.svelte';
 import DemoSheet from './DemoSheet.svelte';
 import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
+import UnavailableSheet from './UnavailableSheet.svelte';
 import {slotAt} from '../../model/plan.svelte.ts';
 import {exAt, pagesOf} from '../../model/select.svelte.ts';
 
@@ -72,21 +72,24 @@ export const warmLazySheets = () =>
     loadFriendsSheet(),
     loadFriendSheet(),
   ]);
-/** a lazy sheet's code; when it can't load (offline before it was ever cached) the tap says why, then it fails */
-async function loadLazySheet<Module>(load: () => Promise<Module>): Promise<Module> {
+/** a lazy sheet's code; when it can't load (offline before it was ever cached) the sheet opens saying why, then it
+    fails */
+async function loadLazySheet<Module>(title: string, load: () => Promise<Module>): Promise<Module> {
   try {
     return await load();
   } catch (error) {
     // after a deploy the app reloads onto the new build instead (app/update.ts)
     if (!isReloadingForNewBuild())
-      toast(navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.');
+      openSheet(title, UnavailableSheet, {
+        message: navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.',
+      });
     throw error;
   }
 }
 
 /** the Guide's contents; its code loads on first open */
 export async function openGuide(arrival: SheetArrival = 'forward') {
-  const {default: GuideSheet} = await loadLazySheet(loadGuideSheet);
+  const {default: GuideSheet} = await loadLazySheet('Guide', loadGuideSheet);
   return openSheet('Guide', GuideSheet, {}, {arrival});
 }
 /** one Guide section; Back returns to the contents, or to `back` when opened from elsewhere */
@@ -95,7 +98,7 @@ export async function openGuideSection(
   arrival: SheetArrival = 'forward',
   back: () => void = () => openGuide('back'),
 ) {
-  const [{default: GuideSection}, {GUIDE}] = await loadLazySheet(() =>
+  const [{default: GuideSection}, {GUIDE}] = await loadLazySheet('Guide', () =>
     Promise.all([loadGuideSection(), loadGuideContent()]),
   );
   const section = GUIDE.find((s) => s.id === id);
@@ -104,7 +107,7 @@ export async function openGuideSection(
 }
 /** level, streak, this week and badges; its code loads on first open */
 export async function openProgress(arrival: SheetArrival = 'forward') {
-  const {default: ProgressSheet} = await loadLazySheet(loadProgressSheet);
+  const {default: ProgressSheet} = await loadLazySheet('Progress', loadProgressSheet);
   return openSheet('Progress', ProgressSheet, {}, {arrival});
 }
 // where Friends' Back leads: the sheet it was opened from, if any (else it shows Close); kept while a friend's sheet is open
@@ -113,12 +116,12 @@ let friendsBack: (() => void) | undefined;
 export async function openFriends(arrival: SheetArrival = 'forward', back?: () => void) {
   // coming back from a friend's sheet keeps where Friends itself was opened from
   if (arrival !== 'back') friendsBack = back;
-  const {default: FriendsSheet} = await loadLazySheet(loadFriendsSheet);
+  const {default: FriendsSheet} = await loadLazySheet('Friends', loadFriendsSheet);
   return openSheet('Friends', FriendsSheet, {}, {arrival, onClose: friendsBack});
 }
 /** one friend's progress; Back returns to Friends */
 export async function openFriend(uid: string, arrival: SheetArrival = 'forward') {
-  const {default: FriendSheet} = await loadLazySheet(loadFriendSheet);
   const name = friends.list.find((f) => f.uid === uid)?.name || 'Friend';
+  const {default: FriendSheet} = await loadLazySheet(name, loadFriendSheet);
   return openSheet(name, FriendSheet, {uid}, {arrival, onClose: () => openFriends('back')});
 }

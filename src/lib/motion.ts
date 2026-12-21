@@ -64,7 +64,7 @@ export function animate(
   return element.animate(frames, timing);
 }
 
-/** Moves an element in; with reduced motion it only fades in, briefly (screens, sheets, toasts). */
+/** Moves an element in; with reduced motion it only fades in, briefly (screens, sheets). */
 export function arrive(
   element: Element | null | undefined,
   frames: Keyframe[],

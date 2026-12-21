@@ -1,7 +1,6 @@
 /* The app's data (config + sessions) as deep reactive state, its migration, and saving. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow} from '../lib/dates.ts';
-import {toast} from '../lib/feedback.svelte.ts';
 import {EQALL} from './catalog.ts';
 import {generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
@@ -249,7 +248,10 @@ function noteCfgChanges() {
   for (const key of new Set([...Object.keys(now), ...Object.keys(accountCfgCanons)]))
     if (now[key] !== accountCfgCanons[key]) unsentCfgKeys.add(key);
 }
-let warnedDeviceOnly = false;
+/** How saving is going, for the app to show while it lasts. `dataAtRisk`: the last save reached neither this device nor
+    the account (a message: closing the screen loses it). `accountRefusingWrites`: the server refuses this account's
+    writes, so saves stay on this device only. */
+export const saveStatus = $state({dataAtRisk: '', accountRefusingWrites: false});
 async function save(docId: string) {
   // a session saved again after its removal (Undo) is written, not deleted
   if (store.sess[docId]) removedSessionIds.delete(docId);
@@ -258,9 +260,10 @@ async function save(docId: string) {
     unsent.add(docId);
   }
   const cached = saveLocal();
+  if (cached) saveStatus.dataAtRisk = '';
   if (accountExpected) persistUnsent();
   if (!remote || (docId === 'cfg' && cfgHeldForAccount)) {
-    if (!cached) toast('Storage unavailable. Keep this screen open.');
+    if (!cached) saveStatus.dataAtRisk = 'Storage unavailable. Keep this screen open.';
     return;
   }
   await send(docId, cached);
@@ -279,6 +282,7 @@ async function send(docId: string, cached: boolean) {
   try {
     await write(docId, value);
     refused.delete(docId);
+    if (!refused.size) saveStatus.accountRefusingWrites = false;
     // a newer save of it is still on its way: that one clears it
     if (sendsStarted.get(docId) !== sendNumber) return;
     unsent.delete(docId);
@@ -288,15 +292,13 @@ async function send(docId: string, cached: boolean) {
       accountCfgCanons = cfgCanons(value as Config);
     }
     persistUnsent();
+    // the account has every change: nothing is lost even if this device can't store it
+    if (!unsent.size) saveStatus.dataAtRisk = '';
   } catch {
     // refused (Firestore rules): it stays unsent, so the account's copy never replaces it, and is tried next visit
     refused.add(docId);
-    // when the server refuses writes every save fails: say it once per visit
-    if (!cached) toast('Unable to save. Keep this screen open.');
-    else if (!warnedDeviceOnly) {
-      warnedDeviceOnly = true;
-      toast('Saving on this device only');
-    }
+    saveStatus.accountRefusingWrites = true;
+    if (!cached) saveStatus.dataAtRisk = 'Unable to save. Keep this screen open.';
   }
 }
 export const saveCfg = () => save('cfg');

@@ -24,11 +24,13 @@ import open, {launch} from './support/app.js';
     await tap('#viewPlan');
     await tap('[data-view=today]');
 
-    // skipping today says where the workout went and can be undone
+    // skipping today says where the workout went, under Start, and can be undone
     await tap('#skipT');
-    assert.match(await text('#toast'), /moved to \w{3} \d+/, 'skip toast names the new day');
+    assert.match(await text('#heroNote'), /moved to \w{3} \d+/, 'the note names the new day');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), 1);
-    await tap('#toastAction');
+    await tap('#undoSkip');
+    // and folds away
+    await p.locator('#heroNote').waitFor({state: 'detached'});
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
 
     // each exercise shows its sets as pips (one per set, two when it is done per side): on Today's rows and in the
@@ -80,7 +82,14 @@ import open, {launch} from './support/app.js';
       return m * 60 + s;
     };
 
-    // log a set: a rest countdown; the toast only says so (no button over the controls)
+    // Finish with nothing logged, or Log set with a field empty: said above Log set, and gone once a set logs
+    await tap('#finish');
+    assert.equal(await text('#entryProblem'), 'Log a set before finishing');
+    await p.fill('#L', '');
+    await tap('#log');
+    assert.equal(await text('#entryProblem'), 'Enter a weight in lb');
+
+    // log a set: a rest countdown (no button over the controls)
     // on a small phone, logging moves to the next screen and brings the rest bar into view, not the top of the page
     await p.setViewportSize({width: 320, height: 568});
     await logSet();
@@ -91,9 +100,8 @@ import open, {launch} from './support/app.js';
     );
     assert.equal(await logged(), 1);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'rest countdown shows');
-    assert.match(await text('#toast'), /logged/);
+    assert.equal(await p.locator('#entryProblem').count(), 0, 'a logged set clears what Log set said');
     assert.equal(await p.locator('#restUndo').count(), 0, 'no Undo');
-    assert.equal(await p.locator('#toast.act').count(), 0, 'no toast action while the rest bar shows');
     // the rest gates the next set: its numbers show, but nothing logs until rest ends (or Skip); no extra time
     assert.equal(await p.locator('#restAdd').count(), 0, 'no +30s');
     assert(await p.locator('#log').isDisabled(), 'Log set waits for the rest');
@@ -145,7 +153,6 @@ import open, {launch} from './support/app.js';
     await tap('#log');
     await p.waitForTimeout(300);
     assert.equal(await logged(), 1, 'an update adds no set');
-    assert.match(await text('#toast'), /updated$/);
     assert.match(await text('#restChip b'), /^\d+:\d\d$/, 'the rest keeps running');
     // the chip goes back to the next set
     await tap('#restChip');
@@ -169,7 +176,6 @@ import open, {launch} from './support/app.js';
     await p.clock.fastForward((rest + 1) * 1000);
     await p.waitForTimeout(100);
     assert.equal(await p.locator('#rest.done').count(), 1, 'rest finishes');
-    assert.equal(await text('#toast'), 'Rest done');
     assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
     assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
 
@@ -182,7 +188,21 @@ import open, {launch} from './support/app.js';
     await p.clock.runFor(50);
     await p.waitForTimeout(100);
     assert.equal(await p.locator('#rest.done').count(), 1, 'the rest is done on return');
-    assert.equal(await text('#toast'), 'Rest done');
+
+    // a rest that runs out on another screen: the header chip says so until the rest folds away
+    await p.clock.runFor(7000);
+    await logSet();
+    const elsewhere = await seconds();
+    await tap('#prev');
+    await p.waitForTimeout(400);
+    await p.clock.fastForward((elsewhere + 1) * 1000);
+    await p.waitForTimeout(100);
+    assert.equal(await text('#restChip.done b'), 'Rest done', 'the chip says the rest is done');
+    await p.clock.runFor(7000);
+    await p.waitForTimeout(200);
+    assert.equal(await p.locator('#restChip').count(), 0, 'then gives way to the title');
+    await tap('#next');
+    await p.waitForTimeout(400);
 
     // closed by iOS in the background mid-rest: the next launch reopens the workout and the rest
     const relaunch = async () => {
@@ -192,12 +212,15 @@ import open, {launch} from './support/app.js';
     };
     await p.clock.runFor(7000);
     await logSet();
-    const left = await seconds(),
+    const restDeadline = () => p.evaluate(() => T.ui.rest.ends_at);
+    const deadline = await restDeadline(),
       before = await logged(),
       openId = await p.evaluate(() => T.ui.session.id);
     await relaunch();
     assert.equal(await p.evaluate(() => T.ui.session.id), openId, 'the same workout reopens');
-    assert(Math.abs((await seconds()) - left) <= 2, 'the rest carries on from its deadline');
+    // the deadline itself, not the seconds left: a slow runner takes seconds to relaunch
+    assert.equal(await restDeadline(), deadline, 'the rest carries on from its deadline');
+    assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'and counts down to it');
     assert(await p.locator('#log').isDisabled(), 'Log set still waits for the rest');
     assert.equal(await logged(), before, 'the logged sets come back');
     await tap('#restSkip');
@@ -290,7 +313,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
     assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
     assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
-    await tapQ('#toastAction');
+    await tapQ('#undoSkip');
     await q.waitForTimeout(300);
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
     assert.match(await q.locator('#start').innerText(), /Resume session/);

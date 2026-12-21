@@ -4,7 +4,6 @@
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {add, nice, pd, WEEKDAY_LETTERS} from '../../lib/dates.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {workoutName} from '../../model/plan.svelte.ts';
   import {MAX_TRAINING_DAYS_IN_A_ROW} from '../../model/program.ts';
@@ -12,8 +11,11 @@
   import {gymIcon, gymName, saveCfg} from '../../model/store.svelte.ts';
   import type {DateKey} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
+  import {grow, shake} from '../motion.ts';
 
   // calendar tap: workout -> no lift -> auto; a plain rest day -> forced workout (toggleDay)
+  // why the last tapped day couldn't change, under the month
+  let refusal = $state('');
 
   const t = $derived(today());
   const thisMonth = $derived(t.slice(0, 8) + '01');
@@ -55,6 +57,7 @@
   async function shift(k: number) {
     const f = pd(month),
       g = new Date(f.getFullYear(), f.getMonth() + k, 1);
+    refusal = '';
     ui.calendarMonth = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-01';
     await tick();
     animate(
@@ -103,8 +106,12 @@
     tapped = d;
     // only this tap's own redraw treats the day as the tapped one
     setTimeout(() => (tapped = null), 0);
-    if (!toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest'))
-      return toast(`That would be ${MAX_TRAINING_DAYS_IN_A_ROW + 1} days in a row`);
+    if (!toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest')) {
+      shake(e.currentTarget as HTMLElement);
+      refusal = `That would be ${MAX_TRAINING_DAYS_IN_A_ROW + 1} days in a row`;
+      return;
+    }
+    refusal = '';
     saveCfg();
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
   }
@@ -153,6 +160,9 @@
         </button>
       {/each}
     </div>
+    {#if refusal}
+      <p class="note refusal" id="calRefusal" role="status" transition:grow>{refusal}</p>
+    {/if}
     <p class="legend">
       {#each [['lift', 'Workout'], ['done', 'Done'], ['free', 'Rest'], ['off', 'No lift'], ['dead', 'Off week']] as [k, l] (k)}<span>
           <span class="k {k}"></span>{l}

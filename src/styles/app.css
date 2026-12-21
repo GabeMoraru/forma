@@ -356,6 +356,17 @@ main:not(.session) > h1,
   justify-self: center;
   margin: -10px 0 -18px;
 }
+/* under Start: a skip (with Undo), or why Start or the gym couldn't change */
+.heroNote {
+  grid-column: 1;
+  margin: 14px 0 0;
+  text-align: center;
+}
+/* how the week that just ended went, under the week chip, once */
+.weekResult {
+  grid-column: 1;
+  margin: -8px 0 14px;
+}
 .hero {
   position: relative;
   isolation: isolate;
@@ -1116,6 +1127,24 @@ dialog .note {
 .gymGaps {
   color: var(--warn);
 }
+/* feedback said where it happened (no toasts): a refusal (a rule or a wait) in the warning amber, a failure in red */
+.note.refusal {
+  color: var(--warn);
+}
+.note.problem {
+  color: var(--danger);
+}
+/* a note in a list (under the row it is about) */
+li.note {
+  margin: 0;
+  padding: 2px 0 12px;
+  list-style: none;
+}
+/* a note's action (Undo, Sign out anyway) reads on with it */
+.note > .text {
+  min-height: 44px;
+  margin-left: 6px;
+}
 .target {
   margin-top: 18px;
   padding: 14px 0;
@@ -1223,6 +1252,21 @@ details[open] ol {
 }
 #restChip:active {
   transform: scale(0.96);
+}
+#restChip.done b {
+  font:
+    700 var(--t-label) / 1 Manrope,
+    sans-serif;
+  letter-spacing: 0;
+}
+.restDoneMark {
+  display: grid;
+  color: var(--mint);
+}
+/* nearer Log set than the RIR picks above it: it is about that tap */
+#entryProblem {
+  margin: 16px 0 -8px;
+  text-align: center;
 }
 #restChip .restRing {
   width: 24px;
@@ -1783,80 +1827,6 @@ h2.fieldLabel {
   /* the digits count down; the ring does not drain */
   .restRing {
     display: none;
-  }
-}
-#toast {
-  position: fixed;
-  left: 50%;
-  /* a popover (top layer): undo its default box */
-  right: auto;
-  bottom: auto;
-  margin: 0;
-  overflow: visible;
-  z-index: 5;
-  box-shadow:
-    inset 0 1px 0 #ffffff14,
-    0 10px 30px -8px #000c;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  color: var(--text);
-  font-weight: 600;
-  top: calc(env(safe-area-inset-top) + 12px);
-  padding: 10px 16px;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  line-height: 1.3;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate(-50%, -24px);
-  transition:
-    transform var(--dur-base) var(--ease-out),
-    opacity 0.2s;
-  width: max-content;
-  max-width: 94%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#toast.on {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-#toast.act {
-  padding-block: 2px;
-  padding-right: 4px;
-}
-#toastAction {
-  pointer-events: auto;
-  color: var(--violet);
-  font-weight: 750;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-}
-#toast:not(.on) #toastAction {
-  pointer-events: none;
-}
-#toastAction:active {
-  background: var(--violet-soft);
-}
-@media (max-width: 800px) {
-  /* above the tab bar, clear of the session header */
-  #toast:not(.on) {
-    transform: translate(-50%, 24px);
-  }
-  #toast {
-    top: auto;
-    bottom: calc(84px + var(--bottom));
-  }
-  /* in a workout the bottom holds the logger and its rest bar (with Undo): the toast drops in at the top */
-  body:has(main.session) #toast {
-    top: calc(env(safe-area-inset-top) + 12px);
-    bottom: auto;
-  }
-  body:has(main.session) #toast:not(.on) {
-    transform: translate(-50%, -24px);
   }
 }
 /* finish: ring and check draw, numbers count up, lines arrive one after another */
@@ -4490,6 +4460,49 @@ dialog .ssPick {
   text-align: center;
 }
 /* stays in the tree (role=status announces it), takes no room until there is a message */
+/* a save that reached neither this device nor the account: on every screen, above it, until a save works */
+#saveWarning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: center;
+  width: calc(min(100%, 1176px) - 2 * var(--pad));
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffb4a81a;
+  box-shadow: inset 0 0 0 1px #ffb4a83d;
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+/* the boot logo: why it is still waiting */
+.bootNote {
+  position: relative;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+  text-align: center;
+}
+.syncNote {
+  margin-top: -10px;
+}
+/* Sign out's question: its answer sits after the words, on their line when it fits */
+.signOutAsk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+.signOutAsk > .text {
+  margin-left: 0;
+}
+/* Friends' share-username button: the share icon gives way to a check once copied */
+.iconSwap {
+  display: grid;
+}
 .authMsg:empty {
   margin: 0;
 }

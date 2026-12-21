@@ -302,7 +302,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await finishOn('2027-01-22', 1);
     await at('2027-01-25');
     assert.deepEqual((await weeks())[0].slice(1, 6), [2, 2, 2, 'hit', 1], 'Thu and Fri were the week');
-    assert.match(await p.locator('#toast').innerText(), /Week on target/, 'the first week says how it went');
+    assert.match(await p.locator('#weekResult').innerText(), /Week on target/, 'Today says how the first week went');
     await at('2027-01-20');
 
     // "Streak reset" only when there was a streak to lose
@@ -435,9 +435,8 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert(await fresh.locator('#start').isDisabled(), 'no second workout today');
     assert.match(await fresh.locator('#start').innerText(), /Done for today/);
     const sessionsBefore = await fresh.evaluate(() => Object.keys(T.store.sess).length);
-    await fresh.evaluate(() => T.startSess(T.plan(1)[0]));
+    assert.match(await fresh.evaluate(() => T.startSess(T.plan(1)[0])), /One workout a day/, 'and says why');
     assert.equal(await fresh.evaluate(() => Object.keys(T.store.sess).length), sessionsBefore, 'nothing started');
-    assert.match(await fresh.locator('#toast').innerText(), /One workout a day/);
 
     // the header's ring opens Progress: this week, badges, and the Guide's points section with Back to Progress
     await tap('#levelBtn');

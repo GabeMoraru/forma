@@ -1,7 +1,6 @@
 <script lang="ts">
   import {onMount, tick, untrack} from 'svelte';
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, arrive} from '../../lib/motion.ts';
   import {MUSC} from '../../model/catalog.ts';
   import {untrainedGroups} from '../../model/select.svelte.ts';
@@ -21,6 +20,8 @@
   let form: HTMLFormElement;
   let all = $state(true);
   let equipment = $state([...gym.eq]);
+  // saving found the gym gone (removed on another device)
+  let removedWhileOpen = $state(false);
   // muscles this equipment can't train: their exercises drop from every workout here
   const untrained = $derived(
     untrainedGroups(equipment)
@@ -52,9 +53,9 @@
     const f = new FormData(form);
     // a synced save can replace the gym list while the sheet is open: edit the gym saved now, not the one read at open
     const target = old ? gymById(gym.id) : gym;
+    // removed on another device while this was open: say so here, by Save
     if (!target) {
-      closeSheet();
-      toast('This gym was removed');
+      removedWhileOpen = true;
       return;
     }
     Object.assign(target, {
@@ -66,7 +67,7 @@
     if (!old) addGym(gym);
     saveCfg();
     closeSheet();
-    toast('Gym saved');
+    // its row flashes where it was saved
     await tick();
     animate(
       document.querySelector(`[data-gid="${gym.id}"]`) || document.getElementById('place'),
@@ -96,7 +97,10 @@
   {#if untrained}
     <p class="note gymGaps" id="gymGaps" transition:grow use:pulse={untrained}>Can’t train here: {untrained}.</p>
   {/if}
-  <button class="primary">Save gym</button>
+  {#if removedWhileOpen}
+    <p class="note problem" id="gymRemoved" role="alert" transition:grow>This gym was removed</p>
+  {/if}
+  <button class="primary" disabled={removedWhileOpen}>Save gym</button>
   {#if old && gyms().length > 1}
     <button
       type="button"

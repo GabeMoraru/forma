@@ -5,7 +5,6 @@ import {untrack} from 'svelte';
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
 import {errorCode, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
-import {toast} from '../lib/feedback.svelte.ts';
 import {workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {doneList, saveCfg, store, totalLogged, workoutMinutes} from '../model/store.svelte.ts';
@@ -26,12 +25,10 @@ export const sharing = () => authState.signedIn && !!store.cfg.share?.on;
     (capped: the rules refuse names past 40 characters) */
 export const shareName = () =>
   myHandle() || (store.cfg.share?.name || authState.firstName || 'Friend').slice(0, NAME_MAX);
-/** true (and says so) with no connection: friends need the server */
-function offline() {
-  if (navigator.onLine) return false;
-  toast(OFFLINE_MESSAGE);
-  return true;
-}
+/* A friends action (switch, add, cancel, cheer…) resolves to '' when it worked, else a short message the sheet shows
+   by the control that was tapped. */
+/** the message with no connection (friends need the server), else '' */
+const offlineProblem = () => (navigator.onLine ? '' : OFFLINE_MESSAGE);
 
 /** what friends see: activity only, never loads, reps or RIR */
 const profile = $derived.by((): SharedProfile => {
@@ -74,8 +71,6 @@ let published = '';
 let publishTimer: ReturnType<typeof setTimeout> | undefined;
 // while the switch is turning sharing on or off, it alone writes the profile
 let switchingSharing = false;
-// a refused update is told once per visit (a slow one still goes out once there is a connection)
-let publishFailureTold = false;
 /** Keeps the shared profile current while sharing (App effect). */
 export function keepPublished(next: SharedProfile) {
   const json = JSON.stringify(next);
@@ -84,19 +79,21 @@ export function keepPublished(next: SharedProfile) {
   publishTimer = setTimeout(() => {
     if (switchingSharing || !sharing()) return;
     social.publishProfile(next).then(
-      () => (published = json),
+      () => {
+        published = json;
+        friends.publishFailed = false;
+      },
+      // refused: Friends says so by the switch (a slow one still goes out once there is a connection)
       (e) => {
-        if (isTimeout(e) || publishFailureTold) return;
-        publishFailureTold = true;
-        toast('Couldn’t update what friends see');
+        if (!isTimeout(e)) friends.publishFailed = true;
       },
     );
   }, 600);
 }
 
-/** Turns sharing on or off; off takes the profile down at once. False when it could not change. */
-export async function setSharing(on: boolean): Promise<boolean> {
-  if (offline()) return false;
+/** Turns sharing on or off; off takes the profile down at once. */
+export async function setSharing(on: boolean): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   clearTimeout(publishTimer);
   switchingSharing = true;
   try {
@@ -118,8 +115,7 @@ export async function setSharing(on: boolean): Promise<boolean> {
       published = '';
       keepPublished(profile);
     }
-    toast(on ? 'Couldn’t turn on sharing. Try again.' : 'Couldn’t stop sharing. Try again.');
-    return false;
+    return on ? 'Couldn’t turn on sharing. Try again.' : 'Couldn’t stop sharing. Try again.';
   } finally {
     switchingSharing = false;
   }
@@ -129,7 +125,7 @@ export async function setSharing(on: boolean): Promise<boolean> {
   else delete share.on;
   store.cfg.share = share;
   saveCfg();
-  return true;
+  return '';
 }
 
 /* ---------- friends ---------- */
@@ -141,7 +137,14 @@ export interface FriendView {
   /** their profile could not be read (no connection): no word on their sharing */
   profileUnreadable: boolean;
 }
-export const friends = $state({list: [] as FriendView[], loaded: false, loading: false, failed: false});
+export const friends = $state({
+  list: [] as FriendView[],
+  loaded: false,
+  loading: false,
+  failed: false,
+  /** the server refused the latest update of your shared profile: what friends see is out of date */
+  publishFailed: false,
+});
 // the lists belong to one account
 let listsOf: string | null = null;
 function forThisAccount() {
@@ -151,7 +154,7 @@ function forThisAccount() {
   friends.loaded = false;
   cheers.list = [];
   requests.incoming = [];
-  announced = [];
+  friends.publishFailed = false;
   handleNameTidied = false;
 }
 // "<uid> <username>" a lookup showed belongs to that friend (this visit)
@@ -205,15 +208,14 @@ export const streakOf = (p: SharedProfile | null) => (p && p.week.monday >= add(
 /** a friend's XP this week (0 when their last share is from an earlier week) */
 export const weekXpOf = (p: SharedProfile | null) => (p && p.week.monday === monday(today()) ? p.weekXp : 0);
 
-export async function removeFriend(uid: string) {
-  if (offline()) return false;
+export async function removeFriend(uid: string): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   try {
     await social.removeFriend(uid);
     friends.list = friends.list.filter((f) => f.uid !== uid);
-    return true;
+    return '';
   } catch {
-    toast('Couldn’t remove. Try again.');
-    return false;
+    return 'Couldn’t remove. Try again.';
   }
 }
 
@@ -274,21 +276,22 @@ export async function setHandle(handle: string): Promise<string> {
   );
   return '';
 }
-/** Hands your username to the share sheet (or copies it), for someone to add you. */
-export async function shareHandle() {
+/** Hands your username to the share sheet (or copies it), for someone to add you. True when it was copied. */
+export async function shareHandle(): Promise<boolean> {
   const handle = myHandle();
-  if (!handle) return;
+  if (!handle) return false;
   const text = `Add me on Forma: @${handle}`,
     url = profileLink(handle);
   try {
     if (navigator.share) await navigator.share({title: 'Forma', text, url});
     else {
       await navigator.clipboard.writeText(`${text} ${url}`);
-      toast('Copied');
+      return true;
     }
   } catch {
     // closing the share sheet is fine
   }
+  return false;
 }
 
 /* A username link (#u=<handle>) opens Friends with that username looked up. It opens in Safari (iOS never hands
@@ -339,11 +342,10 @@ function forgetSent(uid: string) {
 }
 /** requests waiting for you: a dot on the level ring and a line on the Friends row */
 export const waitingRequests = () => (sharing() ? requests.incoming.length : 0);
-// each request received is announced once per visit (an acceptance once: it settles the request)
-let announced: string[] = [];
 // an older username's stored name is made the username once a visit
 let handleNameTidied = false;
-/** Loads requests received (announcing new ones) and settles the ones you sent: accepted (announced) or gone. What it
+/** Loads requests received (the level ring's dot shows them) and settles the ones you sent: accepted (they join the
+    board) or gone. What it
     saves waits for the server's copy of the settings (ui.serverData): a cached copy saved over it would undo newer
     changes. */
 export async function checkRequests() {
@@ -368,16 +370,14 @@ export async function checkRequests() {
     reportUnlessConnectionError('Could not check friend requests', error);
     return;
   }
-  const fresh = requests.incoming.filter((r) => !announced.includes(r.uid));
-  announced.push(...fresh.map((r) => r.uid));
-  const accepted: string[] = [];
+  let accepted = false;
   // settling sent requests saves them: checked again next time
   if (ui.serverData)
     await Promise.all(
       sentRequests().map(async (p) => {
         try {
           if (await social.stillFriendOf(p.uid)) {
-            accepted.push(p.handle);
+            accepted = true;
             forgetSent(p.uid);
           } else if (!(await social.requestWaiting(p.uid))) forgetSent(p.uid);
         } catch (error) {
@@ -386,20 +386,7 @@ export async function checkRequests() {
         }
       }),
     );
-  if (accepted.length) loadFriends();
-  const news = accepted.length + fresh.length;
-  if (!news) return;
-  toast(
-    news === 1
-      ? accepted.length
-        ? `${accepted[0]} accepted your request`
-        : `${fresh[0].handle} wants to be friends`
-      : !accepted.length
-        ? `${fresh.length} friend requests`
-        : !fresh.length
-          ? `${accepted.length} requests accepted`
-          : `${news} friend updates`,
-  );
+  if (accepted) loadFriends();
 }
 export type PersonLookup = {ok: true; person: Person} | {ok: false; message: string};
 /** who a typed username belongs to */
@@ -429,8 +416,8 @@ export const standingWith = (uid: string) =>
         ? 'sent'
         : 'new';
 /** Asks them to be friends; when they already asked you, accepts instead ('friends'); 'already' when you are. */
-export async function requestFriend(person: Person): Promise<'sent' | 'friends' | 'already' | false> {
-  if (offline()) return false;
+export async function requestFriend(person: Person): Promise<'sent' | 'friends' | 'already' | {problem: string}> {
+  if (offlineProblem()) return {problem: offlineProblem()};
   try {
     // what the server knows now, not what this screen last loaded: friends already, or they asked you meanwhile
     if (await social.stillFriendOf(person.uid)) {
@@ -438,39 +425,40 @@ export async function requestFriend(person: Person): Promise<'sent' | 'friends' 
       return 'already';
     }
     const theirs = requests.incoming.find((r) => r.uid === person.uid) ?? (await social.requestFrom(person.uid));
-    if (theirs) return (await acceptRequest(theirs)) && 'friends';
+    if (theirs) {
+      const problem = await acceptRequest(theirs);
+      return problem ? {problem} : 'friends';
+    }
     await social.sendRequest(person.uid, myHandle());
   } catch (e) {
     // the rules refuse it while they don't share (or have declined you; that isn't told)
-    toast(
-      errorCode(e) === 'permission-denied'
-        ? `${person.handle} isn’t taking requests right now`
-        : 'Couldn’t send. Try again.',
-    );
-    return false;
+    return {
+      problem:
+        errorCode(e) === 'permission-denied'
+          ? `${person.handle} isn’t taking requests right now`
+          : 'Couldn’t send. Try again.',
+    };
   }
   keepSent([{...person, at: Date.now()}, ...sentRequests().filter((p) => p.uid !== person.uid)]);
   return 'sent';
 }
-export async function cancelRequest(uid: string) {
-  if (offline()) return false;
+export async function cancelRequest(uid: string): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   try {
     await social.cancelRequest(uid);
   } catch {
-    toast('Couldn’t cancel. Try again.');
-    return false;
+    return 'Couldn’t cancel. Try again.';
   }
   forgetSent(uid);
-  return true;
+  return '';
 }
 /** Adds them as a friend: each of you sees the other. */
-export async function acceptRequest(request: FriendRequest): Promise<boolean> {
-  if (offline()) return false;
+export async function acceptRequest(request: FriendRequest): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   try {
     await social.acceptRequest(request, shareName());
   } catch (e) {
-    toast(isTimeout(e) ? 'Slow connection. Tap again.' : 'Couldn’t add. Try again.');
-    return false;
+    return isTimeout(e) ? 'Slow connection. Tap again.' : 'Couldn’t add. Try again.';
   }
   requests.incoming = requests.incoming.filter((r) => r.uid !== request.uid);
   forgetSent(request.uid);
@@ -485,58 +473,48 @@ export async function acceptRequest(request: FriendRequest): Promise<boolean> {
     // their row fills in at the next load of the list
     (error: unknown) => reportUnlessConnectionError('Could not load a new friend’s progress', error),
   );
-  return true;
+  return '';
 }
-export async function declineRequest(request: FriendRequest): Promise<boolean> {
-  if (offline()) return false;
+export async function declineRequest(request: FriendRequest): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   try {
     await social.declineRequest(request.uid);
   } catch {
-    toast('Couldn’t decline. Try again.');
-    return false;
+    return 'Couldn’t decline. Try again.';
   }
   requests.incoming = requests.incoming.filter((r) => r.uid !== request.uid);
-  return true;
+  return '';
 }
 
 /* ---------- cheers ---------- */
 export const cheered = (friendUid: string, session: string) => !!store.cfg.cheered?.includes(friendUid + '_' + session);
-export async function cheer(friendUid: string, session: string, label: string): Promise<boolean> {
-  if (offline()) return false;
+export async function cheer(friendUid: string, session: string, label: string): Promise<string> {
+  if (offlineProblem()) return offlineProblem();
   try {
     await social.sendCheer(friendUid, session, label, shareName());
   } catch (error) {
     // refused: still friends means this cheer is already there (sent from another device), and it counts
-    if (errorCode(error) !== 'permission-denied') {
-      toast('Couldn’t cheer. Try again.');
-      return false;
-    }
+    if (errorCode(error) !== 'permission-denied') return 'Couldn’t cheer. Try again.';
     let stillFriends: boolean;
     try {
       stillFriends = await social.stillFriendOf(friendUid);
     } catch (checkError) {
       // no answer (no connection) says nothing about the friendship
       reportUnlessConnectionError('Could not check a friendship', checkError);
-      toast('Couldn’t cheer. Try again.');
-      return false;
+      return 'Couldn’t cheer. Try again.';
     }
-    if (!stillFriends) {
-      toast('You’re no longer friends');
-      return false;
-    }
+    if (!stillFriends) return 'You’re no longer friends';
   }
   store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-200);
   saveCfg();
-  return true;
+  return '';
 }
 export const cheers = $state({list: [] as Cheer[]});
 /** who cheered: the name your friends list has for them (the one stored on the cheer is the sender's own) */
 export const cheerName = (c: Cheer) => friends.list.find((f) => f.uid === c.from)?.name || c.name;
 /** cheers not looked at yet (Friends marks them seen): a dot on the level ring and a line on the Friends row */
 export const unseenCheers = () => cheers.list.filter((c) => c.at > (store.cfg.cheersSeen ?? 0)).length;
-// each cheer is announced once per visit; it stays new until Friends is opened
-let announcedUpTo = 0;
-/** Loads cheers received and announces new ones. */
+/** Loads cheers received (new ones: the level ring's dot, until Friends is opened). */
 export async function checkCheers() {
   if (!sharing()) return;
   forThisAccount();
@@ -545,16 +523,7 @@ export async function checkCheers() {
   } catch (error) {
     // checked again when the app comes back to the front
     reportUnlessConnectionError('Could not check cheers', error);
-    return;
   }
-  const fresh = cheers.list.filter((c) => c.at > Math.max(store.cfg.cheersSeen ?? 0, announcedUpTo));
-  if (!fresh.length) return;
-  announcedUpTo = fresh[0].at;
-  toast(
-    fresh.length === 1
-      ? `${cheerName(fresh[0])} cheered your ${fresh[0].label}`
-      : `${fresh.length} new cheers from friends`,
-  );
 }
 /** Friends is open: every cheer has been seen (saved only over the server's copy of the settings, ui.serverData). */
 export function markCheersSeen() {
@@ -566,7 +535,7 @@ export function markCheersSeen() {
   saveCfg();
 }
 
-/** Cheers and friend requests received (each announced once). Never rejects. Friends chains on checkCheers alone. */
+/** Cheers and friend requests received. Never rejects. Friends chains on checkCheers alone. */
 export const checkFriendNews = () => Promise.all([checkCheers(), checkRequests()]);
 
 /** Today's "Train with friends" card is answered: closed, or Friends opened. Saved only over the server's copy of the
@@ -601,7 +570,7 @@ export function watchFriends(openFriendsSheet: () => void) {
     if (greeted || ui.booting || !store.cfg.gyms || !authState.signedIn) return;
     greeted = true;
     untrack(() => {
-      // after a moment, so a toast about the week that just ended isn't replaced at once
+      // after a moment: the first screen's own reads go first
       setTimeout(checkFriendNews, 3500);
       if (linkedHandleWaiting()) openFriendsSheet();
     });

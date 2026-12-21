@@ -1,11 +1,10 @@
 <script lang="ts">
-  import {tick, untrack} from 'svelte';
+  import {onDestroy, tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
   import {skipToday as skipTodayAndPlanOn, startSess} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {dow, nice, pd, WEEKDAYS} from '../../lib/dates.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {plural} from '../../lib/format.ts';
   import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
   import {passedOverTemplates, plan} from '../../model/schedule.svelte.ts';
@@ -50,11 +49,18 @@
   const block = $derived(session ? blockOf(session) : null);
   // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
   const skippedTpls = $derived(live || !next ? [] : passedOverTemplates(next.tpl));
+  // what the last tap here led to, said under Start: a skip (with Undo) or why Start or the gym couldn't change
+  let heroNote = $state<{text: string; refusal: boolean; undo?: () => void} | null>(null);
+  const refuse = (text: string) => (heroNote = text ? {text, refusal: true} : null);
   function start() {
     if (!next) return;
-    if (early) chooseGym(gymFor(today()), undefined, () => startSess(next));
-    else startSess(next);
+    heroNote = null;
+    if (early) chooseGym(gymFor(today()), undefined, () => refuse(startSess(next)));
+    else refuse(startSess(next));
   }
+  const changeGym = (gym: string) => refuse(chooseGym(gym, live));
+  // how last week went: seen once, here (app/weeks.svelte.ts)
+  onDestroy(() => (ui.endedWeekSummary = ''));
   // skipping today (or its Undo) puts another day's workout here: the overview and its plan settle in again (the
   // overview's parts: it is display: contents, with no box to move)
   let overview = $state<HTMLElement>(),
@@ -77,17 +83,17 @@
     const {moved, streakAtRisk, undo} = skipTodayAndPlanOn();
     redrawn();
     // one announced skip a week keeps the streak; say so when this one is past that
-    toast(
-      (moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day') +
+    heroNote = {
+      text:
+        (moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day') +
         (streakAtRisk ? ' · Streak at risk' : ''),
-      {
-        action_label: 'Undo',
-        on_action: () => {
-          undo();
-          redrawn();
-        },
+      refusal: false,
+      undo: () => {
+        heroNote = null;
+        undo();
+        redrawn();
       },
-    );
+    };
   }
   function openUpcoming(n: number) {
     const x = preview(upcoming[n] as PlannedSession, n + 1);
@@ -121,6 +127,9 @@
       </span>
       {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
     </button>
+  {/if}
+  {#if ui.endedWeekSummary}
+    <p class="note weekResult" id="weekResult" role="status" transition:grow>{ui.endedWeekSummary}</p>
   {/if}
   {#if canShare() && !store.cfg.share && ui.serverData}
     <!-- signed in and never set up sharing (as the server's settings tell): invite them once, until they open Friends
@@ -159,7 +168,7 @@
         <h2 id="heroName" use:pulse={session.tpl}>{workoutName(session)}</h2>
         {#if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
         {#if live || isToday}
-          <button class="place" id="place" use:pulse={session.gym} onclick={() => chooseGym(session.gym, live)}>
+          <button class="place" id="place" use:pulse={session.gym} onclick={() => changeGym(session.gym)}>
             <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span><Icon
               name={live && totalLogged(live) ? 'lock' : 'down'}
               size={15}
@@ -174,7 +183,7 @@
         </div>
       </div>
       {#if noExercises && !early}
-        <button class="start" id="start" onclick={() => chooseGym(session.gym, live)}>
+        <button class="start" id="start" onclick={() => changeGym(session.gym)}>
           Change gym <Icon name="arrow" />
         </button>
       {:else}
@@ -188,6 +197,11 @@
         </button>
       {/if}
     </section>
+    {#if heroNote}
+      <p class={['note', 'heroNote', heroNote.refusal && 'refusal']} id="heroNote" role="status" transition:grow>
+        {heroNote.text}{#if heroNote.undo}<button class="text" id="undoSkip" onclick={heroNote.undo}>Undo</button>{/if}
+      </p>
+    {/if}
     {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>
         Can’t train today?
       </button>{/if}
@@ -238,7 +252,7 @@
           No exercises match this gym’s equipment.<br /><button
             class="text"
             id="fixGym"
-            onclick={() => (isVisit(session.gym) ? chooseGym(session.gym, live) : openGymSheet(session.gym))}
+            onclick={() => (isVisit(session.gym) ? changeGym(session.gym) : openGymSheet(session.gym))}
           >
             Edit equipment
           </button>

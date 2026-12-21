@@ -57,7 +57,7 @@ const docs = {
         .catch(async () => {
           const now = await p.evaluate(() => [
             document.querySelector('#sheetTitle')?.textContent,
-            document.getElementById('toast')?.textContent,
+            document.querySelector('dialog[open] .note.problem')?.textContent,
           ]);
           throw new Error(`sheet "${title}" never showed: ${JSON.stringify(now)}`);
         });
@@ -226,11 +226,10 @@ const docs = {
     assert.equal(await p.locator('#findFriend').inputValue(), '');
     assert.equal(await p.locator('[data-friend=u1]').count(), 0, 'not friends until Ana accepts');
 
-    // Ana hears about it, and accepts
+    // Ana sees it on the level ring, and accepts
     await become('u1');
     await checkCheersAndRequestsNow();
-    await p.waitForFunction(() => /bea wants to be friends/.test(document.getElementById('toast').textContent));
-    assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring while a request waits');
+    await p.waitForSelector('#levelBtn .ringDot');
     await tap('#levelBtn');
     await sheet('Progress');
     assert.match(await p.locator('#friendsLink').innerText(), /1 friend request/);
@@ -247,11 +246,10 @@ const docs = {
     assert(!all['share/u1/requests/u2'], 'the request is gone');
     await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
 
-    // Bea hears it was accepted: friends, and nothing waits any more
+    // Bea's request settles once it was accepted: friends, and nothing waits any more
     await become('u2');
     await checkCheersAndRequestsNow();
-    await p.waitForFunction(() => /ana accepted your request/.test(document.getElementById('toast').textContent));
-    assert.equal(await p.evaluate(() => T.store.cfg.share.sent), undefined);
+    await p.waitForFunction(() => T.store.cfg.share.sent === undefined);
     await tap('#levelBtn');
     await sheet('Progress');
     await tap('#friendsLink');
@@ -273,7 +271,8 @@ const docs = {
       window.readsFail = 'unavailable';
     });
     await tap(`[data-cheer="${workout.id}"]`);
-    await p.waitForFunction(() => /Couldn’t cheer/.test(document.getElementById('toast').textContent));
+    // said under that workout
+    await p.waitForFunction(() => /Couldn’t cheer/.test(document.getElementById('cheerProblem')?.textContent));
     assert.equal(await p.locator(`[data-cheer="${workout.id}"][aria-pressed=true]`).count(), 0);
     await p.evaluate(() => {
       window.refuseWrites = false;
@@ -281,10 +280,11 @@ const docs = {
     });
     await tap(`[data-cheer="${workout.id}"]`);
     await p.waitForSelector(`[data-cheer="${workout.id}"][aria-pressed=true]`);
+    await p.waitForFunction(() => !document.getElementById('cheerProblem'));
     assert((await stored())[`share/u1/cheers/u2_${workout.id}`], 'the cheer reaches Ana');
     assert(await fits(), 'a friend fits 320 px');
 
-    // Ana hears about it once, and sees Bea on the board; a malformed profile from Bea reads as not sharing
+    // Ana sees it on the level ring, and sees Bea on the board; a malformed profile from Bea reads as not sharing
     // and Bea's cheer names someone else: the name on Ana's list shows
     await p.evaluate((id) => {
       const all = JSON.parse(sessionStorage.getItem('fbDocs'));
@@ -294,8 +294,7 @@ const docs = {
     }, workout.id);
     await become('u1');
     await checkCheersAndRequestsNow();
-    await p.waitForFunction(() => /cheered your Upper A/.test(document.getElementById('toast').textContent));
-    assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring until the cheer is seen');
+    await p.waitForSelector('#levelBtn .ringDot');
     await tap('#levelBtn');
     await sheet('Progress');
     await tap('#friendsLink');
@@ -386,7 +385,7 @@ const docs = {
     await become('u2');
     await openFriends();
     await askAna();
-    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));
+    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('addProblem')?.textContent));
     assert(!(await stored())['share/u1/requests/u2'], 'no request to someone not sharing');
     // Ana shares again; Bea asks, takes it back, asks once more
     await become('u1');
@@ -437,7 +436,7 @@ const docs = {
     await typeAndLookUp('#findFriend', 'ana_lifts');
     await p.waitForSelector('#personCard #sendRequest');
     await tap('#sendRequest');
-    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));
+    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('addProblem')?.textContent));
     assert(!(await stored())['share/u1/requests/u2'], 'a declined account cannot ask again');
 
     // before the server's copy of the settings arrives, seeing cheers saves nothing (a cached copy would undo newer ones)

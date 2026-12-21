@@ -59,6 +59,26 @@ const cfg = {
   assert.equal(deviceCopyWrites, 1, 'one save writes the device copy once, its echo not again');
   console.log('ok   an unchanged snapshot leaves the device copy alone');
 
+  // storage full and the account refusing: the save warning shows; it goes once the account has everything, even with
+  // storage still full
+  const saveWarnings = await p.evaluate(async () => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'wp1') throw new DOMException('full', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+    window.refuseWrites = true;
+    await T.saveSess('s_echo');
+    const whileRefused = T.saveStatus.dataAtRisk;
+    window.refuseWrites = false;
+    await T.saveSess('s_echo');
+    const onceOnAccount = T.saveStatus.dataAtRisk;
+    Storage.prototype.setItem = setItem;
+    return [whileRefused, onceOnAccount];
+  });
+  assert.deepEqual(saveWarnings, ['Unable to save. Keep this screen open.', '']);
+  console.log('ok   the save warning goes once the account has every change');
+
   // an unlogged workout removed here goes from the account; one another device removed goes from here
   const accountHas = (id) =>
     p.evaluate((id) => !!JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/' + id], id);
@@ -236,7 +256,7 @@ const cfg = {
       T.ui.booting,
       !!document.querySelector('.boot'),
       !!document.getElementById('go'),
-      document.getElementById('toast').textContent,
+      document.getElementById('bootNote')?.textContent,
     ]),
     [true, true, false, 'Waiting for connection'],
     'no setup screen while the account’s data is on its way',
@@ -256,7 +276,7 @@ const cfg = {
     docs: {'data/users/u1/cfg': {j: JSON.stringify(serverCfg)}},
   });
   await open(offline, {settleMs: 300});
-  assert.deepEqual(await offline.evaluate(() => [T.ui.booting, document.getElementById('toast').textContent]), [
+  assert.deepEqual(await offline.evaluate(() => [T.ui.booting, document.getElementById('bootNote')?.textContent]), [
     true,
     'Waiting for connection',
   ]);
@@ -268,13 +288,18 @@ const cfg = {
 
   // the account's cfg unreadable: a new device keeps waiting, and nothing is saved over it
   const unreadable = await b.newPage({viewport: {width: 390, height: 844}});
-  await unreadable.addInitScript(fakeFirebase, {uid: 'u1', docs: {'data/users/u1/cfg': {j: '{not json'}}});
+  // the cache's snapshot, then the server's with the same document: still waiting, and still saying so
+  await unreadable.addInitScript(fakeFirebase, {
+    uid: 'u1',
+    serverAfter: 100,
+    docs: {'data/users/u1/cfg': {j: '{not json'}},
+  });
   await open(unreadable, {settleMs: 300});
   assert.deepEqual(
     await unreadable.evaluate(() => [
       T.ui.booting,
       T.ui.serverData,
-      document.getElementById('toast').textContent,
+      document.getElementById('bootNote')?.textContent,
       JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/cfg'].j,
     ]),
     [true, false, 'Waiting for connection', '{not json'],

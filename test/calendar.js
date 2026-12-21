@@ -53,7 +53,7 @@ try {
   });
   await page.waitForTimeout(300);
   await page.click('.cd[data-day="2026-12-18"]');
-  assert.equal(await page.locator('#toast').innerText(), 'That would be 3 days in a row');
+  assert.equal(await page.locator('#calRefusal').innerText(), 'That would be 3 days in a row', 'said under the month');
   assert.equal(await page.evaluate(() => T.store.cfg.on['2026-12-18']), undefined, 'the day is not forced');
   // 47 workouts done: the next ends the block, then the dead week before the next block (the deload) takes no tap
   await page.evaluate(() => {

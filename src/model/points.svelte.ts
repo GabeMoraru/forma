@@ -174,7 +174,7 @@ const weekWithOpenWorkout = () => {
 /** every week from the first workout's to this one, oldest first */
 export const weeks = (): Week[] => allWeeks;
 
-/** one line on how a finished week went, for the toast when it ends */
+/** one line on how a finished week went, shown once on Today when it ends */
 export function weekSummary(w: Week): string {
   if (w.result === 'hit') return `Week on target: ${w.streak}-week streak`;
   if (w.result === 'held') return 'Streak kept: you told Forma about the skip';

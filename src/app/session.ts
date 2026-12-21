@@ -2,7 +2,6 @@
    today's gym. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
-import {toast} from '../lib/feedback.svelte.ts';
 import {EX} from '../model/catalog.ts';
 import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
@@ -28,16 +27,16 @@ import type {PlannedSession, Session, SetEntry} from '../model/types.ts';
 import {goTo} from './navigation.ts';
 import {ui, type RestState} from './ui.svelte.ts';
 
-/** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
-export function startSess(next: PlannedSession) {
+/** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. Returns
+    why it can't start (Today shows it by Start), '' when it opened. */
+export function startSess(next: PlannedSession): string {
   // only the open workout carries on (today's, or an earlier day's with sets logged); one opened on an earlier day and
   // never logged is removed, so today's workout is dated today and trains at today's gym
   const live = liveSession();
   let s = live?.tpl === next.tpl ? live : undefined;
   if (!s) {
-    if (!countSets(preview({...next, gym: gymFor(today())})))
-      return toast('No exercises available. Check gym equipment.');
-    if (trainedOn(today())) return toast('One workout a day. The next one is tomorrow.');
+    if (!countSets(preview({...next, gym: gymFor(today())}))) return 'No exercises available. Check gym equipment.';
+    if (trainedOn(today())) return 'One workout a day. The next one is tomorrow.';
     const created = createSession(next, today()),
       b = curBlock();
     store.sess[created.id] = created;
@@ -61,6 +60,7 @@ export function startSess(next: PlannedSession) {
     ui.draft = {};
   }
   goTo('sess');
+  return '';
 }
 
 /* ---------- logging a set ---------- */
@@ -174,7 +174,7 @@ export function endRest() {
   restSerial++;
   ui.rest = null;
 }
-// at the deadline: say so wherever the user is, then fold the rest away.
+// at the deadline: the rest bar (or the header chip, on another screen) shows it done, then the rest folds away.
 // iOS pauses a Home Screen app as soon as it is swiped away, and its timers with it (they run late on return,
 // by however long the phone slept): coming back to the front measures the deadline again.
 document.addEventListener('visibilitychange', () => {
@@ -189,7 +189,6 @@ function scheduleRestEnd() {
     () => {
       if (serial !== restSerial || !ui.rest) return;
       ui.rest.finished = true;
-      toast('Rest done');
       restClearTimer = setTimeout(() => serial === restSerial && endRest(), 6000);
     },
     Math.max(0, endsAt - Date.now()),

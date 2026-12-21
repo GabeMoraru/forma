@@ -2,11 +2,10 @@
 <script lang="ts">
   import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE} from '../../lib/motion.ts';
   import {badges, levelStart} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
-  import {reveal} from '../motion.ts';
+  import {grow, reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
   import {openFriends} from '../sheets/index.ts';
 
@@ -18,12 +17,19 @@
   // the heart bursts on the workout just cheered
   let burst = $state('');
   let confirmRemove = $state(false);
+  // why a cheer didn't go through (under that workout), or Remove (under the button)
+  let cheerProblem = $state<{session: string; message: string} | null>(null);
+  let removeProblem = $state('');
 
   async function send(session: string, label: string, button: HTMLElement) {
     sending = session;
-    const ok = await cheer(uid, session, label);
+    cheerProblem = null;
+    const message = await cheer(uid, session, label);
     sending = '';
-    if (!ok) return;
+    if (message) {
+      cheerProblem = {session, message};
+      return;
+    }
     burst = session;
     setTimeout(() => burst === session && (burst = ''), 900);
     animate(button, [{transform: 'scale(1)'}, {transform: 'scale(1.35)'}, {transform: 'none'}], {
@@ -36,12 +42,9 @@
       confirmRemove = true;
       return;
     }
-    // the name before it goes: removing takes them off the list
-    const removedName = friend?.name || 'Friend';
-    if (await removeFriend(uid)) {
-      toast(`${removedName} removed`);
-      openFriends('back');
-    }
+    removeProblem = await removeFriend(uid);
+    // back on Friends, their row has folded away
+    if (!removeProblem) openFriends('back');
   }
 </script>
 
@@ -93,6 +96,11 @@
             <Icon name="heart" size={20} />
           </button>
         </li>
+        {#if cheerProblem?.session === w.id}
+          <li class="note problem" id="cheerProblem" role="alert" transition:grow={{duration: 220}}>
+            {cheerProblem.message}
+          </li>
+        {/if}
       {/each}
     </ul>
   {/if}
@@ -112,3 +120,8 @@
 <button class={['text', 'removeFriend', confirmRemove && 'armed']} id="removeFriend" onclick={remove}>
   {confirmRemove ? 'Tap again to remove' : 'Remove friend'}
 </button>
+{#if removeProblem}
+  <p class="note problem removeProblem" id="removeProblem" role="alert" transition:grow={{duration: 220}}>
+    {removeProblem}
+  </p>
+{/if}

@@ -2,9 +2,9 @@
   import {goTo} from '../../app/navigation.ts';
   import {WAITING_FOR_CONNECTION_MESSAGE} from '../../app/messages.ts';
   import {ui} from '../../app/ui.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {arrive} from '../../lib/motion.ts';
-  import {pulse} from '../motion.ts';
+  import {grow, pulse} from '../motion.ts';
+  import {syncProblemMessage} from '../../app/sync.svelte.ts';
   import {newUserConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import {onWeb} from '../../app/auth.ts';
   import Contours from '../Contours.svelte';
@@ -69,9 +69,14 @@
     }
     touch = null;
   }
+  // Set up was tapped before the account's setup came: it says so under the button until the account is in
+  let setUpTappedEarly = $state(false);
   function setUp() {
     // signed in, the account's setup not in yet: starting over would overwrite it
-    if (onWeb() && !ui.serverData) return toast(WAITING_FOR_CONNECTION_MESSAGE);
+    if (onWeb() && !ui.serverData) {
+      setUpTappedEarly = true;
+      return;
+    }
     store.cfg = newUserConfig();
     saveCfg();
     goTo('setup');
@@ -82,6 +87,8 @@
   <div class="boot" role="status">
     <span class="visuallyHidden">Loading your plan</span>
     <div class="welcomeMark" aria-hidden="true"><Brand /></div>
+    <!-- the logo waits for the account's data: with no connection it says why -->
+    {#if syncProblemMessage()}<p class="bootNote" id="bootNote" transition:grow>{syncProblemMessage()}</p>{/if}
   </div>
 {:else}
   <div class="welcomeBody">
@@ -128,6 +135,11 @@
       </div>
     </section>
     <button class="primary" id="go" onclick={setUp}>Set up my gym <Icon name="arrow" size={22} /></button>
+    {#if setUpTappedEarly && !ui.serverData}
+      <p class="note refusal goRefusal" id="goRefusal" role="status" transition:grow>
+        {WAITING_FOR_CONNECTION_MESSAGE}
+      </p>
+    {/if}
     <button class="text" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
   </div>
 {/if}
