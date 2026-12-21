@@ -126,6 +126,8 @@ export const formStudio = (() => {
       depth!: Float32Array;
     const sides = w < 200 ? 12 : w <= 540 ? 16 : 24,
       cs = Array.from({length: sides}, (_, i) => [cos((i * 360) / sides), sin((i * 360) / sides)]);
+    // how far outside a triangle (in barycentric units) a pixel still fills, so shared edges leave no cracks
+    const EDGE = 0.00001;
     function tri(a: ShadedPoint, b: ShadedPoint, c: ShadedPoint, color: number) {
       const x = a[0],
         y = a[1],
@@ -153,11 +155,36 @@ export const formStudio = (() => {
         ds = b[4] - a[4],
         es = c[4] - a[4];
       for (let j = y0; j <= y1; j++) {
-        let u = (x0 - x) * ux + (j - y) * uy,
-          v = (x0 - x) * vx + (j - y) * vy,
-          i = j * w + x0;
-        for (let k = x0; k <= x1; k++, u += ux, v += vx, i++) {
-          if (u < -0.00001 || v < -0.00001 || u + v > 1.00001) continue;
+        // u, v and u + v are linear along the row: scan only the run inside the triangle (a pixel of slack each side
+        // for rounding; the per-pixel test below still decides), not its whole bounding box
+        const u0 = (x0 - x) * ux + (j - y) * uy,
+          v0 = (x0 - x) * vx + (j - y) * vy,
+          s0 = u0 + v0,
+          sx = ux + vx;
+        let from = x0,
+          to = x1;
+        // u >= -EDGE
+        const uEdge = x0 - (EDGE + u0) / ux;
+        if (ux > 0) from = Math.max(from, uEdge);
+        else if (ux < 0) to = Math.min(to, uEdge);
+        else if (u0 < -EDGE) continue;
+        // v >= -EDGE
+        const vEdge = x0 - (EDGE + v0) / vx;
+        if (vx > 0) from = Math.max(from, vEdge);
+        else if (vx < 0) to = Math.min(to, vEdge);
+        else if (v0 < -EDGE) continue;
+        // u + v <= 1 + EDGE
+        const sEdge = x0 + (1 + EDGE - s0) / sx;
+        if (sx > 0) to = Math.min(to, sEdge);
+        else if (sx < 0) from = Math.max(from, sEdge);
+        else if (s0 > 1 + EDGE) continue;
+        const start = Math.max(x0, Math.ceil(from) - 1),
+          end = Math.min(x1, Math.floor(to) + 1);
+        let u = u0 + (start - x0) * ux,
+          v = v0 + (start - x0) * vx,
+          i = j * w + start;
+        for (let k = start; k <= end; k++, u += ux, v += vx, i++) {
+          if (u < -EDGE || v < -EDGE || u + v > 1 + EDGE) continue;
           const z = a[2] + dz * u + ez * v;
           if (z <= depth[i]) continue;
           depth[i] = z;
