@@ -212,12 +212,15 @@ import open, {launch} from './support/app.js';
     };
     await p.clock.runFor(7000);
     await logSet();
-    const left = await seconds(),
+    const restDeadline = () => p.evaluate(() => T.ui.rest.ends_at);
+    const deadline = await restDeadline(),
       before = await logged(),
       openId = await p.evaluate(() => T.ui.session.id);
     await relaunch();
     assert.equal(await p.evaluate(() => T.ui.session.id), openId, 'the same workout reopens');
-    assert(Math.abs((await seconds()) - left) <= 2, 'the rest carries on from its deadline');
+    // the deadline itself, not the seconds left: a slow runner takes seconds to relaunch
+    assert.equal(await restDeadline(), deadline, 'the rest carries on from its deadline');
+    assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'and counts down to it');
     assert(await p.locator('#log').isDisabled(), 'Log set still waits for the rest');
     assert.equal(await logged(), before, 'the logged sets come back');
     await tap('#restSkip');
