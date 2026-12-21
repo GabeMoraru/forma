@@ -1479,6 +1479,13 @@ h2.fieldLabel {
 .step input::placeholder {
   color: #b3b2c633;
 }
+/* empty weight (none prescribed yet, first time on a machine): a prompt, not a number */
+#L::placeholder {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
 /* an empty weight asks for a value */
 .step:has(input:placeholder-shown):not(:has(input:focus)) {
   box-shadow: 0 0 0 1.5px #beaaff66;
@@ -4018,12 +4025,41 @@ main.setup section {
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
-.ssHead {
-  margin-bottom: 14px;
-  padding: 12px 10px 10px;
-  border-radius: 24px;
-  background: linear-gradient(155deg, #beaaff17, var(--surface) 75%);
-  box-shadow: inset 0 0 0 1px #beaaff2a;
+/* a superset's half: the header names the other half, and the exercise wears its letter */
+.ssNote {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.ssNote svg {
+  align-self: center;
+  color: var(--violet);
+}
+.ssNote b {
+  color: var(--violet);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.exLetter {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.3em;
+  border-radius: 0.3em;
+  background: var(--violet);
+  color: var(--on-violet);
+  font-size: 0.8em;
+  letter-spacing: 0;
+  vertical-align: 0.08em;
 }
 .ssPick {
   display: grid;
@@ -4094,22 +4130,6 @@ main.setup section {
   letter-spacing: 0;
   color: var(--muted);
 }
-/* "2 warm-ups" stays on one line */
-.ssTxt .warmups {
-  white-space: nowrap;
-}
-.ssCount {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  color: var(--muted);
-}
-.ssCount.ok {
-  color: var(--mint);
-}
 /* the flow strip: [Superset] A —no rest→ B —→ ⏱ 3:00 */
 .ssFlow {
   display: flex;
@@ -4120,9 +4140,6 @@ main.setup section {
 }
 dialog .ssFlow em {
   display: none;
-}
-.ssHead .ssFlow {
-  margin: 0 0 10px;
 }
 .ssFlow em {
   display: inline-flex;
@@ -4331,11 +4348,6 @@ dialog .ssPick {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
-}
-@media (max-width: 400px) {
-  .ssHead .ssFlow strong small {
-    display: none;
-  }
 }
 /* Web sign-in (cloud.js): the welcome layout with the Google button where the preview sits. */
 .authCard {

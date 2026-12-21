@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {tick} from 'svelte';
+  import {flushSync, tick} from 'svelte';
   import type {Action} from 'svelte/action';
   import {cubicOut} from 'svelte/easing';
   import {fade, slide} from 'svelte/transition';
@@ -10,7 +10,7 @@
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, plural} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
+  import {animate, EASE, glide, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {logKey, stationKey} from '../../model/keys.ts';
@@ -24,12 +24,11 @@
   import Muscle from '../demo/Muscle.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
+  import ShortName from '../ShortName.svelte';
   import {pill, pulse, rise} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
-  import SsFlow from '../parts/SsFlow.svelte';
-  import SsPicker from '../parts/SsPicker.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
   import {demoSheet, finishWorkout, openMachineSetup} from '../sheets/index.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
@@ -176,28 +175,33 @@
   // swipe between screens: the card follows the finger, rubber-bands at the ends
   let swipe: {x: number; y: number; time: number; axis: 'x' | 'y' | null; dx: number} | null = null;
 
-  // to screen n (and its set j): the card turns toward it; on the same screen, the set's fields rise in
+  // to screen n (and its set j): the card turns toward it; on the same screen, the set's fields rise in, and the
+  // header with them when the set belongs to the superset's other exercise
   function move(n: number, j?: number, fromExercise = order[position]?.e) {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
-      pair = !!pg && pg.length > 1,
       swap = !dir && j != null && order[j]?.e !== fromExercise;
     // a superset's "Go: B" (no countdown) belongs to its own screen: leaving that screen ends it
     if (dir && rest && !rest.ends_at && !rest.nothing_left_to_log) endRest();
-    ui.session.page = n;
-    ui.session.set = j;
+    const show = () => {
+      ui.session.page = n;
+      ui.session.set = j;
+    };
+    // the other half's header can be taller or shorter: what sits below it slides to its new place
+    if (swap) glide(document.querySelectorAll('#exercise .logger, #exercise .nextBar'), () => flushSync(show));
+    else show();
     if (dir) scrollTo(0, 0);
-    tick().then(() =>
-      animate(document.getElementById(dir ? 'exercise' : swap && !pair ? 'exHead' : 'entry'), [
-        {
-          opacity: 0.25,
-          transform: dir
-            ? `translateX(${Math.sign(dir) * 38}px) rotateY(${-7 * Math.sign(dir)}deg)`
-            : 'translateY(8px)',
-        },
-        {opacity: 1, transform: 'none'},
-      ]),
-    );
+    const arrival = [
+      {
+        opacity: 0.25,
+        transform: dir ? `translateX(${Math.sign(dir) * 38}px) rotateY(${-7 * Math.sign(dir)}deg)` : 'translateY(8px)',
+      },
+      {opacity: 1, transform: 'none'},
+    ];
+    tick().then(() => {
+      for (const id of dir ? ['exercise'] : swap ? ['exHead', 'entry'] : ['entry'])
+        animate(document.getElementById(id), arrival);
+    });
   }
   const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement;
   // the shown set's unsaved field values (ui.draft)
@@ -421,32 +425,16 @@
   >
     <!-- the card fills the screen; Next docks at its foot -->
     <div class="exBody">
-      {#if pair}
-        <h1 class="visuallyHidden">Superset: {EX[pg[0].ex].n} and {EX[pg[1].ex].n}</h1>
-        <div class="ssHead" id="exHead" data-ex={ex}>
-          <SsFlow page={pg} />
-          <SsPicker
-            page={pg}
-            selected={ei}
-            onpick={(n) => {
-              const j = seq.findIndex((x) => x.e === n && !isLogged(x));
-              move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
-            }}
-          >
-            {#snippet meta(x)}
-              {@const warmups = warmupLabel(warmupSets(s, x.i))}
-              {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
-            {/snippet}
-            {#snippet side(x)}
-              {@const n = loggedSets(s, x.i)}
-              <span class={['ssCount', n >= x.sl.sets && 'ok']}>
-                {#if n >= x.sl.sets}<Icon name="check" size={14} />{/if}{n}/{x.sl.sets}
-              </span>
-            {/snippet}
-          </SsPicker>
-        </div>
-      {:else}
-        <div class="exerciseHead" id="exHead" data-ex={ex}>
+      <!-- one header for an exercise and for each half of a superset: the set tabs below switch between A and B -->
+      <div id="exHead" data-ex={ex}>
+        {#if pair}
+          <p class="ssNote">
+            <Icon name="link" size={14} /><b>Superset</b><span>
+              with <ShortName ex={pg[1 - ei].ex} /> · <span class="nw">no rest between</span>
+            </span>
+          </p>
+        {/if}
+        <div class="exerciseHead">
           {#if DEMO[ex]}
             <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
               <RepPreview key={ex} live />
@@ -455,20 +443,21 @@
             <Muscle group={e.g} delt={e.delt} />
           {/if}
           <div>
-            <h1>{e.n}</h1>
+            <h1>
+              {#if pair}<span class="exLetter">{'AB'[ei]}</span>{/if}{e.n}
+            </h1>
             <div class="meta">
               <span>
                 <span class="nw">
                   <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
-                </span>{[e.m, timeLabel(sl.rest) + ' rest']
-                  .filter(Boolean)
-                  .map((part) => ' · ' + part)
-                  .join('') + (warmupSets(s, i) ? ' · ' : '')}<span class="nw">{warmupLabel(warmupSets(s, i))}</span>
+                </span>{(e.m ? ' · ' + e.m : '') + (warmupSets(s, i) ? ' · ' : '')}<span class="nw">
+                  {warmupLabel(warmupSets(s, i))}
+                </span>
               </span>
             </div>
           </div>
         </div>
-      {/if}
+      </div>
       {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
       <div class="surface logger">
         {#if seq.length > 1}
@@ -628,7 +617,7 @@
           inputmode={t === 'L' ? 'decimal' : 'numeric'}
           autocomplete="off"
           {value}
-          placeholder="0"
+          placeholder={t === 'L' ? 'Pick a weight' : '–'}
           oninput={(ev) => (ui.draft[id + t] = ev.currentTarget.value)}
           onfocus={(ev) => ev.currentTarget.select()}
           onkeydown={(ev) => {
