@@ -133,6 +133,21 @@ const FORM_NOTES = {
     s: ['Pull yourself into the seat with the handles', 'Open the range a bit more each warm-up set'],
     d: ['Squeeze knees together', 'Slow stretch back out'],
   },
+  hipThrustM: {
+    w: 'Glutes · hamstrings',
+    s: ['Pad across the hip crease; feet flat, about shoulder width', 'Shins vertical at the top'],
+    d: ['Drive through the heels until hips are straight', 'Ribs down: finish with the glutes, not the low back'],
+  },
+  smithHipThrust: {
+    w: 'Glutes · hamstrings',
+    s: ['Upper back on a flat bench, padded bar across the hips', 'Shins vertical at the top'],
+    d: ['Drive through the heels until hips are straight', 'Chin tucked, ribs down; lower slowly'],
+  },
+  dbHipThrust: {
+    w: 'Glutes · hamstrings',
+    s: ['Upper back on a flat bench, dumbbell across the hips', 'Hold it with both hands; shins vertical at the top'],
+    d: ['Drive through the heels until hips are straight', 'Chin tucked, ribs down; lower slowly'],
+  },
   crunchM: {w: 'Abs', s: ['Pads high on the chest'], d: ['Round the spine, hips stay put', 'Exhale as you crunch']},
   crunchC: {
     w: 'Abs',

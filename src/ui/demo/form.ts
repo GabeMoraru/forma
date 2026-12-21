@@ -173,6 +173,9 @@ group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
 });
 specs.legpress.t = specs.legpressM.t = -15;
 group('hack smithSquat', 'squat', [74, 7], 'K', 'J', 'Stand tall');
+group('hipThrustM smithHipThrust dbHipThrust', 'thrust', [62, 12], 'J', 'J', 'Hips level', {alt: [112, 16]});
+// The machine's plates hide the knee from the front.
+Object.assign(specs.hipThrustM, {view: [112, 16], alt: [62, 12]});
 group('adduct', 'adduct', [8, 47], 'J', 'K', 'Knees in', {seat: 1, back: 1});
 group('crunchM', 'crunch', [75, 6], 'B', 'S', 'Round', {seat: 1});
 group('crunchC', 'crunch', [83, 6], 'B', 'S', 'Round', {cable: 'Head height', grip: 'neu'});
@@ -183,7 +186,7 @@ function pose(key: string, u: number, swap = false): Pose {
     {move, seat, back, chest} = d,
     is = (...keys: string[]) => keys.includes(key),
     has = (x: string) => move === x,
-    smith = is('smithSquat', 'smithShrug', 'smithInc'),
+    smith = is('smithSquat', 'smithShrug', 'smithInc', 'smithHipThrust'),
     db = EX[key].eq === 'db',
     flat = d.bench === 0,
     prone = is('curlL'),
@@ -191,7 +194,16 @@ function pose(key: string, u: number, swap = false): Pose {
     hack = is('hack'),
     sled = has('sled') || has('calf'),
     tilt = is('legpress', 'legpressM') ? 0 : 45,
-    t = has('squat') ? (hack ? -30 : 27 - 24 * u) : has('crunch') ? (kneel ? 20 : 0) + 12 * u : d.t || 0,
+    thrust = has('thrust'),
+    t = thrust
+      ? -42 - 48 * u
+      : has('squat')
+        ? hack
+          ? -30
+          : 27 - 24 * u
+        : has('crunch')
+          ? (kneel ? 20 : 0) + 12 * u
+          : d.t || 0,
     base = up(t),
     U = up(t + (has('crunch') ? u * 48 : 0)),
     F = cross(X, U),
@@ -199,10 +211,13 @@ function pose(key: string, u: number, swap = false): Pose {
       ? hack
         ? [0, 28 + 43 * u, -8 - (43 * u - 5) * Math.tan(30 * rad)]
         : [0, 28.5 + 57.4 * u, -52 * sin(t) + 8 * cos(t)]
-      : O,
+      : thrust
+        ? // The torso turns about the bench edge, just below the shoulder blades.
+          at(at([0, -12, -34], U, -34), F, 12)
+        : O,
     B = at(H, base, 19),
     C = at(B, U, 33),
-    D = up(has('neck') ? -106 + 44 * u : t + (has('crunch') ? u * 65 : 0)),
+    D = up(has('neck') ? -106 + 44 * u : thrust ? t + 25 : t + (has('crunch') ? u * 65 : 0)),
     face = cross(X, D),
     N = at(at(C, D, 18), face, 1.5),
     gear: Gear[] = [],
@@ -234,7 +249,9 @@ function pose(key: string, u: number, swap = false): Pose {
       across(at(rail, Y, 3), 1.3, 3.8, trim);
       disc(p, X, 1.4, 3.75, steel);
     };
-  let bench: Vec3[] | undefined;
+  let bench: Vec3[] | undefined,
+    // what rests on the hip crease in a hip thrust: bar, dumbbell or pad
+    load: Vec3 = O;
   if (seat && !flat && !has('neck')) {
     block([0, -14, -10], [0, -14, has('knee') ? 37 : 22], 17, 4);
     block([0, -17, 4], [0, -53, 4], 4, 4, frame);
@@ -272,6 +289,13 @@ function pose(key: string, u: number, swap = false): Pose {
       A = [s * (is('smithSquat') ? 15 : 13), 0, hack ? 20 : 16];
       K = bend(J, A, 44, 43, is('smithSquat') ? arc(Z, R, 14) : Z);
       T = hack ? front(-30) : is('smithSquat') ? arc(Z, R, 14) : Z;
+    } else if (thrust) {
+      A = [s * 15, -43, 44];
+      K = bend(J, A, 44, 43, Y);
+      T = arc(Z, R, 12);
+      // Touches both the belly and the thighs, however far the hips fold.
+      const thigh = unit(cross(sub(K, J), X));
+      load = at(H, plus(F, thigh), (db ? 19 : 16) / (1 + dot(F, thigh)));
     } else if (sled) {
       const drive = up(90 - tilt);
       // Feet sit low on the platform: the deepest knee bend with the lower back still on the pad.
@@ -319,6 +343,9 @@ function pose(key: string, u: number, swap = false): Pose {
       };
     if (has('squat')) {
       reach(hack ? at(at(S, F, 13), R, 7) : at(at(C, F, -8), R, 43), at(F, mul(U, -1), 2));
+    } else if (thrust) {
+      if (is('hipThrustM')) reach([s * 30, -28, -18], [s, 0, -0.6]);
+      else reach(at(load, R, db ? 16 : 32), R);
     } else if (off && !sled && !has('knee')) {
       if (alternatesArms(key)) swing(arc(up(174), R, 8), up(170));
       else swing(arc(mul(Y, -1), R, 9), up(seat ? 110 : 171));
@@ -495,7 +522,7 @@ function pose(key: string, u: number, swap = false): Pose {
   if (has('neck')) disc(at(at(N, face, 13), D, 4), face, 13, 1.9, frame);
   if (is('crunchM')) across(at(at(C, F, 17), U, -7), 6, 24, pad);
   if (smith || is('inclineBB', 'bbBench')) {
-    const p = has('squat') ? at(C, F, -8) : handle;
+    const p = has('squat') ? at(C, F, -8) : thrust ? load : handle;
     across(p, 1.6, 81, steel);
     for (const s of [-1, 1]) {
       const q = at(p, X, s * 60);
@@ -505,8 +532,29 @@ function pose(key: string, u: number, swap = false): Pose {
       disc(q, X, 6, 3.6, trim);
       disc(q, X, 4, 4, steel);
       disc(q, X, 2.5, 4.3, seam);
-      if (smith) block([s * 74, -91, p[2]], [s * 74, 148, p[2]], 1.7, 1.7);
+      if (smith) block([s * 74, thrust ? -52 : -91, p[2]], [s * 74, 148, p[2]], 1.7, 1.7);
     }
+  }
+  if (thrust) {
+    const machine = is('hipThrustM'),
+      w = machine ? 17 : 50;
+    block([-w, -16, -47], [w, -16, -47], 14, 4, pad, Z);
+    for (const s of [-1, 1]) {
+      block([s * (w - 10), -20, -47], [s * (w - 10), -50, -47], 3, 3, frame);
+      block([s * (w - 10), -50, -62], [s * (w - 10), -50, machine ? 27 : -32], 3, 2, frame);
+      if (!machine) continue;
+      const end = at(load, X, s * 32),
+        pivot: Vec3 = [s * 32, 4, 64];
+      bar([s * 30, -50, -18], [s * 30, -24, -18], 1.6, steel);
+      bar([s * 30, -50, -18], [s * (w - 10), -50, -18], 1.6, steel);
+      block(pivot, [s * 32, -52, 64], 3, 3, frame);
+      bar(end, pivot, 2.4, frame);
+      disc(pivot, X, 4, 3.4, trim);
+      disc(at(mix(end, pivot, 0.8), X, s * 6), X, 13, 3, rubber);
+    }
+    if (machine) block([-32, -54, 49], [32, -54, 49], 1.8, 21, pad, Y);
+    if (!db) across(load, machine ? 5.5 : 4.5, machine ? 24 : 21, pad);
+    if (machine) across(load, 1.8, 32, steel);
   }
   if (hack) {
     const p = at(H, F, -15);
@@ -557,11 +605,12 @@ function pose(key: string, u: number, swap = false): Pose {
       }
       cable[1] = eye;
     }
-    if (db && (!off || alternatesArms(key))) {
-      const axis = th;
-      disc(G, axis, 1.5, 12, steel);
+    if (db && (!off || alternatesArms(key)) && !(thrust && s < 0)) {
+      const axis = thrust ? X : th,
+        grip = thrust ? load : G;
+      disc(grip, axis, 1.5, 12, steel);
       for (const i of [-1, 1]) {
-        const p = at(G, axis, 9 * i);
+        const p = at(grip, axis, 9 * i);
         disc(p, axis, 8.4, 3.2, rubber);
         disc(p, axis, 8.5, 0.45, trim);
         const cap = at(p, axis, 3.24 * i);
@@ -675,7 +724,7 @@ const amber = '#ffd08c',
 function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
   const d = specs[key],
     {move, axis, path, stop} = d,
-    lower = ['knee', 'adduct', 'squat', 'sled', 'calf'].includes(move),
+    lower = ['knee', 'adduct', 'squat', 'sled', 'calf', 'thrust'].includes(move),
     w = canvas.width,
     h = canvas.height,
     px = w / 400,
@@ -716,7 +765,13 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
             : move === 'neck'
               ? ['B', 'N', 'G', 'E']
               : lower
-                ? ['J', 'K', 'A', 'toe', ...(move === 'squat' || move === 'sled' ? (['N'] as const) : (['B'] as const))]
+                ? [
+                    'J',
+                    'K',
+                    'A',
+                    'toe',
+                    ...(['squat', 'sled', 'thrust'].includes(move) ? (['N'] as const) : (['B'] as const)),
+                  ]
                 : ['N', 'S', 'E', 'G', 'B'];
       if (!hand) for (const k of focus) points.push(project(m[k]));
       if (hand) {

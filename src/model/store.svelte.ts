@@ -5,8 +5,8 @@ import {toast} from '../lib/feedback.svelte.ts';
 import {EQALL} from './catalog.ts';
 import {generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
-import {blockShapeV1, ORDER} from './program.ts';
-import type {AppData, Config, DateKey, Gym, Session, TemplateId} from './types.ts';
+import {blockShapeV1, ORDER, VAR} from './program.ts';
+import type {AppData, Config, DateKey, Gym, Session, Slot, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
   skip: {},
@@ -84,6 +84,7 @@ export function norm(saved: Partial<Config>): Config {
   delete c.rec;
   delete c.fri;
   backfillBlockShapes(c);
+  addGluteSlots(c);
   return c;
 }
 /* Blocks frozen before block shapes were saved: their shape as the rules then made it (BLOCK_SHAPE_RULES_V1, never the
@@ -94,6 +95,15 @@ function backfillBlockShapes(c: Config) {
     if (index === null || c.blockShapes?.[id]) continue;
     c.blockShapes = {...c.blockShapes, [id]: blockShapeV1(index)};
   }
+}
+
+/* Blocks frozen before lower days had the optional glute exercise get it at the end of their slots, so logs (keyed by
+   slot index) and frozen picks keep their place. */
+function addGluteSlots(c: Config) {
+  for (const templates of Object.values(c.frozen || {}))
+    for (const {type, slots} of Object.values(templates))
+      if (type === 'L' && !slots.some((slot) => slot.role === 'glutes'))
+        slots.push({ex: [...VAR.hipThrust], role: 'glutes', pri: 0, addedMidBlock: 1} as Slot);
 }
 
 export function saveLocal(): boolean {

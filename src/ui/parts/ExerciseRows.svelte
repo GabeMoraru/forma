@@ -7,6 +7,7 @@
   import Icon from '../Icon.svelte';
   import {shortName} from '../names.ts';
   import ShortName from '../ShortName.svelte';
+  import OptionalHead from './OptionalHead.svelte';
   import SetPips from './SetPips.svelte';
   import {openSlotSheet} from '../sheets/index.ts';
   import {setsLabel} from '../setName.ts';
@@ -14,6 +15,7 @@
   // a session's exercises; a superset is one card: both exercises, done back to back, one tap
   let {session}: {session: Session} = $props();
   const pages = $derived(pagesOf(session));
+  const firstOptional = $derived(pages.findIndex((page) => page[0].sl.optional));
 </script>
 
 {#snippet load({sl, i}: SlotView)}
@@ -24,7 +26,8 @@
   {:else}<b class="load">{fmtL(p.load)} <small>lb</small></b>{/if}
 {/snippet}
 
-{#each pages as page (page.map((x) => x.ex + x.i).join())}
+{#each pages as page, n (page.map((x) => x.ex + x.i).join())}
+  {#if n === firstOptional}<OptionalHead />{/if}
   {#if page.length > 1}
     {@const [a, b] = page}
     <button

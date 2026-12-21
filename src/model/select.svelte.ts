@@ -13,6 +13,7 @@ import {
   LAST_IN_WORKOUT_MUSCLE,
   LATER_SET_STRENGTH,
   NEXT_SESSION_PUSH,
+  OPTIONAL_MUSCLES,
   ORDER,
   POOL,
   REG,
@@ -26,7 +27,7 @@ import {
   type PoolOption,
   type Role,
 } from './program.ts';
-import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
+import {gymById, gymName, gyms, isVisit, loggedSets, store} from './store.svelte.ts';
 import type {
   Block,
   Gym,
@@ -106,8 +107,12 @@ function computeVersion(b: Block, g: string): Version {
         slots = b.tpl[d].slots;
       return [
         d,
-        f.length === slots.length
-          ? f.map((x, i) => (x && EX[x] && avail(x, G) && !outranked(x, slots[i]) ? x : L()[d]![i]))
+        // shorter: the block gained slots at the end since (norm()), which take the live pick
+        f.length <= slots.length
+          ? slots.map((slot, i) => {
+              const x = f[i];
+              return x && EX[x] && avail(x, G) && !outranked(x, slot) ? x : L()[d]![i];
+            })
           : L()[d],
       ];
     }),
@@ -371,12 +376,15 @@ export function sessionComparison(s: Session): {up: number; same: number; down: 
   return {up, same, down, volume};
 }
 
-/** a session's slots that run at its gym (dropped ones left out) */
+/** where an exercise stands in a workout's order: 0 for the main work, then each optional muscle in turn */
+const optionalRank = (ex: string) => OPTIONAL_MUSCLES.indexOf(EX[ex].g) + 1;
+/** a session's slots that run at its gym (dropped ones left out), the optional ones last */
 export function slotsOf(s: AnySession): SlotView[] {
   const {slots} = templatesOf(s)[s.tpl];
   return slots
     .map((_, i) => ({sl: slotAt(s, i), i, ex: exAt(s, i)}))
-    .filter(({sl, ex}) => ex && !(sl.ask && store.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'));
+    .filter(({sl, ex}) => ex && !(sl.ask && store.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'))
+    .sort((a, b) => optionalRank(a.ex) - optionalRank(b.ex));
 }
 /** every station (keys.ts `stationKey`) planned or logged */
 export function stations(): [string, {ex: string; g: string}][] {
@@ -558,5 +566,8 @@ export function warmupSets(s: AnySession, i: number): number {
   const e = EX[views[at].ex];
   return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? COMPOUND_WARMUP_SETS : ISOLATION_WARMUP_SETS;
 }
-/** all sets planned in a session */
-export const countSets = (s: AnySession) => slotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);
+const mainSlotsOf = (s: AnySession) => slotsOf(s).filter((x) => !x.sl.optional);
+/** the sets a session asks for: optional exercises don't count */
+export const countSets = (s: AnySession) => mainSlotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);
+/** how many of those are logged */
+export const countLoggedSets = (s: Session) => mainSlotsOf(s).reduce((sum, x) => sum + loggedSets(s, x.i), 0);

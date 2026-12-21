@@ -43,7 +43,10 @@ export const ROTATION: readonly {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
   {f1: ['triceps', 'biceps', 'calves'], f2: ['back', 'traps', 'quads']},
 ];
 /** never a focus, always `MIN_SETS_PER_EXERCISE` */
-export const ACCESSORY_MUSCLES: readonly MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
+export const ACCESSORY_MUSCLES: readonly MuscleGroup[] = ['adductors', 'glutes', 'abs', 'forearms', 'neck'];
+/** labelled Optional, done last in a workout in this order, and never needed to finish it (nor for the "every set"
+    bonus): other lifts already train them, so many lifters skip direct work */
+export const OPTIONAL_MUSCLES: readonly MuscleGroup[] = ['glutes', 'forearms', 'neck'];
 
 /* ---------- sets ---------- */
 export const MIN_SETS_PER_EXERCISE = 1;
@@ -129,13 +132,14 @@ export const VAR = {
   legpress: ['legpress', 'hack', 'plateLP'],
   legpressM: ['legpressM', 'plateLP', 'hack'],
   smithSquat: ['hack', 'legpress', 'smithSquat', 'plateLP'],
+  hipThrust: ['hipThrustM', 'smithHipThrust', 'dbHipThrust'],
 } as const satisfies Record<string, readonly ExerciseId[]>;
 /** a POOL entry: one exercise, or a VAR preference list */
 export type PoolOption = ExerciseId | keyof typeof VAR;
 /** each day type's roles, one slot each, in program order (orderSlots then sorts them by focus) */
 export const ROLES = {
   U: ['chest', 'rowH', 'vert', 'traps', 'side', 'delt2', 'tri', 'bi', 'fore'],
-  L: ['calves', 'quadI', 'hams', 'quadC', 'add', 'abs', 'wrist', 'neck'],
+  L: ['calves', 'quadI', 'hams', 'quadC', 'add', 'abs', 'glutes', 'wrist', 'neck'],
 } as const;
 export type Role = (typeof ROLES)[keyof typeof ROLES][number];
 export const POOL = {
@@ -153,6 +157,7 @@ export const POOL = {
   hams: ['curlSL', 'curlL'],
   quadC: ['legpressM', 'legpress', 'smithSquat'],
   add: ['adduct'],
+  glutes: ['hipThrust'],
   abs: ['crunch', 'crunchC'],
   wrist: ['wrist'],
   neck: ['neck'],

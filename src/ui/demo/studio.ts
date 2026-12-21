@@ -726,6 +726,8 @@ export const formStudio = (() => {
         ],
         ink,
       );
+      if (muscle === 'glutes')
+        oval(at(at(at(J, waist, 10), F, -7), side, 1.5), at(leg(0.38, -7), side, 1.5), 10.4, paint('glutes'), 9.6);
       sphere(K, 5.9, clay);
       loft(
         K,

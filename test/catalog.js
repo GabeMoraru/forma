@@ -9,6 +9,7 @@ import {
   ACCESSORY_MUSCLES,
   DROPPED_ROLE_SET_GOES_TO,
   LONG_REST_EXERCISES,
+  OPTIONAL_MUSCLES,
   POOL,
   REG,
   REP_RANGE_BY_MUSCLE,
@@ -77,6 +78,11 @@ for (const [role, after] of Object.entries({...SUPER, ...DROPPED_ROLE_SET_GOES_T
 for (const id of LONG_REST_EXERCISES) expect(EX[id], `LONG_REST_EXERCISES: "${id}" is not an exercise`);
 for (const muscle of [...ACCESSORY_MUSCLES, ...Object.keys(REP_RANGE_BY_MUSCLE)])
   expect(muscles.includes(muscle), `"${muscle}" (ACCESSORY_MUSCLES / REP_RANGE_BY_MUSCLE) is not in MUSC`);
+for (const muscle of OPTIONAL_MUSCLES)
+  expect(
+    ACCESSORY_MUSCLES.includes(muscle),
+    `OPTIONAL_MUSCLES: "${muscle}" is not an accessory, so it could be a focus`,
+  );
 
 // every exercise can be picked by some role (directly or through a VAR list)
 const picked = new Set(Object.values(POOL).flatMap((list) => list.flatMap((option) => VAR[option] ?? [option])));

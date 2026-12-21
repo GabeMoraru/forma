@@ -4,6 +4,7 @@
   import type {Session, SlotView} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
+  import OptionalHead from '../parts/OptionalHead.svelte';
   import ShortName from '../ShortName.svelte';
 
   // the session's screens, to jump to one
@@ -13,9 +14,11 @@
     current,
     onjump,
   }: {session: Session; pages: SlotView[][]; current: number; onjump: (n: number) => void} = $props();
+  const firstOptional = $derived(pages.findIndex((page) => page[0].sl.optional));
 </script>
 
 {#each pages as q, n (n)}
+  {#if n === firstOptional}<OptionalHead />{/if}
   {@const logged = q.reduce((t, x) => t + loggedSets(session, x.i), 0)}
   {@const planned = q.reduce((t, x) => t + x.sl.sets, 0)}
   <button
