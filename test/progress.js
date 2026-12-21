@@ -115,16 +115,32 @@ const check = (ok, name, info = '') => {
   // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
   // nothing prescribed past failure, free-weight compounds never below 0-1
   r = await p.evaluate(() => {
-    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], uni: [], longRest: 0},
+    const out = {
+        over: [],
+        acc: [],
+        short: [],
+        fail: [],
+        free: [],
+        focus: [],
+        rest: [],
+        uni: [],
+        longRest: 0,
+        rises: [],
+        early: [],
+        together: [],
+      },
       accessory = (e) => T.ACCESSORY_MUSCLES.includes(e.g),
-      maxSets = T.MAX_SETS_PER_EXERCISE;
+      maxSets = T.MAX_SETS_PER_EXERCISE,
+      lastRir = {},
+      stepsIn = {};
     for (const b of T.blocks().filter((x) => x.gen)) {
       const lower = ['quads', 'hams', 'calves'];
       if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
       for (let m = 1; m <= b.len; m++)
         for (const tpl of T.ORDER)
           for (const gym of ['home', 'work']) {
-            const s = {id: 'x', tpl, gym, date: '2027-06-01', log: {}, blk: b.id, micro: m};
+            const s = {id: 'x', tpl, gym, date: '2027-06-01', log: {}, blk: b.id, micro: m},
+              day = `${b.id} ${tpl} ${gym}`;
             b.tpl[tpl].slots.forEach((_, i) => {
               const ex = T.exAt(s, i);
               if (!ex) return;
@@ -147,9 +163,20 @@ const check = (ok, name, info = '') => {
               const rest = long ? T.LONG_REST_SECONDS : sl.sides || e.uni ? T.UNILATERAL_REST_SECONDS : T.REST_SECONDS;
               if (sl.rest !== rest) out.rest.push(`${tag} ${sl.rest}s`);
               if (!!e.uni !== !!sl.sides || sl.sets !== sl.rir.length) out.uni.push(tag);
+              // the last set's RIR, week by week: it only falls, and reaches the ladder's end only in the last week
+              const last = sl.rir.at(-1),
+                prev = (lastRir[day + i] ??= []).at(-1);
+              if (prev !== undefined && last > prev) out.rises.push(tag);
+              if (m > T.EASY_WEEKS) {
+                if (last === T.RIR_LADDER.at(-1) && m < b.len) out.early.push(tag);
+                if (m > T.EASY_WEEKS + 1 && last < prev && m < b.len) (stepsIn[`${day} m${m}`] ??= []).push(ex);
+              }
+              lastRir[day + i].push(last);
             });
           }
     }
+    // the exercises step down in turn: never most of a workout in one week
+    for (const [week, exs] of Object.entries(stepsIn)) if (exs.length > 2) out.together.push(`${week}: ${exs}`);
     return out;
   });
   check(!r.over.length, 'no exercise over the most sets a day', r.over.slice(0, 5).join('; '));
@@ -158,6 +185,9 @@ const check = (ok, name, info = '') => {
   check(!r.fail.length, 'no set prescribed past failure', r.fail.slice(0, 5).join('; '));
   check(!r.free.length, 'free-weight compounds stop at 0-1', r.free.slice(0, 5).join('; '));
   check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
+  check(!r.rises.length, 'a set never eases off as the block goes on', r.rises.slice(0, 5).join('; '));
+  check(!r.early.length, 'the last RIR step comes only in the last week', r.early.slice(0, 5).join('; '));
+  check(!r.together.length, 'RIR steps down a couple of exercises at a time', r.together.slice(0, 5).join('; '));
   check(
     r.longRest && !r.rest.length,
     'rest: leg presses and hack squat 5 min, unilateral 1 min, the rest 2:30',
