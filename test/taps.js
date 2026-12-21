@@ -16,13 +16,13 @@ import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 
-// pages at once: TAPS_PAGES (CI's taps job, alone on its runner), else half the cores (other test files run beside
+// pages at once: TAPS_PAGES (CI's taps jobs, alone on their runners), else half the cores (other test files run beside
 // this one), so a small runner isn't starved
 const WORKERS = process.env.TAPS_PAGES
   ? Number(process.env.TAPS_PAGES)
-  : Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+  : Math.max(2, Math.min(8, Math.floor(availableParallelism() / 2)));
 if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('TAPS_PAGES must be a positive whole number');
-// TAPS_SHARD=2/3 crawls the second of three shares of the starting scenes (CI's taps jobs split the crawl)
+// TAPS_SHARD=2/3 crawls the second of three shares of the starting scenes, by part (CI's taps jobs split the crawl)
 const [SHARD, SHARDS] = (process.env.TAPS_SHARD ?? '1/1').split('/').map(Number);
 if (!(Number.isInteger(SHARD) && Number.isInteger(SHARDS) && SHARD >= 1 && SHARD <= SHARDS))
   throw new Error('TAPS_SHARD must be <shard>/<shards>, e.g. 2/3');
@@ -545,7 +545,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     pageErrors = [];
   let tapped = 0,
     scenesCrawled = 0,
-    shareOfScenes = 1;
+    shareOfScenes;
   try {
     const firebaseSource = fakeFirebase.toString();
     const workerPage = async () => {
@@ -616,7 +616,8 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     await builder.context().close();
 
     const logSet = [{fill: ['#L', '20']}, {fill: ['#R', '5']}, {click: '[data-rir]'}, {click: '#log'}];
-    // a scene's part: scenes that open the same sheets share one, so a shard crawls each of those sheets once
+    // a scene's part: scenes that reach the same screens and sheets share one, so a shard crawls each of those once
+    // (a sheet is crawled from whichever scene reaches it first: shards apart, both would)
     const scenes = [
       {name: 'Welcome', part: 'setup', state: 'fresh', path: []},
       {name: 'Gym setup (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
@@ -640,9 +641,10 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     ];
     const parts = [...new Set(scenes.map((scene) => scene.part))];
     if (SHARDS > parts.length) throw new Error(`TAPS_SHARD: at most ${parts.length} shards (${parts})`);
-    const queue = scenes
-      .filter((scene) => parts.indexOf(scene.part) % SHARDS === SHARD - 1)
-      .map((scene) => ({...scene, depth: 0}));
+    const ours = (scene) => parts.indexOf(scene.part) % SHARDS === SHARD - 1;
+    const queue = scenes.filter(ours).map((scene) => ({...scene, depth: 0}));
+    // other shards' starting scenes: only their keys, so a tap here that reaches one (a tab) does not crawl it again
+    const othersStarts = scenes.filter((scene) => !ours(scene));
     shareOfScenes = queue.length / scenes.length;
     const crawled = new Set();
     let active = 0;
@@ -774,9 +776,20 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
         }
       }
     };
+    const pages = await Promise.all(Array.from({length: WORKERS}, workerPage));
     await Promise.all(
-      Array.from({length: WORKERS}, async () => {
-        const p = await workerPage();
+      pages.map(async (p) => {
+        for (let scene; (scene = othersStarts.shift());)
+          try {
+            await enter(p, {...scene});
+            crawled.add(await p.evaluate(() => window.__taps.key()));
+          } catch (e) {
+            notes.push(scene.name + ': ' + e.message.split('\n')[0]);
+          }
+      }),
+    );
+    await Promise.all(
+      pages.map(async (p) => {
         for (;;) {
           const scene = queue.shift();
           if (!scene) {
