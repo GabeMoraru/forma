@@ -25,8 +25,9 @@
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import ShortName from '../ShortName.svelte';
-  import {pill, pulse, rise} from '../motion.ts';
+  import {flySpark, pill, pulse, rise} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
+  import RollingDigits from '../parts/RollingDigits.svelte';
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
@@ -129,6 +130,34 @@
   };
   // leaving, it folds away so what is below closes the gap
   const restOut = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: REST_BAR_MS}));
+  // rest over (run out or skipped) on the screen it gates: Log set unlocks with a sweep of light and a lift, and a
+  // ring that ran out pops
+  let gatedPage: number | null = null;
+  $effect(() => {
+    const unlocked = gatedPage === pageIndex && !resting;
+    gatedPage = resting && rest ? rest.page : null;
+    if (!unlocked) return;
+    animate(
+      document.querySelector('#log .sheen'),
+      [{transform: 'translateX(-100%)'}, {transform: 'translateX(260%)'}],
+      // even speed across the middle, so the light is seen travelling, not just arriving
+      {duration: 950, easing: 'cubic-bezier(.45,.05,.35,1)'},
+    );
+    animate(
+      document.getElementById('log'),
+      [{transform: 'none'}, {transform: 'translateY(-3px) scale(1.025)', offset: 0.35}, {transform: 'none'}],
+      {duration: 560, easing: EASE.spring},
+    );
+    animate(
+      document.querySelector('#rest.done .restRing'),
+      [
+        {transform: 'rotate(-90deg)'},
+        {transform: 'rotate(-90deg) scale(1.16)', offset: 0.4},
+        {transform: 'rotate(-90deg)'},
+      ],
+      {duration: 520, easing: EASE.spring},
+    );
+  });
 
   // a stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms)
   const holdToRepeat: Action<HTMLButtonElement, () => void> = (button, initialStep) => {
@@ -264,6 +293,8 @@
       ]);
       return toast('Choose reps in reserve');
     }
+    // where the tap was, before the screen moves on: a new set's spark flies from here
+    const tappedAt = document.getElementById('log')!.getBoundingClientRect();
     const outcome = logSet(s.id, {slotIndex: i, setIndex: k, ...entry});
     if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
     // the bar under Log set shows what was logged (a toast there would cover the controls)
@@ -295,9 +326,22 @@
         animate(document.querySelector(`.setTabs [data-set="${at.pos}"]`), pop, {duration: 420, easing: EASE.spring});
         drawCheck();
       } else {
-        // a screen whose sets are all in: its pill fills with mint from the left
-        const pill = document.querySelector(`.track i.ok[data-page="${at.page}"] span`);
-        animate(pill, [{transform: 'scaleX(0)'}, {transform: 'none'}], 420);
+        // a new set flies up into its screen's pill in the track, which takes it in as it lands: a screen whose sets
+        // are all in fills with mint from the left, any other pill swells
+        const pill = document.querySelector(`.track i[data-page="${at.page}"]`),
+          landsIn = flySpark(tappedAt, pill);
+        if (pill?.classList.contains('ok'))
+          animate(pill.firstElementChild, [{transform: 'scaleX(0)'}, {transform: 'none'}], {
+            duration: 420,
+            delay: landsIn,
+            fill: 'backwards',
+          });
+        else if (landsIn)
+          animate(pill, [{transform: 'none'}, {transform: 'scaleY(2.2)', offset: 0.3}, {transform: 'none'}], {
+            duration: 380,
+            delay: landsIn - 40,
+            easing: EASE.spring,
+          });
         animate(document.getElementById('list'), [{transform: 'scale(1.15)'}, {transform: 'none'}]);
         if (pageIndex === at.page) drawCheck();
       }
@@ -354,11 +398,9 @@
     <span class="sbarMid">
       {#if resting && rest && !restHere}
         <button id="restChip" transition:fade={{duration: 150}} onclick={() => move(rest.page)}>
-          {@render restRing(rest.ends_at!, rest.total_ms)}<b>{timeLabel(Math.ceil(restLeft / 1000))}</b><span
-            class="visuallyHidden"
-          >
-            rest: back to the next set
-          </span>
+          {@render restRing(rest.ends_at!, rest.total_ms)}<b>
+            <RollingDigits value={timeLabel(Math.ceil(restLeft / 1000))} />
+          </b><span class="visuallyHidden"> rest: back to the next set </span>
         </button>
       {:else}
         <span id="dayName" transition:fade={{duration: 150}}>{workoutName(s)}</span>
@@ -520,7 +562,9 @@
               {/if}
               <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
                 <b use:pulse={rest.ends_at}>
-                  {rest.ends_at ? timeLabel(Math.ceil(restLeft / 1000)) : rest.headline}
+                  {#if rest.ends_at}<RollingDigits
+                      value={timeLabel(Math.ceil(restLeft / 1000))}
+                    />{:else}{rest.headline}{/if}
                 </b>
               </div>
               {#if resting}<button
@@ -533,6 +577,7 @@
             </div>
           {/if}
           <button class="primary" id="log" disabled={gated} onclick={log}>
+            <i class="sheen" aria-hidden="true"></i>
             {#if gated}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
                 ? 'Update set'
                 : 'Log set'}{/if}

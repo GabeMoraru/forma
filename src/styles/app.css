@@ -1014,9 +1014,39 @@ html[data-nav] #heroName,
 html[data-nav] #dayName {
   view-transition-name: workout-title;
 }
+/* Today's hero card becomes the logger card (Back: the reverse) */
+html[data-nav] .hero,
+html[data-nav] .logger {
+  view-transition-name: workout-card;
+}
 ::view-transition-group(*) {
   animation-duration: 0.38s;
   animation-timing-function: var(--ease-out);
+}
+/* the title rides above the card it leaves or lands in */
+::view-transition-group(workout-title) {
+  z-index: 1;
+}
+/* the cards share a width: the box grows or shrinks to the other's height, its contents pinned to its top */
+::view-transition-group(workout-card) {
+  border-radius: 18px;
+  overflow: clip;
+}
+/* a short crossfade so the two cards never read as stacked; plus-lighter (lost with the UA animation) keeps it opaque */
+::view-transition-old(workout-card),
+::view-transition-new(workout-card) {
+  mix-blend-mode: plus-lighter;
+}
+::view-transition-old(workout-card) {
+  animation: navFade 0.2s linear 0.03s reverse both;
+}
+::view-transition-new(workout-card) {
+  animation: navFade 0.2s linear 0.03s both;
+}
+@keyframes navFade {
+  from {
+    opacity: 0;
+  }
 }
 ::view-transition-old(screen) {
   /* the old screen clears fast so two busy screens never stack */
@@ -1636,6 +1666,53 @@ h2.fieldLabel {
 }
 .restBar.done b {
   color: var(--mint);
+}
+/* a logged set's spark on its way to the track (flySpark, ui/motion.ts): placed once, then only transformed */
+.spark {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.spark i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff, var(--mint) 55%);
+  box-shadow: 0 0 14px 3px #85efd1a6;
+}
+/* rest over: a band of light crosses Log set once (Session.svelte); parked off its left edge until then */
+#log {
+  overflow: clip;
+}
+#log .sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, #fff0 15%, #ffffffe6 50%, #fff0 85%);
+  transform: translateX(-100%);
+}
+/* RollingDigits: each changed digit rolls down through a one-line window; the old one rides below it (data-was) */
+/* inline-block, not flex: the text still reads "2:29" (innerText, VoiceOver), not one character a line */
+.rollingDigits {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rollingDigit {
+  display: inline-block;
+  position: relative;
+}
+.rollingDigit::after {
+  content: attr(data-was);
+  position: absolute;
+  top: 100%;
+  left: 0;
 }
 .restBar.go b {
   font:
