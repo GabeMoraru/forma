@@ -1353,10 +1353,13 @@ export function mountDemo(el: HTMLElement): () => void {
   main.addEventListener('click', () => snap(0));
   view.addEventListener('click', () => snap(1));
   // the guides' entries in the key shrink away (or pop back in, CSS), and the entries that stay (the target
-  // muscles) slide over to make room or close the gap
+  // muscles) slide over to make room or close the gap; what follows the demo (its cues) moves with the key's height
   let hidingGuides: Animation[] = [];
-  const toggleGuideKey = () =>
-    glide(el.querySelectorAll('.dmKey .dmTarget'), () => el.classList.toggle('clean', !show));
+  const toggleGuideKey = () => {
+    const below: Element[] = [];
+    for (let next = el.nextElementSibling; next; next = next.nextElementSibling) below.push(next);
+    glide([...el.querySelectorAll('.dmKey .dmTarget'), ...below], () => el.classList.toggle('clean', !show));
+  };
   guides.addEventListener('click', () => {
     guides.setAttribute('aria-pressed', String((show = !show)));
     redraw();
