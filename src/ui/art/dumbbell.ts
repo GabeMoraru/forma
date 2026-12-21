@@ -14,8 +14,20 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
   const context = canvas.getContext('2d');
   if (!context) return () => {};
   const ctx = context;
-  const W = canvas.width,
-    H = canvas.height;
+  // the markup's size is the largest bitmap; it draws at the pixels the canvas shows (object-fit: contain), re-fit on resize
+  const largest = canvas.width,
+    aspect = canvas.width / canvas.height;
+  let W = 0,
+    H = 0;
+  /** sizes the bitmap to the displayed pixels (which clears it); says whether it changed */
+  function fit() {
+    const shown = Math.min(canvas.clientWidth, canvas.clientHeight * aspect) * devicePixelRatio,
+      width = shown > 0 ? Math.min(largest, Math.round(shown)) : largest;
+    if (width === W) return false;
+    W = canvas.width = width;
+    H = canvas.height = Math.round(width / aspect);
+    return true;
+  }
   /** bob: vertical offset in model units; glint: -1..1 across the bar, or null for none. */
   function draw(turn: number, roll: number, bob = 0, glint: number | null = null) {
     ctx.resetTransform();
@@ -233,6 +245,9 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
     wake();
   });
   observer.observe(canvas);
+  const sizing = new ResizeObserver(() => fit() && render(performance.now()));
+  sizing.observe(canvas);
+  fit();
   render(performance.now());
   if (canvas.closest('.enter'))
     animate(
@@ -272,5 +287,6 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
   return () => {
     cancelAnimationFrame(frame);
     observer.disconnect();
+    sizing.disconnect();
   };
 }
