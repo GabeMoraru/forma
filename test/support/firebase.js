@@ -126,9 +126,13 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve(all.sort((a, b) => value(b) - value(a)).slice(0, newestFirst.maxDocuments));
     },
     deleteDocument(path) {
+      if (window.writesHang) return new Promise(() => {});
       if (!mayDelete(path)) return fail('permission-denied');
       delete docs[path];
       keep('fbDocs', docs);
+      subs
+        .filter(([p]) => p === path.slice(0, path.lastIndexOf('/')))
+        .forEach(([p, next]) => setTimeout(() => next(snapshot(p)), 10));
       return Promise.resolve();
     },
     // all or none; each write is judged seeing the batch done (the rules' getAfter), reads see the state before
@@ -230,6 +234,8 @@ export default function fakeFirebase(seed = {}) {
   function mayDelete(path, after = docs) {
     const me = current?.uid;
     if (!me) return false;
+    // the account's own documents (firestore.rules: read, delete)
+    if (path.startsWith(`data/users/${me}/`)) return !seed.readOnly && !window.refuseWrites;
     if (path === 'share/' + me || /^share\/[^/]+\/(cheers|blocked)\//.test(path)) return path.split('/')[1] === me;
     if (path.startsWith('handles/'))
       return docs[path]?.uid === me && after['handleOf/' + me]?.handle !== path.slice('handles/'.length);

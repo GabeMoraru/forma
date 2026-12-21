@@ -7,6 +7,7 @@ import {
   deviceOnly,
   forgetUnsent,
   hasUnsent,
+  isUnloggedWorkout,
   loadLocal,
   norm,
   releaseCfg,
@@ -155,6 +156,22 @@ function watchAccount(docs: AccountDocs) {
             }
           }
           lastTaken[id] = json;
+        }
+        // an unlogged workout another device removed goes here too (one never seen on the account stays: not yet sent)
+        if (!fromCache) {
+          const onAccount = new Set(incoming.map(({id}) => id));
+          for (const [id, session] of Object.entries(store.sess))
+            if (
+              !onAccount.has(id) &&
+              id in lastTaken &&
+              !hasUnsent(id) &&
+              isUnloggedWorkout(session) &&
+              !(ui.view === 'sess' && id === ui.session.id)
+            ) {
+              delete store.sess[id];
+              delete lastTaken[id];
+              changed = true;
+            }
         }
         if (changed) saveLocal();
         if (!hasCfg) cfgUnreadable = false;

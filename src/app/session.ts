@@ -13,7 +13,9 @@ import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../mode
 import {
   gymFor,
   gymName,
+  isUnloggedWorkout,
   liveSession,
+  removeSess,
   saveCfg,
   saveSess,
   store,
@@ -29,7 +31,7 @@ import {ui, type RestState} from './ui.svelte.ts';
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
 export function startSess(next: PlannedSession) {
   // only the open workout carries on (today's, or an earlier day's with sets logged); one opened on an earlier day and
-  // never logged stays behind, so today's workout is dated today and trains at today's gym
+  // never logged is removed, so today's workout is dated today and trains at today's gym
   const live = liveSession();
   let s = live?.tpl === next.tpl ? live : undefined;
   if (!s) {
@@ -47,6 +49,9 @@ export function startSess(next: PlannedSession) {
       saveCfg();
     }
     saveSess(created.id);
+    // opened and never logged (an earlier day's, or one older versions kept after a skip): no trace is kept
+    for (const leftover of Object.values(store.sess).filter((x) => x.id !== created.id && isUnloggedWorkout(x)))
+      void removeSess(leftover.id);
   }
   const session = s;
   const first = pagesOf(session).findIndex((page) => pageHasSetsLeft(session, page));
@@ -250,25 +255,23 @@ export function finish(s: Session): FinishedWorkout {
 }
 
 /* ---------- today ---------- */
-/** "Can't train today?": marks today No lift (the plan moves on) and puts a workout opened today with nothing logged
-    back to not started. Returns where the workout moved, whether this week now has more skips than it excuses, and
+/** "Can't train today?": marks today No lift (the plan moves on) and removes a workout opened today with nothing
+    logged (Undo brings it back). Returns where the workout moved, whether this week now has more skips than it excuses, and
     the undo. */
 export function skipToday(): {moved: {name: string; day: string} | null; streakAtRisk: boolean; undo: () => void} {
   const skippedDate = today(),
-    unstarted = unloggedSessionToday(),
-    startedAt = unstarted?.started;
-  if (unstarted) {
-    delete unstarted.started;
-    saveSess(unstarted.id);
-  }
+    unlogged = unloggedSessionToday(),
+    // a plain copy: the store's own object goes with the removal
+    removedWorkout = unlogged && (JSON.parse(JSON.stringify(unlogged)) as Session);
+  if (removedWorkout) void removeSess(removedWorkout.id);
   store.cfg.skip[skippedDate] = 1;
   saveCfg();
   const undo = () => {
     delete store.cfg.skip[skippedDate];
     saveCfg();
-    if (unstarted && startedAt) {
-      unstarted.started = startedAt;
-      saveSess(unstarted.id);
+    if (removedWorkout) {
+      store.sess[removedWorkout.id] = removedWorkout;
+      saveSess(removedWorkout.id);
     }
   };
   return {moved: nextWorkout(), streakAtRisk: skipsInWeek(skippedDate) > SKIPS_EXCUSED, undo};

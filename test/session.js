@@ -244,8 +244,9 @@ import open, {launch} from './support/app.js';
     await p.waitForTimeout(600);
     assert.equal(await p.evaluate(() => T.ui.view), 'hist', 'the newer screen change wins');
 
-    // starting a workout: one opened on an earlier day and never logged stays behind (today's is dated today); one opened
-    // today with nothing logged can still be skipped, and Undo reopens it; a workout with no exercises at the gym is skipped
+    // starting a workout: one opened on an earlier day and never logged is removed (today's is dated today); one opened
+    // today with nothing logged can still be skipped (removed), and Undo reopens it; a workout with no exercises at the
+    // gym is skipped
     const q = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true});
     q.on('pageerror', (e) => errors.push(e.message));
     await q.clock.install({time: new Date('2026-12-18T09:00:00')});
@@ -277,11 +278,17 @@ import open, {launch} from './support/app.js';
       ['s_2026-12-19_UA', '2026-12-19'],
       'today’s workout is dated today',
     );
+    assert.deepEqual(
+      await q.evaluate(() => Object.keys(T.store.sess)),
+      ['s_2026-12-19_UA'],
+      'yesterday’s unlogged workout leaves no trace',
+    );
     await tapQ('#back');
     await q.waitForTimeout(400);
     assert.match(await q.locator('#start').innerText(), /Resume session/);
     await tapQ('#skipT');
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
+    assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
     assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
     await tapQ('#toastAction');
     await q.waitForTimeout(300);

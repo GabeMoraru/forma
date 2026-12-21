@@ -133,7 +133,8 @@ export function canon(x: unknown) {
 const cfgCanons = (cfg: object): Record<string, string> =>
   Object.fromEntries(Object.entries(cfg).map(([key, value]) => [key, canon(value)]));
 
-/** Writes one document ('cfg' or a session id) to the account; set by the sync service once signed in. */
+/** Writes one document ('cfg' or a session id) to the account, or deletes it when `value` is undefined (a removed
+    session); set by the sync service once signed in. */
 export type RemoteWriter = (docId: string, value: unknown) => Promise<void>;
 let remote: RemoteWriter | null = null;
 /* Documents saved here that the account has not confirmed yet: saved before it connected, on their way, held or
@@ -143,6 +144,9 @@ let remote: RemoteWriter | null = null;
 const UNSENT_KEY = 'wp1q';
 const unsent = new Set<string>();
 const unsentCfgKeys = new Set<string>();
+/** unsent sessions removed here (removeSess): the account's copy is deleted. Only these are: a session missing for any
+    other reason is never deleted from the account. */
+const removedSessionIds = new Set<string>();
 /** each top-level cfg key (canon) as the account last had it, to tell which keys this device changed */
 let accountCfgCanons: Record<string, string> = {};
 /** cfg waits for the account's own copy: one saved from a stale device copy would overwrite newer settings */
@@ -156,7 +160,11 @@ const sendsStarted = new Map<string, number>();
 
 function persistUnsent() {
   try {
-    if (unsent.size) localStorage.setItem(UNSENT_KEY, JSON.stringify({ids: [...unsent], cfgKeys: [...unsentCfgKeys]}));
+    if (unsent.size)
+      localStorage.setItem(
+        UNSENT_KEY,
+        JSON.stringify({ids: [...unsent], cfgKeys: [...unsentCfgKeys], removedSessionIds: [...removedSessionIds]}),
+      );
     else localStorage.removeItem(UNSENT_KEY);
   } catch {
     // no storage: they wait in memory only
@@ -164,9 +172,14 @@ function persistUnsent() {
 }
 function restoreUnsent() {
   try {
-    const saved = JSON.parse(localStorage.getItem(UNSENT_KEY) || 'null') as {ids: string[]; cfgKeys: string[]} | null;
+    const saved = JSON.parse(localStorage.getItem(UNSENT_KEY) || 'null') as {
+      ids: string[];
+      cfgKeys: string[];
+      removedSessionIds?: string[];
+    } | null;
     saved?.ids.forEach((id) => unsent.add(id));
     saved?.cfgKeys.forEach((key) => unsentCfgKeys.add(key));
+    saved?.removedSessionIds?.forEach((id) => removedSessionIds.add(id));
   } catch {
     // unreadable: nothing waiting
   }
@@ -182,7 +195,7 @@ export function setRemoteWriter(writer: RemoteWriter | null) {
   // sessions go now, before the account's copies come in; cfg waits for the account's (releaseCfg)
   for (const id of [...unsent])
     if (id === 'cfg') continue;
-    else if (store.sess[id]) void send(id, true);
+    else if (store.sess[id] || removedSessionIds.has(id)) void send(id, true);
     else unsent.delete(id);
   persistUnsent();
 }
@@ -196,6 +209,7 @@ export function releaseCfg() {
 export function forgetUnsent() {
   unsent.clear();
   unsentCfgKeys.clear();
+  removedSessionIds.clear();
   persistUnsent();
 }
 /** This device has no account: saves stay on the device only. */
@@ -227,6 +241,8 @@ function noteCfgChanges() {
 }
 let warnedDeviceOnly = false;
 async function save(docId: string) {
+  // a session saved again after its removal (Undo) is written, not deleted
+  if (store.sess[docId]) removedSessionIds.delete(docId);
   if (accountExpected) {
     if (docId === 'cfg') noteCfgChanges();
     unsent.add(docId);
@@ -244,12 +260,19 @@ async function send(docId: string, cached: boolean) {
     sendNumber = (sendsStarted.get(docId) ?? 0) + 1;
   sendsStarted.set(docId, sendNumber);
   const value = $state.snapshot(docId === 'cfg' ? store.cfg : store.sess[docId]);
+  // gone, but not removed here: never deleted from the account, nothing waits
+  if (value === undefined && !removedSessionIds.has(docId)) {
+    unsent.delete(docId);
+    persistUnsent();
+    return;
+  }
   try {
     await write(docId, value);
     refused.delete(docId);
     // a newer save of it is still on its way: that one clears it
     if (sendsStarted.get(docId) !== sendNumber) return;
     unsent.delete(docId);
+    removedSessionIds.delete(docId);
     if (docId === 'cfg') {
       unsentCfgKeys.clear();
       accountCfgCanons = cfgCanons(value as Config);
@@ -268,6 +291,12 @@ async function send(docId: string, cached: boolean) {
 }
 export const saveCfg = () => save('cfg');
 export const saveSess = (id: string) => save(id);
+/** Removes a session from the device and the account (an opened workout with nothing logged: isUnloggedWorkout). */
+export function removeSess(id: string) {
+  delete store.sess[id];
+  if (accountExpected) removedSessionIds.add(id);
+  return save(id);
+}
 
 /* ---------- gyms and days ---------- */
 export const gyms = (): Gym[] => store.cfg.gyms || [];
@@ -361,7 +390,10 @@ export function workoutMinutes(s: Pick<Session, 'log' | 'started' | 'finished'>)
   return Math.max(1, Math.round((finishedAt - startedAt) / 60000));
 }
 const hasLoggedSets = (s: Session) => Object.values(s.log || {}).some((x) => Array.isArray(x) && x.some(Boolean));
-/** today's open workout while nothing is logged in it yet: it can still be skipped (it goes back to not started) */
+/** a workout opened but never logged: no trace is kept of it once today is skipped or another workout starts
+    (app/session.ts removes it) */
+export const isUnloggedWorkout = (s: Session) => !s.done && !hasLoggedSets(s);
+/** today's open workout while nothing is logged in it yet: it can still be skipped (it is removed) */
 export const unloggedSessionToday = (): Session | undefined => {
   const live = liveSession();
   return live?.date === today() && !totalLogged(live) ? live : undefined;

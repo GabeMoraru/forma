@@ -59,6 +59,68 @@ const cfg = {
   assert.equal(deviceCopyWrites, 1, 'one save writes the device copy once, its echo not again');
   console.log('ok   an unchanged snapshot leaves the device copy alone');
 
+  // an unlogged workout removed here goes from the account; one another device removed goes from here
+  const accountHas = (id) =>
+    p.evaluate((id) => !!JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/' + id], id);
+  await p.evaluate(() => T.removeSess('s_echo'));
+  await p.waitForTimeout(100);
+  assert.deepEqual(
+    [await accountHas('s_echo'), await p.evaluate(() => [!!T.store.sess.s_echo, localStorage.getItem('wp1q')])],
+    [false, [false, null]],
+    'removed here: gone from the account, nothing left waiting',
+  );
+  await p.evaluate(() => {
+    T.store.sess.s_elsewhere = {
+      id: 's_elsewhere',
+      tpl: 'UA',
+      date: '2026-12-17',
+      gym: 'home',
+      log: {},
+      blk: 'a1',
+      micro: 1,
+    };
+    T.saveSess('s_elsewhere');
+  });
+  await p.waitForTimeout(100);
+  assert(await accountHas('s_elsewhere'));
+  await p.evaluate(() => window.firebaseStandIn.deleteDocument('data/users/u1/s_elsewhere'));
+  await p.waitForTimeout(100);
+  assert.equal(await p.evaluate(() => !!T.store.sess.s_elsewhere), false, 'removed on another device: gone here');
+  // offline: the removal waits beside the device copy and goes once the account connects again
+  await p.evaluate(() => {
+    T.store.sess.s_offline = {
+      id: 's_offline',
+      tpl: 'UA',
+      date: '2026-12-17',
+      gym: 'home',
+      log: {},
+      blk: 'a1',
+      micro: 1,
+    };
+    T.saveSess('s_offline');
+  });
+  await p.waitForTimeout(100);
+  await p.evaluate(() => {
+    window.writesHang = true;
+    T.removeSess('s_offline');
+  });
+  assert.deepEqual(
+    await p.evaluate(() => JSON.parse(localStorage.getItem('wp1q'))),
+    {ids: ['s_offline'], cfgKeys: [], removedSessionIds: ['s_offline']},
+    'a removal not yet sent survives the app closing',
+  );
+  await p.evaluate(() => (window.writesHang = false));
+  await p.reload();
+  await p.waitForFunction(() => window.T && T.ui.serverData);
+  await p.waitForTimeout(200);
+  assert.deepEqual(
+    [await accountHas('s_offline'), await p.evaluate(() => [!!T.store.sess.s_offline, localStorage.getItem('wp1q')])],
+    [false, [false, null]],
+    'sent after the relaunch, and the account’s copy never brought it back',
+  );
+  assert.deepEqual(errors, []);
+  console.log('ok   removed workouts go from the account, and from here when removed elsewhere');
+
   // signs in 3 s late; the device copy is account `owner`'s (T.canShare(): signed in)
   const lateSignIn = async (owner, gymName, docs, timing = {authAfter: 3000}) => {
     const q = await b.newPage({viewport: {width: 390, height: 844}});

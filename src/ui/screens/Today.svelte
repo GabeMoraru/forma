@@ -70,7 +70,7 @@
           340,
         );
     });
-  // a workout opened today with nothing logged yet can still be skipped: it goes back to not started
+  // a workout opened today with nothing logged yet can still be skipped: it is removed
   const unloggedToday = $derived(unloggedSessionToday());
   function skipToday() {
     const {moved, streakAtRisk, undo} = skipTodayAndPlanOn();
