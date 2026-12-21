@@ -156,6 +156,10 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+/* resting: Log set says when it unlocks, so its label stays readable */
+#log:disabled {
+  opacity: 0.75;
+}
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -189,11 +193,13 @@ small,
 .note {
   margin: 12px 0 18px;
   line-height: 1.54;
+  text-wrap: pretty;
 }
 .empty {
   font-weight: 450;
   text-align: center;
   padding: 34px 16px;
+  text-wrap: pretty;
 }
 .skip {
   position: fixed;
@@ -318,8 +324,7 @@ main:not(.session) > h1,
 #date {
   color: var(--muted);
 }
-.today,
-.weeks {
+.today {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(24px, 3.5vw, 52px);
@@ -329,8 +334,7 @@ main:not(.session) > h1,
   grid-template-rows: auto auto auto 1fr;
   row-gap: 15px;
 }
-.today > *,
-.weeks > * {
+.today > * {
   min-width: 0;
 }
 .overview {
@@ -457,8 +461,14 @@ canvas {
 }
 .hero .place {
   max-width: 56%;
-  overflow-wrap: anywhere;
   text-align: left;
+}
+/* a long gym name stays one line: its chevron keeps clear of the dumbbell */
+.placeName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hero .place:focus-visible,
 .hero .start:focus-visible {
@@ -518,7 +528,7 @@ canvas {
   background: var(--violet);
 }
 .timeline .dead .name {
-  opacity: 0.6;
+  color: var(--muted);
 }
 .timeline .dead .dot {
   background: var(--surface);
@@ -534,9 +544,14 @@ canvas {
   padding-inline: 16px;
   gap: 12px;
 }
+.timeline .tl {
+  align-items: flex-start;
+}
+/* the dot sits on the title line, not the middle of a two-line row */
 .timeline .tl .dot {
   position: relative;
   z-index: 1;
+  margin-top: 4px;
 }
 /* the rail runs from dot to dot through rows of any height; each row clips its own two pieces */
 .timeline .tl:not(:first-child) .dot::before,
@@ -760,17 +775,10 @@ td small {
   color: #99d8f5;
   background: #213240;
 }
-.weeks {
-  margin-top: 20px;
-}
-.current .datebox,
 .choices [aria-pressed='true'],
 .pair [aria-pressed='true'] {
   background: var(--violet);
   color: var(--on-violet);
-}
-.current .datebox b {
-  color: inherit;
 }
 [role='switch'] {
   flex: none;
@@ -875,7 +883,7 @@ input::placeholder {
 .libHead {
   grid-column: 1/-1;
   position: sticky;
-  top: var(--lib-tools-height, 66px);
+  top: calc(env(safe-area-inset-top) + 66px);
   z-index: 1;
   display: flex;
   align-items: baseline;
@@ -1073,12 +1081,6 @@ html[data-nav] .logger {
 .sheetHead {
   margin-bottom: 10px;
   align-items: flex-start;
-}
-.sheetBody .meta {
-  justify-content: flex-start;
-}
-.sheetBody .meta span {
-  margin-left: auto;
 }
 .heading h2,
 .sheetHead h2 {
@@ -1295,10 +1297,6 @@ details[open] ol {
   font-size: 0.875rem;
   margin: 10px 0;
   gap: 6px;
-}
-.meta button {
-  font-weight: 500;
-  gap: 5px;
 }
 .logger {
   padding: 16px;
@@ -1668,14 +1666,14 @@ h2.fieldLabel {
   color: var(--mint);
 }
 /* a logged set's spark on its way to the track (flySpark, ui/motion.ts): placed once, then only transformed */
-.spark {
+.setSpark {
   position: fixed;
   z-index: 60;
   width: 0;
   height: 0;
   pointer-events: none;
 }
-.spark i {
+.setSpark i {
   display: block;
   width: 12px;
   height: 12px;
@@ -1738,7 +1736,7 @@ h2.fieldLabel {
 /* what skipping costs, said before the tap */
 #restSkip small {
   color: var(--muted);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 650;
 }
 .cuePlay {
@@ -1826,14 +1824,14 @@ h2.fieldLabel {
   transform: translate(-50%, 0);
 }
 #toast.act {
-  padding-block: 0;
+  padding-block: 2px;
   padding-right: 4px;
 }
 #toastAction {
   pointer-events: auto;
   color: var(--violet);
   font-weight: 750;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
 }
@@ -1987,8 +1985,7 @@ h2.fieldLabel {
   .round:active {
     background-color: #ffffff0d;
   }
-  button.text:active,
-  .meta button:active {
+  button.text:active {
     color: white;
   }
   .model:active {
@@ -2094,8 +2091,7 @@ h2.fieldLabel {
   main:has(> .obSteps) > section:last-of-type {
     margin-bottom: 24px;
   }
-  .today,
-  .weeks {
+  .today {
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -2156,10 +2152,6 @@ h2.fieldLabel {
   .row + .row:before {
     left: 72px;
   }
-  .weeks {
-    margin: 6px 0;
-    gap: 16px;
-  }
   .libGroup {
     display: block;
   }
@@ -2209,7 +2201,8 @@ h2.fieldLabel {
   .name {
     font-size: 0.90625rem;
   }
-  .name small {
+  .name small,
+  .ssBody > small {
     font-size: 0.78125rem;
   }
   .datebox b {
@@ -2275,10 +2268,6 @@ h2.fieldLabel {
   }
   .text {
     font-size: 0.8125rem;
-  }
-  .meta button {
-    font-size: 0.75rem;
-    gap: 3px;
   }
   .pair button,
   .choices button {
@@ -2436,7 +2425,7 @@ dialog:has(.studio) {
 }
 .repTempo {
   margin: 0;
-  padding: 6px 0 0;
+  padding: 6px 8px 0 0;
   font-size: 0.6875rem;
   font-weight: 650;
   color: #8f8ea6;
@@ -2643,9 +2632,6 @@ dialog:has(.studio) {
 .row:has(.repPreview) {
   padding-block: 10px;
 }
-.row:has(.repPreview) + .row:before {
-  left: 101px;
-}
 .cueLine {
   display: flex;
   width: 100%;
@@ -2655,6 +2641,7 @@ dialog:has(.studio) {
   color: #d5d3e4;
   text-align: left;
   line-height: 1.35;
+  text-wrap: pretty;
 }
 .cueLine span {
   flex: 1;
@@ -2678,9 +2665,6 @@ dialog:has(.studio) {
   .repPreview {
     width: 56px;
     height: 50px;
-  }
-  .row:has(.repPreview) + .row:before {
-    left: 79px;
   }
   .cueLine .repPreview {
     width: 64px;
@@ -2771,7 +2755,7 @@ select {
   }
 }
 .surface .row.wk:before {
-  left: 18px;
+  left: 14px;
 }
 .wk .choices {
   margin: 0;
@@ -2887,6 +2871,7 @@ main.welcome {
   max-width: 382px;
   color: #c6c5d4;
   line-height: 1.55;
+  text-wrap: pretty;
   margin-top: 25px;
   font-size: 1.125rem;
 }
@@ -2955,6 +2940,7 @@ main.welcome {
 }
 .equipment h3 {
   margin: 0;
+  font-size: 1.0625rem;
 }
 .sampleTools {
   display: flex;
@@ -3193,7 +3179,7 @@ main.setup section {
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
+  width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
@@ -3226,11 +3212,12 @@ main.setup section {
 .cal .surface {
   padding: 14px;
 }
+/* the page scrolls under the status bar: the bar sticks below it */
 .hist .tools {
   display: flex;
   gap: 9px;
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top);
   z-index: 2;
   background: var(--bg);
   padding-block: 10px;
@@ -3245,7 +3232,7 @@ main.setup section {
   background: var(--surface);
 }
 #matches .row {
-  scroll-margin-top: 72px;
+  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
 }
 .wk .choices button[aria-pressed='false'] {
   background: transparent;
@@ -3467,6 +3454,24 @@ main.setup section {
 .exTools .setupRow:active {
   background: #ffffff0a;
 }
+/* the card clips its corners: rings go inside */
+.exTools > :focus-visible {
+  outline-offset: -3px;
+}
+/* Exercise form reads like Machine setup above it: a title and a muted line */
+.exTools .cueLine {
+  color: var(--muted);
+  font-size: 0.78125rem;
+  font-weight: 500;
+}
+.exTools .cueLine strong {
+  color: var(--text);
+  font-size: 0.90625rem;
+  font-weight: 700;
+}
+.exTools .cueLine > svg {
+  color: #9694aa;
+}
 
 /* Planner and in-session controls */
 .setup {
@@ -3551,12 +3556,6 @@ main.setup section {
 .dmOrbit {
   padding: 0 12px 0 4px;
 }
-#gym {
-  overflow-wrap: anywhere;
-}
-.meta button:not(#gym) {
-  flex: none;
-}
 .track i span {
   display: block;
   height: 100%;
@@ -3622,6 +3621,21 @@ main.setup section {
   .wk.row {
     gap: 6px;
     padding-inline: 8px;
+  }
+  .surface .row.wk:before {
+    left: 8px;
+  }
+  /* "No lift" fills a 320 px day: today's ring goes outside it */
+  .cd.now {
+    box-shadow: 0 0 0 2px var(--violet);
+  }
+  .badges li {
+    padding: 10px;
+    column-gap: 8px;
+  }
+  .badges i {
+    width: 26px;
+    height: 26px;
   }
   .wkDay {
     width: 2.1rem;
@@ -3878,6 +3892,7 @@ main.setup section {
   margin: 0;
   font-size: 0.875rem;
   color: var(--muted);
+  text-wrap: pretty;
 }
 .histBox summary {
   display: flex;
@@ -3902,6 +3917,10 @@ main.setup section {
 .histBox details[open] table {
   animation: enter 0.3s var(--curve);
 }
+.histBox details {
+  margin-top: 0;
+  border-top: 0;
+}
 .histBox details table {
   margin-bottom: 12px;
 }
@@ -3910,14 +3929,6 @@ main.setup section {
   flex-wrap: wrap;
   margin: 4px 0 0;
   gap: 4px;
-}
-.exerciseHead .meta button {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: inherit;
-  font: inherit;
-  padding: 0;
 }
 .setupVals {
   display: flex;
@@ -4104,10 +4115,6 @@ main.setup section {
 }
 /* a superset's half: the header names the other half, and the exercise wears its letter */
 .ssNote {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 6px;
   margin: 0 0 8px;
   color: var(--muted);
   font-size: 0.8125rem;
@@ -4115,10 +4122,13 @@ main.setup section {
   line-height: 1.4;
 }
 .ssNote svg {
-  align-self: center;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
   color: var(--violet);
 }
 .ssNote b {
+  margin-right: 6px;
   color: var(--violet);
   font-size: 0.75rem;
   font-weight: 750;
@@ -4454,6 +4464,7 @@ dialog .ssPick {
   margin: 10px 0 0;
   color: var(--danger);
   font-size: 0.875rem;
+  text-align: center;
 }
 .account {
   display: flex;
@@ -4939,11 +4950,15 @@ dialog .ssPick {
   min-height: 44px;
   margin: 0;
 }
+/* two lines tall, so the sheet keeps its height as most captions change */
 .a2hsSay {
   flex: 1;
+  min-height: 2.8em;
   text-align: right;
   font-size: 0.9375rem;
   font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 /* reduced motion: the dot jumps and the scenes fade */
 @media (prefers-reduced-motion: reduce) {
@@ -5002,7 +5017,7 @@ dialog .ssPick {
   margin-bottom: 1px;
   color: var(--muted);
   font:
-    700 0.5rem/1 Manrope,
+    700 0.5625rem/1 Manrope,
     sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5513,6 +5528,7 @@ dialog .ssPick {
   color: var(--on-violet);
 }
 .friendRow em {
+  white-space: nowrap;
   font-style: normal;
   color: var(--muted);
   font-weight: 600;
@@ -5631,7 +5647,7 @@ dialog .ssPick {
 }
 .handleSetup {
   padding: 14px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--violet-soft);
 }
 .setupLead {
@@ -5666,13 +5682,11 @@ dialog .ssPick {
   font-size: var(--t-label);
 }
 .myHandle b {
-  overflow: hidden;
   color: var(--text);
   font:
     600 1.0625rem/1.35 Unbounded,
     sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .myHandle .round {
   color: var(--violet);
@@ -5697,18 +5711,10 @@ dialog .ssPick {
   font-weight: 700;
 }
 .personCard .name,
-.personCard small,
-.personRow .name,
-.personRow small {
+.personRow .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.personCard small,
-.personRow small {
-  color: var(--muted);
-  font-size: var(--t-label);
-  font-weight: 550;
 }
 .addPerson {
   flex: none;
@@ -5783,7 +5789,7 @@ dialog .ssPick {
   font-size: 0.875rem;
 }
 .handleEdit {
-  margin-bottom: 6px;
+  margin-bottom: 14px;
 }
 .cheerList {
   display: grid;
@@ -5846,6 +5852,7 @@ dialog .ssPick {
 .badgeChips svg {
   color: var(--violet);
 }
+#rmGym,
 .removeFriend {
   display: flex;
   margin: 18px auto 4px;

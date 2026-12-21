@@ -38,7 +38,7 @@
     {#if dead}
       <div class="row tl dead" data-dead={b.id}>
         <i class="dot"></i><span class="name">
-          Off week<small use:pulse={range(dead[0], dead[1])}>{range(dead[0], dead[1])} · no training</small>
+          Off week<small use:pulse={range(dead[0], dead[1])}>{range(dead[0], dead[1])}<span>·</span>No training</small>
         </span>
       </div>
     {/if}

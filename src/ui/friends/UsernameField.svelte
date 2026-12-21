@@ -36,7 +36,7 @@
     refused ||
       {
         empty: '3 to 20 letters, numbers or _',
-        current: 'Your username',
+        current: '3 to 20 letters, numbers or _',
         problem: handleProblem(handle),
         checking: 'Checking…',
         free: 'Available',
@@ -45,7 +45,13 @@
         failed: 'Couldn’t check. Try saving.',
       }[status],
   );
-  const tone = $derived(refused || status === 'taken' ? 'bad' : status === 'free' ? 'good' : '');
+  const tone = $derived(
+    refused || status === 'taken' || (status === 'problem' && handleProblem(handle) === 'Not available')
+      ? 'bad'
+      : status === 'free'
+        ? 'good'
+        : '',
+  );
 
   // looked up a moment after typing stops
   $effect(() => {

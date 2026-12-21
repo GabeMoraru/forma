@@ -209,7 +209,7 @@ const docs = {
     await p.waitForSelector('#findFriend');
     await typeAndLookUp('#findFriend', 'nobody');
     await p.waitForSelector('#findMiss');
-    assert.equal(await p.locator('#findMiss').innerText(), 'No one has that username');
+    assert.equal(await p.locator('#findMiss').innerText(), 'No one has that username.');
     await typeAndLookUp('#findFriend', '@bea');
     await p.waitForFunction(() => document.getElementById('findMiss')?.textContent === 'That’s you');
     await typeAndLookUp('#findFriend', '@ANA');

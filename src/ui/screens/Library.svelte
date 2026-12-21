@@ -32,14 +32,14 @@
   let matches: HTMLElement, resultCount: HTMLElement, queryField: HTMLInputElement;
 </script>
 
-<h1>{TABS.hist}</h1>
+<div class="heading"><h1>{TABS.hist}</h1></div>
 <div class="tools">
   <label class="search">
     <Icon name="search" /><input
       id="query"
       autocomplete="off"
       type="search"
-      placeholder="Search exercises"
+      placeholder="Search"
       aria-label="Find an exercise"
       value={ui.library.query}
       bind:this={queryField}

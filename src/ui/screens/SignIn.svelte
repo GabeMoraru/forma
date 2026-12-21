@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {animate} from '../../lib/motion.ts';
+  import {arrive} from '../../lib/motion.ts';
   import {webAuth} from '../../app/auth.ts';
   import Brand from '../parts/Brand.svelte';
   import {openGuideSection} from '../sheets/index.ts';
@@ -14,7 +14,7 @@
     message = await webAuth.google();
     busy = false;
     if (message)
-      animate(
+      arrive(
         status,
         [
           {opacity: 0, transform: 'translateY(-4px)'},

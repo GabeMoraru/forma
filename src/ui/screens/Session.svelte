@@ -10,7 +10,7 @@
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, plural} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {animate, EASE, glide, reducedMotion} from '../../lib/motion.ts';
+  import {animate, arrive, EASE, glide, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {logKey, stationKey} from '../../model/keys.ts';
@@ -25,6 +25,7 @@
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import ShortName from '../ShortName.svelte';
+  import {nameParts} from '../names.ts';
   import {flySpark, pill, pulse, rise} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
   import RollingDigits from '../parts/RollingDigits.svelte';
@@ -115,7 +116,7 @@
   // the rest bar fades and rises into place (no layout each frame); Log set below it glides down to make room
   const REST_BAR_MS = 260;
   const restIn = (node: HTMLElement) => {
-    if (reducedMotion.matches) return {duration: 0};
+    if (reducedMotion.matches) return fade(node, {duration: REDUCED_FADE_MS});
     const look = getComputedStyle(node),
       room = node.offsetHeight + parseFloat(look.marginTop) + parseFloat(look.marginBottom);
     animate(document.getElementById('log'), [{transform: `translateY(${-room}px)`}, {transform: 'none'}], {
@@ -129,7 +130,8 @@
     };
   };
   // leaving, it folds away so what is below closes the gap
-  const restOut = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: REST_BAR_MS}));
+  const restOut = (node: Element) =>
+    reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: REST_BAR_MS});
   // rest over (run out or skipped) on the screen it gates: Log set unlocks with a sweep of light and a lift, and a
   // ring that ran out pops
   let gatedPage: number | null = null;
@@ -219,7 +221,8 @@
     // the other half's header can be taller or shorter: what sits below it slides to its new place
     if (swap) glide(document.querySelectorAll('#exercise .logger, #exercise .nextBar'), () => flushSync(show));
     else show();
-    if (dir) scrollTo(0, 0);
+    // on a phone the workout scrolls inside main, not the window
+    if (dir) document.querySelector('main')?.scrollTo(0, 0);
     const arrival = [
       {
         opacity: 0.25,
@@ -229,7 +232,7 @@
     ];
     tick().then(() => {
       for (const id of dir ? ['exercise'] : swap ? ['exHead', 'entry'] : ['entry'])
-        animate(document.getElementById(id), arrival);
+        arrive(document.getElementById(id), arrival);
     });
   }
   const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement;
@@ -472,7 +475,7 @@
         {#if pair}
           <p class="ssNote">
             <Icon name="link" size={14} /><b>Superset</b><span>
-              with <ShortName ex={pg[1 - ei].ex} /> · <span class="nw">no rest between</span>
+              with <ShortName ex={pg[1 - ei].ex} /> <span class="nw">· no rest between</span>
             </span>
           </p>
         {/if}
@@ -486,15 +489,19 @@
           {/if}
           <div>
             <h1>
-              {#if pair}<span class="exLetter">{'AB'[ei]}</span>{/if}{e.n}
+              {#if pair}<span class="exLetter">
+                  {'AB'[ei]}
+                </span>{/if}{#each nameParts(e.n) as part, n (n)}{#if part.nowrap}<span class="nw">
+                    {part.text}
+                  </span>{:else}{part.text}{/if}{/each}
             </h1>
             <div class="meta">
               <span>
                 <span class="nw">
                   <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
-                </span>{(e.m ? ' · ' + e.m : '') + (warmupSets(s, i) ? ' · ' : '')}<span class="nw">
-                  {warmupLabel(warmupSets(s, i))}
-                </span>
+                </span>{(e.m ? ' · ' + e.m : '') + (warmupSets(s, i) ? ' ' : '')}{#if warmupSets(s, i)}<span class="nw">
+                    · {warmupLabel(warmupSets(s, i))}
+                  </span>{/if}
               </span>
             </div>
           </div>

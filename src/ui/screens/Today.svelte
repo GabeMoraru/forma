@@ -159,13 +159,13 @@
         {#if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
         {#if live || isToday}
           <button class="place" id="place" use:pulse={session.gym} onclick={() => chooseGym(session.gym, live)}>
-            <Icon name="pin" size={17} />{gymName(session.gym)}<Icon
+            <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span><Icon
               name={live && totalLogged(live) ? 'lock' : 'down'}
               size={15}
             />
           </button>
         {:else}
-          <span class="place"><Icon name="pin" size={17} />{gymName(session.gym)}</span>
+          <span class="place"><Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span></span>
         {/if}
         <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
           {plural(slotCount, 'exercise')} <i></i>
@@ -202,10 +202,9 @@
           <button class="row" data-next={i} id="up{x.date}" onclick={() => openUpcoming(i)}>
             <span class="datebox">{WEEKDAYS[dow(x.date)]}<b>{pd(x.date).getDate()}</b></span><span class="name">
               {workoutName(x)}<small>{gymName(x.gym)}</small>
-            </span><span class="tag {x.tpl[0]}">{countSets(preview(x as PlannedSession, i + 1))} sets</span><Icon
-              name="right"
-              size={17}
-            />
+            </span><span class="tag {x.tpl[0]}">
+              {plural(countSets(preview(x as PlannedSession, i + 1)), 'set')}
+            </span><Icon name="right" size={17} />
           </button>
         {:else}
           <p class="empty">No later sessions planned</p>
