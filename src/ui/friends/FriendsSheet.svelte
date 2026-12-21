@@ -67,7 +67,7 @@
   <span class="rank" use:pulse={i}>{i + 1}</span>
   <span class="avatar" aria-hidden="true">{avatarInitial(entry.name)}</span>
   <span class="name">
-    {entry.name}{#if entry.me && myHandle()}<em>&nbsp;(you)</em>{/if}
+    {entry.name}{#if entry.me && myHandle()}<em> (you)</em>{/if}
     <small>
       {entry.profile
         ? `Level ${entry.profile.level}` + (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')

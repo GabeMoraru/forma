@@ -3,7 +3,7 @@
   import {WAITING_FOR_CONNECTION_MESSAGE} from '../../app/messages.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {animate} from '../../lib/motion.ts';
+  import {arrive} from '../../lib/motion.ts';
   import {pulse} from '../motion.ts';
   import {newUserConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import {onWeb} from '../../app/auth.ts';
@@ -34,7 +34,7 @@
   function show(direction: number) {
     slide = (slide + direction + DEMOS.length) % DEMOS.length;
     queueMicrotask(() => {
-      animate(
+      arrive(
         sampleName,
         [
           {opacity: 0.4, transform: `translateX(${direction * 12}px)`},
@@ -42,7 +42,7 @@
         ],
         285,
       );
-      animate(
+      arrive(
         sample?.firstElementChild,
         [
           {opacity: 0.2, transform: `translateX(${direction * 45}px) scale(.93)`},

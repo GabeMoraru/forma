@@ -415,7 +415,7 @@ export async function findPerson(typed: string): Promise<PersonLookup> {
   } catch {
     return {ok: false, message: 'Couldn’t look. Try again.'};
   }
-  if (!person) return {ok: false, message: 'No one has that username'};
+  if (!person) return {ok: false, message: 'No one has that username.'};
   if (person.uid === authState.uid) return {ok: false, message: THATS_YOU_MESSAGE};
   return {ok: true, person};
 }

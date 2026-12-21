@@ -2,7 +2,7 @@
   import {onMount, tick, untrack} from 'svelte';
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
-  import {animate} from '../../lib/motion.ts';
+  import {animate, arrive} from '../../lib/motion.ts';
   import {MUSC} from '../../model/catalog.ts';
   import {untrainedGroups} from '../../model/select.svelte.ts';
   import {addGym, DEFAULT_HEAVIEST_DUMBBELL_LB, gymById, gyms, newGym, saveCfg} from '../../model/store.svelte.ts';
@@ -45,7 +45,7 @@
   function cycleIcon() {
     const icons: Gym['ic'][] = ['home', 'work', 'pin'];
     ic = icons[(icons.indexOf(ic) + 1) % 3];
-    animate(iconButton, [{scale: 0.7}, {scale: 1}], 220);
+    arrive(iconButton, [{scale: 0.7}, {scale: 1}], 220);
   }
   async function submit(e: SubmitEvent) {
     e.preventDefault();

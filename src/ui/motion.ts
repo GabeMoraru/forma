@@ -140,7 +140,7 @@ export function flySpark(from: DOMRect, target: Element | null | undefined): num
     duration = Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
   const across = document.createElement('i'),
     up = document.createElement('i');
-  across.className = 'spark';
+  across.className = 'setSpark';
   across.setAttribute('aria-hidden', 'true');
   across.style.left = from.left + from.width / 2 + 'px';
   across.style.top = from.top + from.height / 2 + 'px';

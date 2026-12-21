@@ -7,7 +7,7 @@
   // nothing saved: one line with the weight increments; saved: a tile per value (and the step), sharing the card's width
   let {station, onclick}: {station: string; onclick: () => void} = $props();
   const saved = $derived(Object.entries(store.cfg.setup[station] || {}).filter(([, v]) => v));
-  const step = $derived(stepOf(station) + ' lb');
+  const step = $derived(stepOf(station) + '\u00a0lb');
 </script>
 
 <button class={['row setupRow', saved.length && 'filled']} id="exSetup" {onclick}>
