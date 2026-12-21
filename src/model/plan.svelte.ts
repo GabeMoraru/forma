@@ -133,7 +133,14 @@ export function phase(b: Block, m: number): Phase {
   const firstBuildWeek = EASY_WEEKS + 1;
   return {p: b.len > firstBuildWeek ? Math.min(1, (m - firstBuildWeek) / (b.len - firstBuildWeek)) : 1};
 }
-function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
+/** Where an exercise's last set stands on `RIR_LADDER` at build progress p (0..1). stagger (0..1, one per slot) spreads
+    the exercises' steps over the block, so they don't all step down the same week: a higher stagger steps sooner. Only
+    p = 1 (the last week) reaches the last step. */
+export function rirStepFor(p: number, stagger: number) {
+  const lastStep = RIR_LADDER.length - 1;
+  return p >= 1 ? lastStep : Math.min(lastStep - 1, Math.floor(p * (lastStep - 1) + stagger));
+}
+function setsAndRir(b: Block, m: number, ex: string, extra = 0, stagger = 0) {
   const ph = phase(b, m),
     p = ph.p ?? 0,
     e = EX[ex],
@@ -147,11 +154,10 @@ function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
       ? MIN_SETS_PER_EXERCISE
       : Math.min(MAX_SETS_PER_EXERCISE, extra + (reachedMaxSets ? MAX_SETS_PER_EXERCISE : MIN_SETS_PER_EXERCISE));
   const capped = e.c && FREE_WEIGHT_LOADINGS.includes(e.eq);
-  // the last set walks down the ladder from its second step to its last over the build weeks; earlier sets a step behind
-  const lastStep = RIR_LADDER.length - 1;
+  // the last set walks down the ladder over the build weeks; earlier sets a step behind
   const rir = [...Array(n)].map((_, k) => {
     if (ph.acc) return EASY_WEEK_RIR;
-    const top = 1 + Math.round(p * (lastStep - 1));
+    const top = rirStepFor(p, stagger);
     let v = RIR_LADDER[Math.max(0, top - Math.min(1, n - 1 - k))];
     if (k === 0 && n > 1) v = Math.max(v, FIRST_OF_SEVERAL_SETS_MIN_RIR);
     return capped ? Math.max(v, FREE_WEIGHT_COMPOUND_MIN_RIR) : v;
@@ -193,7 +199,9 @@ function baseSlot(s: Session | PlannedSession, i: number): Slot {
       takesDroppedSet = slots.some(
         (x, j) => !!x.role && !!sl.role && DROPPED_ROLE_SET_GOES_TO[x.role as Role] === sl.role && !exAt(s, j),
       );
-    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +takesDroppedSet));
+    // slots step down the RIR ladder in turn, spread evenly across the workout
+    const stagger = (i + 0.5) / slots.length;
+    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +takesDroppedSet, stagger));
   }
   return perSide ? {...sl, sides: 1, sets: sets * 2, rir: rir.flatMap((v) => [v, v])} : b.gen ? {...sl, sets, rir} : sl;
 }

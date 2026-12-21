@@ -132,7 +132,9 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Effort',
         points: [
-          `RIR starts at ${EASY_WEEK_RIR} and reaches ${RIR_LADDER.at(-1)} near the end of the block.`,
+          `RIR starts at ${EASY_WEEK_RIR}, then holds near ${RIR_LADDER[0]}.`,
+          `Each exercise eases to ${rirLabel(RIR_LADDER.at(-2))} in its own week, so effort climbs a little at a time.`,
+          `${RIR_LADDER.at(-1)} RIR only in the block's last week.`,
           `Free-weight and Smith compounds stop at ${rirLabel(FREE_WEIGHT_COMPOUND_MIN_RIR)}: failure there costs too much fatigue.`,
         ],
       },

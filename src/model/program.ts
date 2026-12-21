@@ -54,8 +54,10 @@ export const SECONDARY_FOCUS_MAX_SETS_FROM = 0.4;
 export const ALL_MUSCLES_MAX_SETS_FROM = 0.75;
 
 /* ---------- RIR (reps in reserve) ---------- */
-/** the RIR steps a block's build weeks walk down, easiest first; the last set of a day reaches the end by the last week */
-export const RIR_LADDER: readonly number[] = [2, 1.5, 1, 0.5, 0];
+/** the RIR steps a block's build weeks walk down, easiest first. Each exercise's last set takes the next step in a
+    week of its own (`rirStepFor`), so the day's average falls a little at a time; every exercise holds the
+    second-to-last step until the block's last week, the only week at the last step. */
+export const RIR_LADDER: readonly number[] = [1, 0.5, 0];
 export const EASY_WEEK_RIR = 2;
 /** with several sets of an exercise, the first stays at least this far from failure */
 export const FIRST_OF_SEVERAL_SETS_MIN_RIR = 1;
