@@ -193,31 +193,47 @@ const check = (ok, name, info = '') => {
   await p.click('#start');
   await p.waitForTimeout(300);
   const tabs = await p.locator('.setTabs button').allTextContents();
+  const head = () =>
+    p.evaluate(() => ({
+      letter: document.querySelector('#exHead .exLetter')?.textContent,
+      name: document.querySelector('#exHead h1')?.textContent,
+      note: document.querySelector('#exHead .ssNote')?.textContent.replace(/\s+/g, ' ').trim(),
+      meta: document.querySelector('#exHead .meta')?.textContent.replace(/\s+/g, ' ').trim(),
+    }));
+  let hd = await head();
   check(
-    (await p.locator('.ssHead .ssEx').count()) === 2 &&
-      !(await p.locator('.exerciseHead').count()) &&
-      tabs.join(' ') === 'A1 B1 A2 B2',
-    'session shows one superset card (no separate exercise header) with A1 B1 A2 B2',
-    tabs.join(' '),
+    !(await p.locator('.ssPick').count()) && hd.letter === 'A' && tabs.join(' ') === 'A1 B1 A2 B2',
+    'session shows the superset’s A with its set tabs A1 B1 A2 B2 (the tabs switch A and B)',
+    JSON.stringify({hd, tabs}),
   );
-  // each half of the pair shows its warm-up count, like a single exercise's header
-  const warmups = await p.evaluate(() => {
+  // the header names the other half, and shows the shown exercise’s sets, muscles and warm-ups (not its rest)
+  const want = await p.evaluate(() => {
     const s = Object.values(T.store.sess).find((x) => x.started && !x.done),
       pair = T.pagesOf(s).find((pg) => pg.length > 1);
-    return pair.map((x, n) => {
-      const sets = T.warmupSets(s, x.i);
-      return {
-        sets,
-        want: T.EX[x.ex].m + (sets ? ` · ${sets} warm-up${sets > 1 ? 's' : ''}` : ''),
-        text: document.querySelector(`.ssEx[data-pick="${n}"] small`).textContent.trim(),
-      };
-    });
+    return pair.map((x) => ({
+      name: T.EX[x.ex].n,
+      short: T.shortName(x.ex),
+      m: T.EX[x.ex].m,
+      warmups: T.warmupSets(s, x.i),
+    }));
   });
+  const headShows = (h, me, other) =>
+    h.name.endsWith(me.name) &&
+    h.note.includes(other.short) &&
+    h.meta.includes(me.m) &&
+    !/rest/.test(h.meta) &&
+    (!me.warmups || h.meta.includes(`${me.warmups} warm-up`));
   check(
-    warmups.some((w) => w.sets > 0) && warmups.every((w) => w.text === w.want),
-    'superset picker shows each exercise’s warm-up count',
-    JSON.stringify(warmups),
+    want.some((w) => w.warmups > 0) && headShows(hd, want[0], want[1]),
+    'the header shows A and names B',
+    JSON.stringify({hd, want}),
   );
+  await p.click('.setTabs [data-set="1"]');
+  await p.waitForTimeout(150);
+  hd = await head();
+  check(hd.letter === 'B' && headShows(hd, want[1], want[0]), 'tab B1 shows B and names A', JSON.stringify(hd));
+  await p.click('.setTabs [data-set="0"]');
+  await p.waitForTimeout(150);
   const logSet = async () => {
     await p.fill('#L', '100');
     await p.fill('#R', '5');
@@ -228,7 +244,7 @@ const check = (ok, name, info = '') => {
   await logSet();
   let st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,
-    ex: document.querySelector('.ssEx[aria-pressed=true] .ssMus b').textContent,
+    ex: document.querySelector('#exHead .exLetter').textContent,
     rest: document.getElementById('rest')?.textContent,
   }));
   check(
@@ -256,22 +272,26 @@ const check = (ok, name, info = '') => {
   );
   const count = await p.locator('#list').textContent();
   check(/^1\/\d+ exercises$/.test(count.trim()), 'footer counts exercises', count);
-  await p.click('[data-pick="1"]');
+  await p.click('.setTabs [data-set="3"]');
   await p.waitForTimeout(150);
   check(
     (await p.locator('.setTabs [aria-pressed=true]').textContent()) === 'B2' &&
+      (await p.locator('#exHead .exLetter').textContent()) === 'B' &&
       /^2\//.test((await p.locator('#list').textContent()).trim()),
-    'tapping B jumps to its next set',
+    'tab B2 shows B',
   );
-  // 320 and 390 wide: the card and the session header fit, nothing clipped
-  for (const width of [320, 390]) {
-    const q = await b.newPage({viewport: {width, height: 700}});
+  // iPhone SE and 390 wide: the card and the session header fit, nothing clipped, and Log set shows without scrolling
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ]) {
+    const q = await b.newPage({viewport: {width, height}});
     await q.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
     await q.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
     await open(q, {settleMs: 300});
     const clipped = () =>
       q.evaluate(() =>
-        [...document.querySelectorAll('.ssCard,.ssCard *,.ssHead,.ssHead *')]
+        [...document.querySelectorAll('.ssCard,.ssCard *,#exHead,#exHead *')]
           .filter(
             (el) =>
               (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible') ||
@@ -286,6 +306,8 @@ const check = (ok, name, info = '') => {
     await q.waitForTimeout(300);
     c = await clipped();
     check(!c.length, `session superset header fits at ${width}px`, c.join(', '));
+    const logBottom = await q.evaluate(() => document.getElementById('log').getBoundingClientRect().bottom);
+    check(logBottom <= height, `Log set shows without scrolling at ${width}×${height}`, String(logBottom));
     await q.close();
   }
   check(!errors.length, 'no page errors', errors.join('\n'));
