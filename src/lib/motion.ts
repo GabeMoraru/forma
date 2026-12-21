@@ -57,7 +57,7 @@ export const REDUCED_FADE_MS = 150;
 export function animate(
   element: Element | null | undefined,
   frames: Keyframe[],
-  options: number | KeyframeAnimationOptions = 300,
+  options: number | KeyframeAnimationOptions = 340,
 ): Animation | undefined {
   if (reducedMotion.matches || !element) return undefined;
   const timing = typeof options === 'number' ? {duration: options, easing: EASE.out} : {easing: EASE.out, ...options};
@@ -68,7 +68,7 @@ export function animate(
 export function arrive(
   element: Element | null | undefined,
   frames: Keyframe[],
-  options: number | KeyframeAnimationOptions = 300,
+  options: number | KeyframeAnimationOptions = 340,
 ): Animation | undefined {
   if (!element) return undefined;
   if (reducedMotion.matches)
@@ -83,7 +83,7 @@ export function arrive(
 export function glide(
   elements: Iterable<Element>,
   change: () => void,
-  options: number | KeyframeAnimationOptions = 300,
+  options: number | KeyframeAnimationOptions = 360,
 ) {
   const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
   change();
@@ -123,3 +123,11 @@ export function viewTransition(direction: 'push' | 'pop', update: () => void): V
 }
 /** true while a View Transition changes the screen (WAAPI screen slides stand down) */
 export const viewTransitionRunning = () => 'nav' in document.documentElement.dataset;
+
+const moving = (element: Element | null) => !!element?.getAnimations().some((a) => a.playState === 'running');
+/**
+ * true while the screen changes or a sheet slides (#v, #panel): canvases drawn on the main thread (exercise demos,
+ * the hero) hold still meanwhile, so the motion gets every frame on a phone.
+ */
+export const screenOrSheetMoving = () =>
+  viewTransitionRunning() || moving(document.getElementById('panel')) || moving(document.getElementById('v'));

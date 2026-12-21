@@ -90,7 +90,7 @@
         {opacity: 0.4, transform: `translateX(${direction * 24}px)`},
         {opacity: 1, transform: 'none'},
       ],
-      300,
+      360,
     );
   });
 
@@ -111,7 +111,7 @@
           {opacity: 0, transform: 'translateY(-10px)'},
           {opacity: 1, transform: 'none'},
         ],
-        320,
+        380,
       );
   });
 
@@ -120,7 +120,7 @@
   $effect(() => {
     const shown = !headerHidden && !tabsHidden;
     if (shown && barShown === false && tabBar && getComputedStyle(tabBar).position === 'fixed')
-      animate(tabBar, [{transform: 'translateY(100%)'}, {transform: 'none'}], 340);
+      animate(tabBar, [{transform: 'translateY(100%)'}, {transform: 'none'}], 420);
     barShown = shown;
   });
 </script>
