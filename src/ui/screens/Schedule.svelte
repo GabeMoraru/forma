@@ -7,7 +7,7 @@
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import Timeline from '../parts/Timeline.svelte';
   import UsualWeek from '../parts/UsualWeek.svelte';
-  import {canAddToHomeScreen, offerHomeScreen, openHomeScreenGuide} from '../sheets/index.ts';
+  import {canAddToHomeScreen, openHomeScreenGuide} from '../sheets/index.ts';
 
   const entries = $derived(timeline());
   // always: in Safari it is the way to add Forma; anywhere else (the Home Screen app, a desktop) the demo watched again
@@ -23,15 +23,7 @@
 <div class="calendarLayout">
   {#if store.cfg.onboarding}<UsualWeek /><Calendar />{:else}<Calendar /><UsualWeek />{/if}
 </div>
-<button
-  class="primary"
-  id="viewPlan"
-  onclick={() => {
-    // the last onboarding step: in Safari, show how to add Forma to the Home Screen (it opens over Today)
-    if (store.cfg.onboarding) offerHomeScreen();
-    goTo('today');
-  }}
->
+<button class="primary" id="viewPlan" onclick={() => goTo('today')}>
   {store.cfg.onboarding ? 'Start my plan' : 'View workout'}
   <Icon name="arrow" />
 </button>
@@ -39,7 +31,7 @@
   <div class="heading"><h2>Training plan</h2></div>
   <Timeline {entries} />
 </section>
-<!-- the Home Screen guide from the end of onboarding, again -->
+<!-- the Home Screen guide from the first launch, again -->
 {#if !store.cfg.onboarding}
   <div class="surface homeScreenOffer">
     <button class="row" id="homeScreenGuide" onclick={openHomeScreenGuide}>

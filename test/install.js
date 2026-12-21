@@ -1,7 +1,7 @@
-// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it ends onboarding, plays every step and fits
-// small phones (the touch dot presses each tap only once it is on it), pauses like the exercise demos, and opens again
-// from Schedule; opened from the Home Screen, or on other browsers, it never offers itself, but Schedule still plays it
-// again on request.
+// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it opens on a new user's first screen, before
+// sign-in or setup, plays every step and fits small phones (the touch dot presses each tap only once it is on it), pauses
+// like the exercise demos, is not offered again at the end of onboarding, and opens again from Schedule; opened from the
+// Home Screen, or on other browsers, it never offers itself, but Schedule still plays it again on request.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -37,16 +37,20 @@ async function finishOnboarding(p) {
         const errors = [];
         p.on('pageerror', (e) => errors.push(e.message));
         await open(p);
-        await finishOnboarding(p);
         const guide = p.locator('dialog .a2hsScreen');
-        assert.equal(await p.evaluate(() => T.ui.view), 'today', 'onboarding ends on Today');
         // Schedule offers the guide again, everywhere
         const reopenRow = async () => {
           await p.locator('[data-view=week]').tap();
           return p.locator('#homeScreenGuide').count();
         };
+        const onboardThen = async () => {
+          await finishOnboarding(p);
+          assert.equal(await p.evaluate(() => T.ui.view), 'today', 'onboarding ends on Today');
+          assert.equal(await guide.count(), 0, 'onboarding ends without the guide');
+        };
         if (!userAgent || homeScreen) {
           assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
+          await onboardThen();
           assert.equal(await reopenRow(), 1, 'Schedule offers the guide outside iPhone Safari too');
           assert.equal(
             (await p.locator('#homeScreenGuide .name').innerText()).split('\n')[0].trim(),
@@ -57,6 +61,8 @@ async function finishOnboarding(p) {
           assert.deepEqual(errors, []);
           return;
         }
+        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('a new user in Safari starts with the guide'));
+        assert.equal(await p.locator('#go').count(), 1, 'the guide opens over the first screen');
         // every scene plays: the touch dot presses the element each tap names only once it is on it, and is gone on the
         // Home Screen.
         // Once it has landed, the page's clock skips the rest of the scene.
@@ -113,6 +119,7 @@ async function finishOnboarding(p) {
         await p.waitForFunction((was) => document.querySelector('.a2hsScreen').dataset.step !== was, held);
         await p.locator('#a2hsDone').tap();
         await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
+        await onboardThen();
         assert.equal(await reopenRow(), 1, 'Schedule offers the guide again');
         await p.locator('#homeScreenGuide').tap();
         await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row opens the guide'));

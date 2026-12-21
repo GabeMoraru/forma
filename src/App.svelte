@@ -22,7 +22,7 @@
   import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {openFriends, openGuide} from './ui/sheets/index.ts';
+  import {offerHomeScreen, openFriends, openGuide} from './ui/sheets/index.ts';
 
   keepWeeksSettled();
   watchFriends(() => openFriends());
@@ -36,6 +36,14 @@
   const screen = $derived(authState.signedOut ? 'signin' : !store.cfg.gyms ? 'welcome' : ui.view);
   const headerHidden = $derived(screen === 'sess' || screen === 'signin' || screen === 'welcome');
   const tabsHidden = $derived(!!store.cfg.onboarding);
+
+  // a new user in Safari sees how to add Forma to the Home Screen before anything else: that app keeps its own data
+  let homeScreenOffered = false;
+  $effect(() => {
+    if (homeScreenOffered || (screen !== 'signin' && screen !== 'welcome')) return;
+    homeScreenOffered = true;
+    untrack(offerHomeScreen);
+  });
 
   // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw;
   // a screen that opens under a sheet (finishing a workout) holds them until the sheet closes
