@@ -1,0 +1,251 @@
+---
+name: Forma
+description: A near-black training studio on an iPhone, lit by one violet stage light.
+colors:
+  night: '#0d0d15'
+  surface: '#191922'
+  surface-deep: '#101017'
+  raised: '#292938'
+  line: '#333343'
+  text: '#f7f6fc'
+  muted: '#b3b2c6'
+  stage-violet: '#beaaff'
+  on-violet: '#1c1233'
+  focus: '#dacfff'
+  mint: '#85efd1'
+  danger: '#ffb4a8'
+  warn: '#ffd08c'
+  muscle-orange: '#ff6749'
+typography:
+  display:
+    fontFamily: 'Unbounded, sans-serif'
+    fontSize: 'clamp(1.75rem, 3.4vw, 2.5rem)'
+    fontWeight: 650
+    lineHeight: 1.12
+    letterSpacing: '-0.024em'
+  numeral:
+    fontFamily: 'Unbounded, sans-serif'
+    fontSize: 'clamp(1.625rem, 7.5vw, 2rem)'
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: '-0.04em'
+  headline:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '1.4375rem'
+    fontWeight: 800
+    lineHeight: 1.14
+    letterSpacing: '-0.04em'
+  title:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '1.1875rem'
+    fontWeight: 530
+    lineHeight: 1.3
+    letterSpacing: '-0.018em'
+  button:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '1.0625rem'
+    fontWeight: 800
+    letterSpacing: '-0.01em'
+  body:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '1rem'
+    fontWeight: 400
+    lineHeight: 1.4
+    fontFeature: 'tnum'
+  body-compact:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '0.9375rem'
+    fontWeight: 600
+  note:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '0.875rem'
+    fontWeight: 500
+    lineHeight: 1.54
+  label:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '0.8125rem'
+    fontWeight: 650
+    letterSpacing: '0.01em'
+  micro:
+    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontSize: '0.75rem'
+    fontWeight: 620
+rounded:
+  tiny: '4px'
+  small: '8px'
+  chip: '10px'
+  field: '12px'
+  key: '13px'
+  button: '14px'
+  tile: '16px'
+  card: '18px'
+  sheet: '28px'
+  pill: '999px'
+  round: '50%'
+spacing:
+  tight: '5px'
+  gap: '12px'
+  card: '16px'
+  sheet: '22px'
+components:
+  button-primary:
+    backgroundColor: '{colors.stage-violet}'
+    textColor: '{colors.on-violet}'
+    typography: '{typography.button}'
+    rounded: '{rounded.button}'
+    height: '56px'
+  button-text:
+    textColor: '{colors.stage-violet}'
+    typography: '{typography.note}'
+    height: '44px'
+  button-round:
+    backgroundColor: '{colors.raised}'
+    rounded: '{rounded.round}'
+    size: '44px'
+  surface:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.text}'
+    rounded: '{rounded.card}'
+  stepper:
+    backgroundColor: '{colors.surface-deep}'
+    textColor: '{colors.text}'
+    typography: '{typography.numeral}'
+    rounded: '{rounded.card}'
+    padding: '9px 5px 5px'
+  choice:
+    backgroundColor: '{colors.raised}'
+    textColor: '{colors.text}'
+    typography: '{typography.body-compact}'
+    rounded: '{rounded.button}'
+    height: '46px'
+  rest-bar:
+    backgroundColor: '{colors.surface-deep}'
+    textColor: '{colors.text}'
+    rounded: '{rounded.card}'
+    padding: '8px 8px 8px 10px'
+  sheet:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.text}'
+    rounded: '{rounded.sheet}'
+    padding: '22px'
+---
+
+# Design System: Forma
+
+## Overview
+
+**Creative North Star: "The Night Studio"**
+
+A dark training studio with one violet stage light. The light falls on what matters now: today's workout card, the 3D athlete showing the movement, the button that logs the set. Everything else rests in near-black layers and muted lavender-gray, so a phone held between sets answers at a glance.
+
+The numbers are the interface. Weight, reps and rest time are the largest things in a workout; labels stay small and controls stay where the thumb is.
+
+**Key Characteristics:**
+
+- Always dark: near-black ground, three close tonal layers above it.
+- One accent, violet, for the action and the current thing; mint only for targets and logged work.
+- Wide Unbounded for titles and numerals, Manrope for everything read.
+- A 3D dumbbell and athlete carry the imagery; no photos or stock art.
+- iPhone portrait first, from 320×568, Home Screen app, safe areas honored.
+
+## Colors
+
+Near-black violet-tinted neutrals, one violet light, and mint as the sign of work done.
+
+### Primary
+
+- **Stage Violet** (#beaaff): the main action, current tab, current pill, text buttons, caret and selection. Text on it is **On Violet** (#1c1233). Lighter **Focus** (#dacfff) is the focus ring.
+
+### Secondary
+
+- **Mint** (#85efd1): the prescribed target, logged sets, finished rest and the finish screen.
+
+### Tertiary
+
+- **Danger** (#ffb4a8): a rep past failure, destructive actions and errors. **Warn** (#ffd08c): a gap in the gym's equipment, a streak, and assisting muscles in the form key.
+- **Muscle Orange** (#ff6749): the muscle an exercise trains, on the 3D athlete and its key.
+
+### Neutral
+
+- **Night** (#0d0d15): the page. **Surface** (#191922): cards and sheets. **Surface Deep** (#101017): wells inside a card (steppers, rest bar). **Raised** (#292938): choices and quiet buttons. **Line** (#333343): hairlines.
+- **Text** (#f7f6fc) and **Muted** (#b3b2c6): what is read first, and everything beside it.
+
+### Named Rules
+
+**The One Light Rule.** Violet marks the action or the current thing. The violet gradient is for the main action and today's card; a pick inside a group is flat violet.
+
+**The Mint Is Earned Rule.** Mint means a target or work already done; never decoration.
+
+**The Muscle Rule.** Orange belongs to the trained muscle and nothing else.
+
+## Typography
+
+**Display Font:** Unbounded. **Body Font:** Manrope, then the system font. Both are self-hosted; digits are tabular everywhere.
+
+### Hierarchy
+
+- **Display** (650, 28px on a phone): screen titles and the workout's name.
+- **Numeral** (600, 26 to 32px): weight, reps, rest countdown, finish stats.
+- **Headline** (800, 23px): the exercise in a workout. **Title** (530, 19px): sheet titles.
+- **Body** (16px), **Body Compact** (15px): rows and choices. **Note** (14px, muted): explanations.
+- **Label** (650, 13px, muted): field labels and tabs. **Micro** (12px): row details and tags.
+
+**The Arm's Length Rule.** A number read between sets is set in Unbounded; a sentence never is.
+
+## Layout
+
+One column, at most 590px wide on a phone, with side padding `clamp(14px, 4.5vw, 26px)`. Cards stack with 12 to 16px between parts. The tab bar is fixed at the bottom; in a workout it gives way to the exercise bar, and controls dock in thumb reach. Targets are 44px or larger. Screen-tall boxes use `var(--screen)`. Tight cases are handled at `max-width: 370px` and `max-height: 740px`.
+
+## Elevation & Depth
+
+Depth comes from tone first: night, surface, raised, with wells cut back to surface-deep.
+
+- **Card** (`--elev-1`: `inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c`): a lit top edge and a soft short shadow.
+- **Hero** (`--elev-hero`: `0 28px 60px -24px #7b5cf0aa`): the stage light spilling under today's card.
+- **Sheet**: the card shadow plus `0 24px 72px #0007`, over a `#05050ccc` scrim.
+
+**The One Glow Rule.** Colored light is for the hero, the current pill and a finished rest. Other surfaces cast plain dark shadows.
+
+## Shapes
+
+Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px, tiles 16px, buttons and choices 14px, keys inside a well 13px. Tags use 8 to 10px. Icon buttons are 44px circles; counters and progress are pills. Hairlines are 1px and usually inset.
+
+## Components
+
+**Primary button.** The light itself: a violet gradient (`linear-gradient(110deg, #dfd6ff, #bca5ff 85%)`), dark 800-weight label, 56px tall, 14px corners, full width. Pressed scales to 0.955; disabled is 0.4 opacity (Log set 0.75, since its label says when it unlocks); focus is a 3px ring.
+
+**Text button.** Violet label, no box, 44px target.
+
+**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
+
+**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring.
+
+**Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; past failure is danger.
+
+**Rest bar.** A deep well with a mint ring that drains, a large countdown and Skip; when rest ends it glows mint.
+
+**Set track.** One 5px pill per exercise: raised, violet with a glow when open, mint when done.
+
+**Rows.** Thumbnail, bold name, muted detail and a chevron, divided by hairlines; a superset gets its own outlined card.
+
+**Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
+
+**Sheet.** Surface panel rising from the bottom on `--ease-sheet`, dragged down to close.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.
+- **Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.
+- **Do** honor reduced motion: no movement, opacity fades of 150ms or less.
+- **Do** read colors from the variables in `src/styles/app.css`.
+- **Do** show pressed states with `:active`.
+
+### Don't:
+
+- **Don't** add hover styles or a light theme.
+- **Don't** use mint, orange or danger as decoration.
+- **Don't** set sentences in Unbounded.
+- **Don't** put a second violet gradient button on a screen.
+- **Don't** animate layout or filters on a canvas; move things with transform and opacity.

@@ -4,6 +4,8 @@ Svelte 5 (runes) + strict TS + Vite.
 
 **Audience: iPhone users only**, running the site from its Safari "Add to Home Screen" icon (standalone, no browser chrome). Design, test and fix for that first (320×568 and 390×844; `mobile.js`): fit and read well on a small touch screen, and keep load, taps and animation fast on a phone CPU/GPU and battery (small bundle, no layout thrash, lazy-load heavy code). Desktop still works but is out of scope: never trade iPhone quality for it.
 
+Product and look: `PRODUCT.md`, `DESIGN.md` (a map; detail in `.impeccable/design-full.md`). Changing a token or a component's look: update them and `.impeccable/design.json` in the same change.
+
 Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both). Keep UI text short. Changing a path, name or rule documented here, in `src/model/CLAUDE.md` or README: fix the doc in the same change (`test/docs.js` fails on names that no longer exist). Delete lines the code now shows.
 
 Saved field names (`g`, `n`, `s`, `blk`, `ex`, …) are short and a data contract: never rename them; new identifiers get verbose, self-explaining names.
