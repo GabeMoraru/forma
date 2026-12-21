@@ -29,7 +29,7 @@
           {scale: 0.92, opacity: 0.6},
           {scale: 1, opacity: 1},
         ],
-        {duration: 280, easing: EASE.spring},
+        {duration: 340, easing: EASE.spring},
       );
     lastSerial = serial;
     lastShown = shown;

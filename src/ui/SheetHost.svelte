@@ -79,8 +79,8 @@
       animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], fade);
       return;
     }
-    dialog.animate([from, {transform: 'none', opacity: 1}], {duration: 320, easing: EASE.sheet});
-    animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], {duration: 200});
+    dialog.animate([from, {transform: 'none', opacity: 1}], {duration: 400, easing: EASE.sheet});
+    animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], {duration: 240});
   }
   function finishClose() {
     if (sheet.open) return;

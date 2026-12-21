@@ -41,8 +41,8 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --curve: var(--ease-out);
   --dur-fast: 0.18s;
-  --dur-base: 0.28s;
-  --dur-slow: 0.6s;
+  --dur-base: 0.32s;
+  --dur-slow: 0.7s;
   /* type */
   --t-display: clamp(1.75rem, 3.4vw, 2.5rem);
   --t-title: 1.1875rem;
@@ -988,7 +988,7 @@ dialog {
 dialog::backdrop {
   background: var(--scrim);
   opacity: calc(1 - var(--drag, 0));
-  animation: fade 0.3s var(--ease-out);
+  animation: fade 0.36s var(--ease-out);
 }
 dialog.closing {
   pointer-events: none;
@@ -1028,7 +1028,7 @@ html[data-nav] .logger {
   view-transition-name: workout-card;
 }
 ::view-transition-group(*) {
-  animation-duration: 0.38s;
+  animation-duration: 0.46s;
   animation-timing-function: var(--ease-out);
 }
 /* the title rides above the card it leaves or lands in */
@@ -1046,10 +1046,10 @@ html[data-nav] .logger {
   mix-blend-mode: plus-lighter;
 }
 ::view-transition-old(workout-card) {
-  animation: navFade 0.2s linear 0.03s reverse both;
+  animation: navFade 0.24s linear 0.03s reverse both;
 }
 ::view-transition-new(workout-card) {
-  animation: navFade 0.2s linear 0.03s both;
+  animation: navFade 0.24s linear 0.03s both;
 }
 @keyframes navFade {
   from {
@@ -1061,7 +1061,7 @@ html[data-nav] .logger {
   animation: navOut 0.14s linear both;
 }
 ::view-transition-new(screen) {
-  animation: navIn 0.36s var(--ease-out) 0.05s both;
+  animation: navIn 0.44s var(--ease-out) 0.05s both;
 }
 @keyframes navIn {
   from {
@@ -2169,7 +2169,7 @@ h2.fieldLabel {
     margin: auto auto 0;
     max-width: 590px;
     border-radius: 26px 26px 0 0;
-    animation: sheetUp 0.38s var(--ease-sheet);
+    animation: sheetUp 0.46s var(--ease-sheet);
     /* the surface continues below the edge, so a spring past rest or a pull up shows no gap */
     box-shadow:
       var(--elev-1),
