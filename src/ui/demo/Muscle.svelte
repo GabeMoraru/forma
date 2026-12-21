@@ -2,14 +2,14 @@
 <script lang="ts">
   let {group, delt}: {group: string; delt?: string} = $props();
 
-  const lower = $derived(['calves', 'quads', 'hams', 'adductors'].includes(group));
-  const back = $derived(delt === 'rear' || ['traps', 'back', 'hams', 'calves', 'triceps'].includes(group));
+  const lower = $derived(['calves', 'quads', 'hams', 'adductors', 'glutes'].includes(group));
+  const back = $derived(delt === 'rear' || ['traps', 'back', 'hams', 'calves', 'triceps', 'glutes'].includes(group));
   const shoulder = $derived(delt ? 'delt-' + delt : null);
   /** [zone, path]; the zone lights up when it is the target group or delt head. */
   const shapes = $derived.by((): [string, string][] => {
     if (lower)
       return [
-        ['', 'M15 0H32V19L24 30 13 17Z'],
+        [back ? 'glutes' : '', 'M15 0H32V19L24 30 13 17Z'],
         [back ? 'hams' : 'quads', 'M13 13Q25 18 26 32L23 45 17 42Q10 26 13 13Z'],
         ['adductors', 'M22 17L32 21 25 40Q27 30 22 17Z'],
         ['', 'M17 42L23 44 24 51 16 50Z'],

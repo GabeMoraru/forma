@@ -9,7 +9,7 @@
   import {plural} from '../../lib/format.ts';
   import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
   import {passedOverTemplates, plan} from '../../model/schedule.svelte.ts';
-  import {countSets, slotsOf} from '../../model/select.svelte.ts';
+  import {countLoggedSets, countSets, slotsOf} from '../../model/select.svelte.ts';
   import {
     gymFor,
     gymName,
@@ -44,7 +44,8 @@
   const early = $derived(!live && !isToday);
   const doneToday = $derived(!live && trainedOn(today()));
   const upcoming = $derived(planned.slice(1));
-  const slotCount = $derived(session ? slotsOf(session).length : 0);
+  // the workout's size leaves out its optional exercises: the list below sets them apart
+  const slotCount = $derived(session ? slotsOf(session).filter((x) => !x.sl.optional).length : 0);
   const allSets = $derived(session ? countSets(session) : 0);
   const block = $derived(session ? blockOf(session) : null);
   // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
@@ -169,7 +170,7 @@
         {/if}
         <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
           {plural(slotCount, 'exercise')} <i></i>
-          {live ? totalLogged(live) + '/' : ''}{plural(allSets, 'set')}
+          {live ? countLoggedSets(live) + '/' : ''}{plural(allSets, 'set')}
         </div>
       </div>
       {#if noExercises && !early}

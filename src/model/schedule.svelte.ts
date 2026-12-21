@@ -4,7 +4,7 @@ import {add, dow, monday} from '../lib/dates.ts';
 import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK, ORDER} from './program.ts';
 import {blockEnd, blocks, microNo, preview, timeline} from './plan.svelte.ts';
 import {isDeadDay} from './points.svelte.ts';
-import {slotsOf} from './select.svelte.ts';
+import {countSets} from './select.svelte.ts';
 import {dayMode, doneList, gymFor, isLiftDay, liveSession, nextTpl, store} from './store.svelte.ts';
 import type {DateKey, PlannedSession, Session, TemplateId} from './types.ts';
 
@@ -121,7 +121,7 @@ function trainableTpl(
     const candidate = ORDER[(ORDER.indexOf(t) + step) % ORDER.length],
       session = preview({tpl: candidate, date, gym}, k),
       cacheKey = session.blk + '|' + gym + '|' + candidate;
-    if (!hasExercisesCache.has(cacheKey)) hasExercisesCache.set(cacheKey, slotsOf(session).length > 0);
+    if (!hasExercisesCache.has(cacheKey)) hasExercisesCache.set(cacheKey, countSets(session) > 0);
     if (hasExercisesCache.get(cacheKey)) return candidate;
   }
   return t;

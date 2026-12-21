@@ -1,6 +1,7 @@
 /* The original user's carry-over from before the app planned blocks: their two gyms and usual week (also the migration
    for data saved before gyms were editable, norm()), the Meso 4 block they were in, its sessions done before the app
    and their starting loads. Read only for `cfg.legacy` saves. */
+import {VAR} from './program.ts';
 import type {Block, DayMode, Gym, Session, Slot, Templates} from './types.ts';
 
 // the first user's two gyms (also the migration for data saved before gyms were editable)
@@ -52,7 +53,7 @@ const S = (ex: Slot['ex'], sets: number, rir: number[], o: {sides?: 1; ask?: 1; 
   sup: o.sup,
 });
 /** Meso 4's workouts. Frozen: session logs key their sets by slot index ("UA:3"), so never reorder, insert or remove
-    slots. Rep ranges come from the exercise (slotAt), whatever older saves stored. */
+    slots (a new one goes at the end). Rep ranges come from the exercise (slotAt), whatever older saves stored. */
 export const TPL: Templates = {
   UA: {
     name: 'Upper A',
@@ -82,6 +83,7 @@ export const TPL: Templates = {
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
       S('neck', 2, [1, 1]),
+      S([...VAR.hipThrust], 1, [1]),
     ],
   },
   UB: {
@@ -112,6 +114,7 @@ export const TPL: Templates = {
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
       S('neck', 2, [1, 1]),
+      S([...VAR.hipThrust], 1, [1]),
     ],
   },
 };

@@ -19,6 +19,7 @@ import {
   LONG_REST_SECONDS,
   MAX_SETS_PER_EXERCISE,
   MIN_SETS_PER_EXERCISE,
+  OPTIONAL_MUSCLES,
   REP_RANGE_DEFAULT,
   repRangeOf,
   REST_SECONDS,
@@ -177,7 +178,12 @@ export function slotAt(s: Session | PlannedSession, i: number): PrescribedSlot {
   const ex = exAt(s, i),
     known = ex ? EX[ex] : undefined;
   // a slot with no exercise at this gym is never shown; it still gets a range so every prescribed slot has one
-  return {...sl, rest: restAfter(ex, sl.sides), range: known ? repRangeOf(known.g) : (sl.range ?? REP_RANGE_DEFAULT)};
+  return {
+    ...sl,
+    rest: restAfter(ex, sl.sides),
+    range: known ? repRangeOf(known.g) : (sl.range ?? REP_RANGE_DEFAULT),
+    optional: !!known && OPTIONAL_MUSCLES.includes(known.g),
+  };
 }
 /** A planned workout, or one started since unilateral sets count per side. Older workouts keep the one set a side
     they were logged with. */
@@ -199,8 +205,10 @@ function baseSlot(s: Session | PlannedSession, i: number): Slot {
       takesDroppedSet = slots.some(
         (x, j) => !!x.role && !!sl.role && DROPPED_ROLE_SET_GOES_TO[x.role as Role] === sl.role && !exAt(s, j),
       );
-    // slots step down the RIR ladder in turn, spread evenly across the workout
-    const stagger = (i + 0.5) / slots.length;
+    // slots step down the RIR ladder in turn, spread evenly across the workout (one added after the block started
+    // steps with the last, so the others keep their weeks)
+    const staggered = slots.filter((x) => !x.addedMidBlock).length,
+      stagger = (Math.min(i, staggered - 1) + 0.5) / staggered;
     ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +takesDroppedSet, stagger));
   }
   return perSide ? {...sl, sides: 1, sets: sets * 2, rir: rir.flatMap((v) => [v, v])} : b.gen ? {...sl, sets, rir} : sl;

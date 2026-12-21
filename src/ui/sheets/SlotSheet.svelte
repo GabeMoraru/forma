@@ -55,6 +55,8 @@
     {#key current}<SlotDetail {session} index={current} onsetup={setup} />{/key}
   </div>
 {:else}
-  <p class="note">{EX[page[0].ex].m} · {gymName(session.gym)} · {note} rest</p>
+  <p class="note">
+    {page[0].sl.optional ? 'Optional · ' : ''}{EX[page[0].ex].m} · {gymName(session.gym)} · {note} rest
+  </p>
   <SlotDetail {session} {index} onsetup={setup} />
 {/if}

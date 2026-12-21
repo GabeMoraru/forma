@@ -15,6 +15,7 @@ import {
   MAX_TRAINING_DAYS_IN_A_ROW,
   MAX_TRAINING_DAYS_PER_WEEK,
   MIN_SETS_PER_EXERCISE,
+  OPTIONAL_MUSCLES,
   ORDER,
   REP_BRIDGE,
   REP_RANGE_BY_MUSCLE,
@@ -143,6 +144,14 @@ export const GUIDE: GuideSection[] = [
         points: [
           'They change between blocks, so different muscle regions get worked.',
           'They stay the same within a block, so each week compares with the last.',
+        ],
+      },
+      {
+        heading: 'Optional exercises',
+        points: [
+          `${musclesList(OPTIONAL_MUSCLES)}: other lifts already work them, so direct work is up to you.`,
+          'They come last. Finish without them and the workout still counts in full.',
+          'Sets you do earn XP and progress like any other.',
         ],
       },
     ],
@@ -428,7 +437,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'Earn XP',
         points: [
           `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest. Left and right make one set.`,
-          `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged.`,
+          `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged (optional ones aside).`,
           `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
         ],
       },

@@ -42,6 +42,7 @@ export const EQ = [
       curlLying: 'Lying leg curl',
       curlSeated: 'Seated leg curl',
       adduct: 'Adductor',
+      hipThrust: 'Hip thrust machine',
     },
   ],
 ] as const satisfies readonly (readonly [string, Readonly<Record<string, string>>])[];
@@ -234,6 +235,16 @@ export const EXERCISES = {
     tempo: '4100',
     q: ['legpress'],
   },
+  hipThrustM: {g: 'glutes', n: 'Machine hip thrust', eq: 'plate', m: 'Glutes', tempo: '3000', q: ['hipThrust']},
+  smithHipThrust: {
+    g: 'glutes',
+    n: 'Smith machine hip thrust',
+    eq: 'smith',
+    m: 'Glutes',
+    tempo: '3000',
+    q: ['smith', FLAT],
+  },
+  dbHipThrust: {g: 'glutes', n: 'DB hip thrust', eq: 'db', m: 'Glutes', tempo: '3000', q: ['db', FLAT]},
   adduct: {g: 'adductors', n: 'Seated adduction machine', eq: 'stack', m: 'Adductors', tempo: '4100', q: ['adduct']},
   legpressM: {c: 1, g: 'quads', n: 'Machine leg press', eq: 'plate', m: 'Quads', tempo: '3000', q: ['legpress']},
   crunchM: {g: 'abs', n: 'Machine crunch', eq: 'stack', m: 'Abs', tempo: '2000', q: ['crunch']},
@@ -471,6 +482,7 @@ export const EQUIPMENT_DEMO_EXERCISE: Readonly<Record<string, ExerciseId>> = {
   curlLying: 'curlL',
   curlSeated: 'curlS',
   adduct: 'adduct',
+  hipThrust: 'hipThrustM',
 } satisfies Record<EquipmentId, ExerciseId>;
 
 // default load step in lb, by loading type
@@ -487,6 +499,7 @@ export const MUSC: Record<MuscleGroup, string> = {
   hams: 'Hamstrings',
   calves: 'Calves',
   adductors: 'Adductors',
+  glutes: 'Glutes',
   abs: 'Abs',
   neck: 'Neck',
 };

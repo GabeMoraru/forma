@@ -16,7 +16,16 @@
   import {logKey, stationKey} from '../../model/keys.ts';
   import {workoutName} from '../../model/plan.svelte.ts';
   import {POINTS} from '../../model/points.svelte.ts';
-  import {countSets, exHistory, pagesOf, prescribe, setSeq, stepOf, warmupSets} from '../../model/select.svelte.ts';
+  import {
+    countLoggedSets,
+    countSets,
+    exHistory,
+    pagesOf,
+    prescribe,
+    setSeq,
+    stepOf,
+    warmupSets,
+  } from '../../model/select.svelte.ts';
   import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
   import {loggedSets, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Session, SlotView} from '../../model/types.ts';
@@ -387,10 +396,12 @@
   {@const restHere = !!rest && rest.page === pageIndex}
   {@const gated = resting && restHere && !done}
   {@const restLeft = rest?.ends_at && !rest.finished ? Math.max(0, rest.ends_at - now) : 0}
-  {@const count = totalLogged(s)}
+  {@const count = countLoggedSets(s)}
   {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
-  {@const all = count === total}
+  <!-- every set the workout asks for is in; optional exercises may still wait -->
+  {@const mainDone = count >= total}
+  {@const ends = mainDone && (last || !pages.some((q) => pageHasSetsLeft(s, q)))}
   {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
 
   <header class="sbar">
@@ -409,11 +420,12 @@
         <span id="dayName" transition:fade={{duration: 150}}>{workoutName(s)}</span>
       {/if}
     </span><button
-      class="text"
+      class={['text', mainDone && 'ready']}
       id="finish"
+      use:pulse={mainDone}
       onclick={() => {
-        if (!count) return toast('Log a set before finishing');
-        if (all) return finishWorkout(s);
+        if (!totalLogged(s)) return toast('Log a set before finishing');
+        if (mainDone) return finishWorkout(s);
         openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finishWorkout(s)});
       }}
     >
@@ -425,7 +437,9 @@
       {@const a = pageLogged(q)}
       {@const z = q.reduce((t, x) => t + x.sl.sets, 0)}
       <!-- a screen's pill: mint once its sets are all in; the open one glows -->
-      <i data-page={n} class={[n === pageIndex && 'on', a >= z && 'ok']}><span></span></i>
+      <i data-page={n} class={[n === pageIndex && 'on', a >= z && 'ok', q[0].sl.optional && 'optional']}>
+        <span></span>
+      </i>
     {/each}
   </div>
   <article
@@ -476,6 +490,13 @@
           <p class="ssNote">
             <Icon name="link" size={14} /><b>Superset</b><span>
               with <ShortName ex={pg[1 - ei].ex} /> <span class="nw">· no rest between</span>
+            </span>
+          </p>
+        {:else if sl.optional}
+          <p class="ssNote" id="optionalNote">
+            <b>Optional</b>
+            <span>
+              {mainDone ? 'Main work done. Finish any time.' : 'Extra work. Skip it any time.'}
             </span>
           </p>
         {/if}
@@ -628,9 +649,9 @@
       <button
         id="next"
         onclick={() =>
-          all ? finishWorkout(s) : move(last ? pages.findIndex((q) => pageHasSetsLeft(s, q)) : pageIndex + 1)}
+          ends ? finishWorkout(s) : move(last ? pages.findIndex((q) => pageHasSetsLeft(s, q)) : pageIndex + 1)}
       >
-        {all ? 'Finish' : last ? 'Missed sets' : 'Next'}
+        {ends ? 'Finish' : last ? 'Missed sets' : 'Next'}
         <Icon name="right" size={17} />
       </button>
     </div>

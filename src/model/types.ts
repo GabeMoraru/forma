@@ -18,6 +18,7 @@ export type MuscleGroup =
   | 'hams'
   | 'calves'
   | 'adductors'
+  | 'glutes'
   | 'abs'
   | 'neck';
 /** Loading type, which sets the default weight step. */
@@ -82,6 +83,8 @@ export interface Slot {
   reg?: string;
   /** focus priority in its block: 1 primary, 2 secondary, 0 other */
   pri?: number;
+  /** added to a block after it started (norm()): the block's other slots keep their RIR timing */
+  addedMidBlock?: 1;
 }
 export interface Template {
   name: string;
@@ -131,7 +134,7 @@ export interface Session {
   started?: number;
   done?: boolean;
   finished?: number;
-  /** sets prescribed when it finished (the "every set" bonus keeps to it) */
+  /** sets the "every set" bonus asks for, kept when it finished: the prescribed ones, less optional sets skipped */
   planned?: number;
   /** unilateral exercises take one set per side (Left, Right); missing on workouts started before that rule,
       which keep the one set they were logged with */
@@ -222,8 +225,9 @@ export interface Prescription {
   feeler?: 1;
 }
 
-/** a slot as slotAt() resolves it: this week's sets and RIR, its rep range, plus the rest after each set, seconds */
-export type PrescribedSlot = Slot & {range: [number, number]; rest: number};
+/** a slot as slotAt() resolves it: this week's sets and RIR, its rep range, the rest after each set (seconds), and
+    whether its muscle is optional (`OPTIONAL_MUSCLES`) */
+export type PrescribedSlot = Slot & {range: [number, number]; rest: number; optional: boolean};
 /** a workout slot as a session runs it */
 export interface SlotView {
   sl: PrescribedSlot;
