@@ -128,6 +128,47 @@ export const popIn = (node: Element): TransitionConfig =>
   reducedMotion.matches
     ? fade(node, {duration: REDUCED_FADE_MS})
     : scale(node, {start: 0.6, duration: 360, easing: backOut});
+/**
+ * A mint spark arcs from `from` (where the tap was) into `target`: across on one curve, up on another, so the path
+ * bends like a throw. Two nested transforms, nothing laid out. Returns the ms until it lands (0: it did not fly).
+ */
+export function flySpark(from: DOMRect, target: Element | null | undefined): number {
+  if (!target || reducedMotion.matches) return 0;
+  const to = target.getBoundingClientRect(),
+    dx = to.left + to.width / 2 - (from.left + from.width / 2),
+    dy = to.top + to.height / 2 - (from.top + from.height / 2),
+    duration = Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
+  const across = document.createElement('i'),
+    up = document.createElement('i');
+  across.className = 'spark';
+  across.setAttribute('aria-hidden', 'true');
+  across.style.left = from.left + from.width / 2 + 'px';
+  across.style.top = from.top + from.height / 2 + 'px';
+  across.append(up);
+  document.body.append(across);
+  across.animate([{transform: 'none'}, {transform: `translateX(${dx}px)`}], {
+    duration,
+    easing: 'cubic-bezier(.45,0,.8,.7)',
+  });
+  // translate, not transform: the scale below would shrink a transform's distance too
+  const flight = up.animate([{translate: '0 0'}, {translate: `0 ${dy}px`}], {
+    duration,
+    easing: 'cubic-bezier(.2,.55,.4,1)',
+  });
+  // it swells as it leaves, and splashes flat into the pill as it lands
+  up.animate(
+    [
+      {scale: '.4', opacity: 0},
+      {scale: '1.15', opacity: 1, offset: 0.18},
+      {scale: '.6 .5', opacity: 1, offset: 0.9},
+      {scale: '2 .25', opacity: 0},
+    ],
+    duration,
+  );
+  flight.onfinish = flight.oncancel = () => across.remove();
+  return duration;
+}
+
 /** A field that refused what was typed shakes. */
 export const shake = (element: Element | null | undefined) =>
   animate(element, [{transform: 'translateX(-6px)'}, {transform: 'translateX(6px)'}, {transform: 'none'}], 260);

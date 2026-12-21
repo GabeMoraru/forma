@@ -1637,6 +1637,53 @@ h2.fieldLabel {
 .restBar.done b {
   color: var(--mint);
 }
+/* a logged set's spark on its way to the track (flySpark, ui/motion.ts): placed once, then only transformed */
+.spark {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.spark i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff, var(--mint) 55%);
+  box-shadow: 0 0 14px 3px #85efd1a6;
+}
+/* rest over: a band of light crosses Log set once (Session.svelte); parked off its left edge until then */
+#log {
+  overflow: clip;
+}
+#log .sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, #fff0 15%, #ffffffe6 50%, #fff0 85%);
+  transform: translateX(-100%);
+}
+/* RollingDigits: each changed digit rolls down through a one-line window; the old one rides below it (data-was) */
+/* inline-block, not flex: the text still reads "2:29" (innerText, VoiceOver), not one character a line */
+.rollingDigits {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rollingDigit {
+  display: inline-block;
+  position: relative;
+}
+.rollingDigit::after {
+  content: attr(data-was);
+  position: absolute;
+  top: 100%;
+  left: 0;
+}
 .restBar.go b {
   font:
     700 1rem/1.25 Manrope,
