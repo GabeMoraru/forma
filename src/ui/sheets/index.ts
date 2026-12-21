@@ -49,9 +49,11 @@ export function canAddToHomeScreen() {
     iOS = /iP(hone|ad|od)/.test(agent) || (agent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   return iOS && !isHomeScreenApp();
 }
-/** where Forma can be added to the Home Screen: how to */
+/** how to add Forma to the Home Screen: the demo, on request anywhere (Schedule) */
+export const openHomeScreenGuide = () => openSheet('Add to Home Screen', InstallSheet, {});
+/** where Forma can be added to the Home Screen, unasked (the end of onboarding): how to */
 export function offerHomeScreen() {
-  if (canAddToHomeScreen()) openSheet('Add to Home Screen', InstallSheet, {});
+  if (canAddToHomeScreen()) openHomeScreenGuide();
 }
 /* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
    so they open offline too. */

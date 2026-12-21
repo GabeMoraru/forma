@@ -7,9 +7,11 @@
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import Timeline from '../parts/Timeline.svelte';
   import UsualWeek from '../parts/UsualWeek.svelte';
-  import {canAddToHomeScreen, offerHomeScreen} from '../sheets/index.ts';
+  import {canAddToHomeScreen, offerHomeScreen, openHomeScreenGuide} from '../sheets/index.ts';
 
   const entries = $derived(timeline());
+  // always: in Safari it is the way to add Forma; anywhere else (the Home Screen app, a desktop) the demo watched again
+  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'How to add to Home Screen';
 </script>
 
 {#if store.cfg.onboarding}<OnboardingSteps current={2} />{/if}
@@ -37,12 +39,12 @@
   <div class="heading"><h2>Training plan</h2></div>
   <Timeline {entries} />
 </section>
-<!-- in Safari: the Home Screen guide from the end of onboarding, again -->
-{#if !store.cfg.onboarding && canAddToHomeScreen()}
+<!-- the Home Screen guide from the end of onboarding, again -->
+{#if !store.cfg.onboarding}
   <div class="surface homeScreenOffer">
-    <button class="row" id="homeScreenGuide" onclick={offerHomeScreen}>
+    <button class="row" id="homeScreenGuide" onclick={openHomeScreenGuide}>
       <span class="guideNum" aria-hidden="true"><Icon name="share" size={17} /></span>
-      <span class="name">Add to Home Screen<small>Full screen, like an app</small></span>
+      <span class="name">{homeScreenGuideLabel}<small>Full screen, like an app</small></span>
       <Icon name="right" size={17} />
     </button>
   </div>
