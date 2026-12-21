@@ -44,6 +44,7 @@ export interface AccountDocs {
   uid: string;
   /** each document as its JSON text, so unchanged ones are skipped without parsing */
   watch(next: (docs: {id: string; json: string}[], fromCache: boolean) => void, fail: (error: unknown) => void): void;
+  /** undefined deletes the document (a removed session) */
   write(docId: string, value: unknown): Promise<void>;
 }
 const ACCOUNT_KEY = 'wp1u';
@@ -135,7 +136,10 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
           ),
         fail,
       ),
-    write: (docId, value) => sync.setDocument(path + '/' + docId, {j: JSON.stringify(value)}),
+    write: (docId, value) =>
+      value === undefined
+        ? sync.deleteDocument(path + '/' + docId)
+        : sync.setDocument(path + '/' + docId, {j: JSON.stringify(value)}),
   };
 }
 // sign-in screen actions; each resolves to an error message, or '' when done
