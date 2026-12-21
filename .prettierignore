@@ -2,3 +2,5 @@ dist/
 package-lock.json
 public/
 .impeccable/
+# written by impeccable design-compact; Prettier re-nests its lists
+DESIGN.md

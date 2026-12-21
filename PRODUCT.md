@@ -4,7 +4,7 @@
 
 ## Platform
 
-web, used on iPhone from a Safari Add to Home Screen icon. Desktop browsers work but are out of scope.
+web
 
 ## Users
 
@@ -13,6 +13,10 @@ iPhone-only for now. Lifters planning upper and lower body workouts and checking
 ## Product Purpose
 
 Plan training around available equipment and lifting days, then track sets, reps in reserve, and working loads at each gym.
+
+## Operating Context
+
+Used on iPhone from a Safari Add to Home Screen icon. Desktop browsers work but are out of scope.
 
 ## Capabilities and Constraints
 

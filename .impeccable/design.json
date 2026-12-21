@@ -1,0 +1,442 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T20:09:52.000Z",
+  "title": "Design System: Forma",
+  "extensions": {
+    "colorMeta": {
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#0d0d15",
+        "tonalRamp": [
+          "#15151b",
+          "#32323a",
+          "#51515c",
+          "#73737e",
+          "#9797a3",
+          "#b9b9c4",
+          "#d6d7de",
+          "#f1f1f5"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#191922",
+        "tonalRamp": [
+          "#15151b",
+          "#32323a",
+          "#51515c",
+          "#73737f",
+          "#9797a3",
+          "#b9b9c5",
+          "#d6d7de",
+          "#f1f1f5"
+        ]
+      },
+      "surface-deep": {
+        "role": "neutral",
+        "displayName": "Surface Deep",
+        "canonical": "#101017",
+        "tonalRamp": [
+          "#15161a",
+          "#323239",
+          "#51525a",
+          "#73737d",
+          "#9797a1",
+          "#b9bac3",
+          "#d7d7dd",
+          "#f1f1f4"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#292938",
+        "tonalRamp": [
+          "#15151d",
+          "#31313e",
+          "#505161",
+          "#727384",
+          "#9696a9",
+          "#b8b9ca",
+          "#d6d6e2",
+          "#f1f1f6"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#333343",
+        "tonalRamp": [
+          "#15151e",
+          "#31313e",
+          "#505162",
+          "#727385",
+          "#9696aa",
+          "#b8b9cb",
+          "#d6d6e3",
+          "#f1f1f6"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "#f7f6fc",
+        "tonalRamp": [
+          "#161618",
+          "#333236",
+          "#535257",
+          "#747479",
+          "#98979d",
+          "#bababf",
+          "#d7d7da",
+          "#f2f1f3"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#b3b2c6",
+        "tonalRamp": [
+          "#15151d",
+          "#32313e",
+          "#515062",
+          "#737285",
+          "#9796a9",
+          "#b9b8ca",
+          "#d6d6e2",
+          "#f1f1f6"
+        ]
+      },
+      "stage-violet": {
+        "role": "primary",
+        "displayName": "Stage Violet",
+        "canonical": "#beaaff",
+        "tonalRamp": [
+          "#190c33",
+          "#37265e",
+          "#58428d",
+          "#7965b3",
+          "#9d89db",
+          "#beadf9",
+          "#d9d0fd",
+          "#f2effe"
+        ]
+      },
+      "on-violet": {
+        "role": "primary",
+        "displayName": "On Violet",
+        "canonical": "#1c1233",
+        "tonalRamp": [
+          "#171225",
+          "#342e4a",
+          "#554c72",
+          "#766d96",
+          "#9a91bc",
+          "#bcb4dc",
+          "#d8d3ee",
+          "#f2f0fc"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus",
+        "canonical": "#dacfff",
+        "tonalRamp": [
+          "#181226",
+          "#352d4b",
+          "#554b73",
+          "#776d98",
+          "#9b90bd",
+          "#bdb3dd",
+          "#d9d3f0",
+          "#f2f0fc"
+        ]
+      },
+      "mint": {
+        "role": "secondary",
+        "displayName": "Mint",
+        "canonical": "#85efd1",
+        "tonalRamp": [
+          "#011b14",
+          "#013d30",
+          "#01614e",
+          "#13886f",
+          "#40ae92",
+          "#72cfb5",
+          "#abe6d4",
+          "#e0f8f0"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "#ffb4a8",
+        "tonalRamp": [
+          "#2a0a07",
+          "#51231c",
+          "#7d3d35",
+          "#a35f55",
+          "#ca8378",
+          "#eaa79d",
+          "#f9cbc3",
+          "#ffedea"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warn",
+        "canonical": "#ffd08c",
+        "tonalRamp": [
+          "#211300",
+          "#462d02",
+          "#6f4a04",
+          "#966b25",
+          "#bc8f4c",
+          "#dcb377",
+          "#efd3ac",
+          "#fcf0e0"
+        ]
+      },
+      "muscle-orange": {
+        "role": "tertiary",
+        "displayName": "Muscle Orange",
+        "canonical": "#ff6749",
+        "tonalRamp": [
+          "#2f0400",
+          "#610e00",
+          "#952107",
+          "#cc3617",
+          "#f76042",
+          "#fe9d88",
+          "#fec9be",
+          "#ffede9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Screen titles and the workout name."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Weight, reps, rest and finish stats."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The exercise in a workout."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sheet titles."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "The primary button."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows and text."
+      },
+      "body-compact": {
+        "displayName": "Body Compact",
+        "purpose": "Choices and dense rows."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Muted explanations."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels and tabs."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Row details and tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elev-1",
+        "value": "inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c",
+        "purpose": "Cards and sheets: a lit top edge, a short dark shadow."
+      },
+      {
+        "name": "elev-hero",
+        "value": "0 28px 60px -24px #7b5cf0aa",
+        "purpose": "Violet light under today's hero card only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.18, 0.82, 0.26, 1)",
+        "purpose": "Entrances and slides."
+      },
+      {
+        "name": "ease-in",
+        "value": "cubic-bezier(0.55, 0, 0.8, 0.25)",
+        "purpose": "Exits."
+      },
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.3, 1.5, 0.5, 1)",
+        "purpose": "Small rewards and snaps."
+      },
+      {
+        "name": "ease-sheet",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Bottom sheets."
+      },
+      {
+        "name": "dur-fast",
+        "value": "0.18s",
+        "purpose": "Presses and color changes."
+      },
+      {
+        "name": "dur-base",
+        "value": "0.32s",
+        "purpose": "Most changes."
+      },
+      {
+        "name": "dur-slow",
+        "value": "0.7s",
+        "purpose": "Glows and celebrations."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "800px"
+      },
+      {
+        "name": "narrow-phone",
+        "value": "370px"
+      },
+      {
+        "name": "short-phone",
+        "value": "740px tall"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-primary\">Log set</button>",
+      "css": ".ds-primary { width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: linear-gradient(110deg, #dfd6ff, #bca5ff 85%); color: #1c1233; font: 800 17px Manrope, -apple-system, sans-serif; letter-spacing: -0.01em; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-primary:active { transform: scale(0.955); } .ds-primary:disabled { opacity: 0.4; } .ds-primary:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "A quiet action beside a heading or under a card.",
+      "html": "<button class=\"ds-text\">Finish</button>",
+      "css": ".ds-text { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #beaaff; font: 720 14px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-text:active { transform: scale(0.955); } .ds-text:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Round Button",
+      "kind": "button",
+      "refersTo": "button-round",
+      "description": "Icon-only control: back, close.",
+      "html": "<button class=\"ds-round\" aria-label=\"Back\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>",
+      "css": ".ds-round { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #292938; color: #f7f6fc; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-round:active { transform: scale(0.955); } .ds-round:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Surface Card",
+      "kind": "card",
+      "refersTo": "surface",
+      "description": "The container for rows and settings.",
+      "html": "<div class=\"ds-surface\"><b>Machine setup</b><small>No seat or pad settings</small></div>",
+      "css": ".ds-surface { padding: 16px; border-radius: 18px; background: #191922; color: #f7f6fc; box-shadow: inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c; font: 700 16px/1.28 Manrope, -apple-system, sans-serif; } .ds-surface small { display: block; margin-top: 3px; color: #b3b2c6; font-size: 13px; font-weight: 500; }"
+    },
+    {
+      "name": "Stepper",
+      "kind": "input",
+      "refersTo": "stepper",
+      "description": "Weight or reps: a large numeral over minus and plus. Shown on target (mint ring).",
+      "html": "<div class=\"ds-step\"><label for=\"ds-reps\">Reps</label><input id=\"ds-reps\" value=\"6\" inputmode=\"numeric\"><button aria-label=\"Less\">&minus;</button><button aria-label=\"More\">+</button></div>",
+      "css": ".ds-step { width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 9px 5px 5px; border-radius: 18px; background: #101017; box-shadow: inset 0 0 0 1px #85efd1; } .ds-step:focus-within { box-shadow: 0 0 0 2px #beaaff; } .ds-step label, .ds-step input { grid-column: 1 / 3; text-align: center; } .ds-step label { color: #b3b2c6; font: 650 13px Manrope, -apple-system, sans-serif; } .ds-step input { min-width: 0; padding: 2px 0; border: 0; outline: 0; background: none; color: #fff; font: 600 32px/1 Unbounded, sans-serif; letter-spacing: -0.04em; } .ds-step button { min-height: 44px; border: 0; border-radius: 13px; background: #ffffff08; color: #beaaff; font-size: 20px; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-step button:active { transform: scale(0.955); } .ds-step button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Choice Group",
+      "kind": "chip",
+      "refersTo": "choice",
+      "description": "Reps in reserve: one pick, the target ringed in mint.",
+      "html": "<div class=\"ds-choices\" role=\"group\" aria-label=\"Reps in reserve\"><button aria-pressed=\"false\">0</button><button aria-pressed=\"true\">1</button><button aria-pressed=\"false\" class=\"goal\">2</button></div>",
+      "css": ".ds-choices { display: flex; gap: 5px; } .ds-choices button { flex: 1; min-width: 46px; min-height: 46px; border: 0; border-radius: 14px; background: #292938; color: #f7f6fc; font: 600 15px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-choices .goal { box-shadow: inset 0 0 0 1px #85efd1; color: #85efd1; } .ds-choices [aria-pressed='true'] { background: #beaaff; color: #1c1233; } .ds-choices button:active { transform: scale(0.955); } .ds-choices button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Rest Bar",
+      "kind": "custom",
+      "refersTo": "rest-bar",
+      "description": "Countdown after a logged set; the mint ring drains.",
+      "html": "<div class=\"ds-rest\"><svg width=\"46\" height=\"46\" viewBox=\"0 0 46 46\"><circle cx=\"23\" cy=\"23\" r=\"20\"/><circle class=\"drain\" cx=\"23\" cy=\"23\" r=\"20\" pathLength=\"1\"/></svg><b>1:42</b><button>Skip</button></div>",
+      "css": ".ds-rest { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 18px; background: #101017; color: #f7f6fc; box-shadow: inset 0 0 0 1px #85efd126; } .ds-rest svg { transform: rotate(-90deg); } .ds-rest circle { fill: none; stroke: #ffffff14; stroke-width: 4; } .ds-rest .drain { stroke: #85efd1; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0.4; } .ds-rest b { flex: 1; font: 600 26px/1.05 Unbounded, sans-serif; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } .ds-rest button { min-width: 48px; min-height: 44px; border: 0; border-radius: 13px; background: #ffffff0a; color: #beaaff; font: 600 13px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-rest button:active { transform: scale(0.955); } .ds-rest button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Bottom navigation; the current tab is violet on a dark violet fill.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Planner\"><button aria-current=\"true\">Today</button><button>Schedule</button><button>Exercises</button></nav>",
+      "css": ".ds-tabs { display: flex; padding: 6px 8px 8px; background: #16161ed9; box-shadow: 0 -1px 0 #333343; } .ds-tabs button { flex: 1; min-height: 54px; border: 0; border-radius: 13px; background: none; color: #b3b2c6; font: 720 13px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-tabs [aria-current='true'] { background: linear-gradient(130deg, #44346c, #30274a); color: #beaaff; } .ds-tabs button:active { transform: scale(0.955); } .ds-tabs button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Studio",
+    "overview": "A dark training studio with one violet stage light. The light falls on what matters now: today's workout card, the 3D athlete showing the movement, the button that logs the set. Everything else rests in near-black layers and muted lavender-gray, so a phone held between sets answers at a glance.\n\nThe numbers are the interface. Weight, reps and rest time are the largest things in a workout; labels stay small and controls stay where the thumb is.",
+    "keyCharacteristics": [
+      "Always dark: near-black ground, three close tonal layers above it.",
+      "One accent, violet, for the action and the current thing; mint only for targets and logged work.",
+      "Wide Unbounded for titles and numerals, Manrope for everything read.",
+      "A 3D dumbbell and athlete carry the imagery; no photos or stock art.",
+      "iPhone portrait first, from 320×568, Home Screen app, safe areas honored."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Violet marks the action or the current thing. The violet gradient is for the main action and today's card; a pick inside a group is flat violet.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mint Is Earned Rule",
+        "body": "Mint means a target or work already done; never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Muscle Rule",
+        "body": "Orange belongs to the trained muscle and nothing else.",
+        "section": "colors"
+      },
+      {
+        "name": "The Arm's Length Rule",
+        "body": "A number read between sets is set in Unbounded; a sentence never is.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Glow Rule",
+        "body": "Colored light is for the hero, the current pill and a finished rest. Other surfaces cast plain dark shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.",
+      "**Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.",
+      "**Do** honor reduced motion: no movement, opacity fades of 150ms or less.",
+      "**Do** read colors from the variables in `src/styles/app.css`.",
+      "**Do** show pressed states with `:active`."
+    ],
+    "donts": [
+      "**Don't** add hover styles or a light theme.",
+      "**Don't** use mint, orange or danger as decoration.",
+      "**Don't** set sentences in Unbounded.",
+      "**Don't** put a second violet gradient button on a screen.",
+      "**Don't** animate layout or filters on a canvas; move things with transform and opacity."
+    ]
+  }
+}
