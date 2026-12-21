@@ -1014,9 +1014,39 @@ html[data-nav] #heroName,
 html[data-nav] #dayName {
   view-transition-name: workout-title;
 }
+/* Today's hero card becomes the logger card (Back: the reverse) */
+html[data-nav] .hero,
+html[data-nav] .logger {
+  view-transition-name: workout-card;
+}
 ::view-transition-group(*) {
   animation-duration: 0.38s;
   animation-timing-function: var(--ease-out);
+}
+/* the title rides above the card it leaves or lands in */
+::view-transition-group(workout-title) {
+  z-index: 1;
+}
+/* the cards share a width: the box grows or shrinks to the other's height, its contents pinned to its top */
+::view-transition-group(workout-card) {
+  border-radius: 18px;
+  overflow: clip;
+}
+/* a short crossfade so the two cards never read as stacked; plus-lighter (lost with the UA animation) keeps it opaque */
+::view-transition-old(workout-card),
+::view-transition-new(workout-card) {
+  mix-blend-mode: plus-lighter;
+}
+::view-transition-old(workout-card) {
+  animation: navFade 0.2s linear 0.03s reverse both;
+}
+::view-transition-new(workout-card) {
+  animation: navFade 0.2s linear 0.03s both;
+}
+@keyframes navFade {
+  from {
+    opacity: 0;
+  }
 }
 ::view-transition-old(screen) {
   /* the old screen clears fast so two busy screens never stack */
