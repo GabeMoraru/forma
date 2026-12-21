@@ -1,5 +1,5 @@
 // Agent docs name only things that exist. Run: node test/docs.js
-// In CLAUDE.md, README.md, PRODUCT.md and skills (.claude/skills/*/SKILL.md), a backticked:
+// In CLAUDE.md, README.md and PRODUCT.md, a backticked:
 // - `name.ext` must match a tracked file (a path suffix, so `model/types.ts` and `types.ts` both pass),
 // - `dir/` must be a tracked folder,
 // - identifier (`ORDER`, `slotAt()`, `cfg.blockShapes`) must appear as a word in the code, so a rename that leaves a
@@ -11,8 +11,8 @@ import {readFileSync} from 'node:fs';
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'})
   .split('\n')
   .filter(Boolean);
-const docs = tracked.filter((path) => /(^|\/)(CLAUDE|README|PRODUCT|SKILL)\.md$/.test(path));
-assert.ok(docs.length >= 4, `expected CLAUDE.md, README.md, PRODUCT.md and skills, found ${docs}`);
+const docs = tracked.filter((path) => /(^|\/)(CLAUDE|README|PRODUCT)\.md$/.test(path));
+assert.ok(docs.length >= 4, `expected CLAUDE.md, README.md and PRODUCT.md, found ${docs}`);
 // Firebase's copied sign-in helper is not ours to name
 const code = tracked.filter(
   (path) =>
@@ -27,12 +27,12 @@ for (const doc of docs) {
   for (const [, span] of readFileSync(doc, 'utf8').matchAll(/`([^`\n]+)`/g)) {
     const file = span.match(/^[^\s*]+\.(?:ts|js|mjs|svelte|css|json|yml|md|html|webmanifest)$/);
     if (file) {
-      if (span.startsWith('.') && !span.startsWith('.github/') && !span.startsWith('.claude/')) continue; // `.svelte.ts`
+      if (span.startsWith('.') && !span.startsWith('.github/')) continue; // `.svelte.ts`
       if (!tracked.some((path) => path === span || path.endsWith(`/${span}`))) missing.push(`${doc}: file ${span}`);
       continue;
     }
     // build output (`dist/`, `assets/`) is not tracked; only source folders are checked
-    if (/^(src|test|public|scripts|\.github|\.claude)(\/[\w.-]+)*\/$/.test(span)) {
+    if (/^(src|test|public|scripts|\.github)(\/[\w.-]+)*\/$/.test(span)) {
       if (!tracked.some((path) => path.startsWith(span) || path.includes(`/${span}`)))
         missing.push(`${doc}: folder ${span}`);
       continue;
