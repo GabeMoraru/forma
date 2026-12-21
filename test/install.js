@@ -50,7 +50,7 @@ async function finishOnboarding(p) {
           assert.equal(await reopenRow(), 1, 'Schedule offers the guide outside iPhone Safari too');
           assert.equal(
             (await p.locator('#homeScreenGuide .name').innerText()).split('\n')[0].trim(),
-            'How to add to Home Screen',
+            'Home Screen guide',
           );
           await p.locator('#homeScreenGuide').tap();
           await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row plays the guide again'));

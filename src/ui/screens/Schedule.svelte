@@ -11,7 +11,7 @@
 
   const entries = $derived(timeline());
   // always: in Safari it is the way to add Forma; anywhere else (the Home Screen app, a desktop) the demo watched again
-  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'How to add to Home Screen';
+  const homeScreenGuideLabel = canAddToHomeScreen() ? 'Add to Home Screen' : 'Home Screen guide';
 </script>
 
 {#if store.cfg.onboarding}<OnboardingSteps current={2} />{/if}

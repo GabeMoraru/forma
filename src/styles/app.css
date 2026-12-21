@@ -4954,6 +4954,12 @@ dialog .ssPick {
   min-height: 44px;
   margin: 0;
 }
+/* the label pulses as Pause and Play swap, like the caption beside it */
+.a2hsPlaybackLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 /* two lines tall, so the sheet keeps its height as most captions change */
 .a2hsSay {
   flex: 1;

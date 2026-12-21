@@ -290,8 +290,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
    */
   tools.findVolatile = async (ms = 1600, tickMs = 2200, maxMs = 4000) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
-    // --bob) and a demo's rep progress (inline scaleX)
-    for (const el of document.querySelectorAll('.model, .repCycle i')) volatile.add(el);
+    // --bob) and a demo's rep progress (inline scaleX); and the Add to Home Screen demo's caption, whose longest scene
+    // (2.8 s) outlasts tickMs
+    for (const el of document.querySelectorAll('.model, .repCycle i, .a2hsSay')) volatile.add(el);
     watchVolatile = new Map();
     const start = performance.now();
     await sleep(ms);

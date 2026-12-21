@@ -267,7 +267,9 @@
       aria-label={playing ? 'Pause demonstration' : 'Play demonstration'}
       onclick={togglePlay}
     >
-      <Icon name={playing ? 'pause' : 'play'} size={14} />{playing ? 'Pause' : 'Play'}
+      <span class="a2hsPlaybackLabel" use:pulse={playing}>
+        <Icon name={playing ? 'pause' : 'play'} size={14} />{playing ? 'Pause' : 'Play'}
+      </span>
     </button>
     <p class="a2hsSay" use:pulse={step}>{SCENES[step].say}</p>
   </div>
