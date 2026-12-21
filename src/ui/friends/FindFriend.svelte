@@ -12,7 +12,6 @@
     takeLinkedHandleOnce,
     type PersonLookup,
   } from '../../app/friends.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import Icon from '../Icon.svelte';
   import {grow, popIn, rise, shake} from '../motion.ts';
   import {avatarInitial} from './avatar.ts';
@@ -21,6 +20,9 @@
   let typed = $state(takeLinkedHandleOnce());
   let found = $state<{handle: string; lookup: PersonLookup} | null>(null);
   let busy = $state(false);
+  // why Add didn't go through, under that username's card; why a Cancel didn't, under that row
+  let addProblem = $state<{handle: string; message: string} | null>(null);
+  let cancelProblem = $state<{uid: string; message: string} | null>(null);
   let cancelling = $state('');
   let field = $state<HTMLElement>();
   const handle = $derived(normalizeHandle(typed));
@@ -52,7 +54,9 @@
     if (!handle) return;
     if (handleProblem(handle)) {
       shake(field);
-      return toast('Usernames have at least 3 characters');
+      // under the field, where a lookup's answer shows
+      found = {handle, lookup: {ok: false, message: 'Usernames have at least 3 characters'}};
+      return;
     }
     if (!result) await look(handle);
     if (found?.handle === handle && !found.lookup.ok) shake(field);
@@ -61,19 +65,24 @@
     if (!result?.ok || busy) return;
     const {person} = result;
     busy = true;
+    addProblem = null;
     // they asked you already: this accepts
     const done = await requestFriend(person);
     busy = false;
-    if (!done) return;
-    if (done === 'friends') toast(`${person.handle} added`);
-    // the card says so for a moment, then the field clears for the next one
+    if (typeof done === 'object') {
+      addProblem = {handle: person.handle, message: done.problem};
+      return;
+    }
+    // the card says so (Friends or Requested) for a moment, then the field clears for the next one
     setTimeout(() => {
       if (found?.handle === handle) typed = '';
     }, 1400);
   }
   async function cancel(uid: string) {
     cancelling = uid;
-    await cancelRequest(uid);
+    cancelProblem = null;
+    const message = await cancelRequest(uid);
+    if (message) cancelProblem = {uid, message};
     cancelling = '';
   }
 </script>
@@ -118,6 +127,9 @@
         </span>
       {/if}
     </div>
+    {#if addProblem?.handle === person.handle}
+      <p class="note problem" id="addProblem" role="alert" transition:grow={{duration: 220}}>{addProblem.message}</p>
+    {/if}
   {/if}
 </div>
 
@@ -133,6 +145,11 @@
             Cancel
           </button>
         </li>
+        {#if cancelProblem?.uid === p.uid}
+          <li class="note problem" id="cancelProblem" role="alert" transition:grow={{duration: 220}}>
+            {cancelProblem.message}
+          </li>
+        {/if}
       {/each}
     </ul>
   </div>

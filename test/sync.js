@@ -236,7 +236,7 @@ const cfg = {
       T.ui.booting,
       !!document.querySelector('.boot'),
       !!document.getElementById('go'),
-      document.getElementById('toast').textContent,
+      document.getElementById('bootNote')?.textContent,
     ]),
     [true, true, false, 'Waiting for connection'],
     'no setup screen while the account’s data is on its way',
@@ -256,7 +256,7 @@ const cfg = {
     docs: {'data/users/u1/cfg': {j: JSON.stringify(serverCfg)}},
   });
   await open(offline, {settleMs: 300});
-  assert.deepEqual(await offline.evaluate(() => [T.ui.booting, document.getElementById('toast').textContent]), [
+  assert.deepEqual(await offline.evaluate(() => [T.ui.booting, document.getElementById('bootNote')?.textContent]), [
     true,
     'Waiting for connection',
   ]);
@@ -274,7 +274,7 @@ const cfg = {
     await unreadable.evaluate(() => [
       T.ui.booting,
       T.ui.serverData,
-      document.getElementById('toast').textContent,
+      document.getElementById('bootNote')?.textContent,
       JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/cfg'].j,
     ]),
     [true, false, 'Waiting for connection', '{not json'],

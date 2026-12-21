@@ -26,7 +26,7 @@ npm run format                        # apply Prettier
 
 | Path                            | What                                                                                                  |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, screen, toast, sheet)                                              |
+| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, save warning, screen, sheet)                                       |
 | `src/model/`                    | domain: exercise catalog, program rules, store and saving, blocks, schedule, selection, prescription  |
 | `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, sync, reload onto a new deploy        |
 | `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion               |

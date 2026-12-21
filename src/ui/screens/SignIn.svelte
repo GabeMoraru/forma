@@ -1,6 +1,6 @@
 <script lang="ts">
   import {arrive} from '../../lib/motion.ts';
-  import {webAuth} from '../../app/auth.ts';
+  import {authState, webAuth} from '../../app/auth.ts';
   import Brand from '../parts/Brand.svelte';
   import {openGuideSection} from '../sheets/index.ts';
 
@@ -10,7 +10,7 @@
   let status: HTMLElement;
   async function signIn() {
     busy = true;
-    message = '';
+    message = authState.redirectSignInProblem = '';
     message = await webAuth.google();
     busy = false;
     if (message)
@@ -34,7 +34,8 @@
   <section class="authCard" aria-label="Sign in">
     <button class="primary" id="google" disabled={busy} onclick={signIn}>Continue with Google</button>
     <p class="authNote">Needs a Google account</p>
-    <p class="authMsg" id="authMsg" role="status" bind:this={status}>{message}</p>
+    <!-- a redirect sign-in reports a failure only on the launch after it -->
+    <p class="authMsg" id="authMsg" role="status" bind:this={status}>{message || authState.redirectSignInProblem}</p>
   </section>
   <button class="text" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
 </div>

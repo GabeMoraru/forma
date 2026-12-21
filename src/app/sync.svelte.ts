@@ -1,6 +1,5 @@
 /* Boot and sync: the device copy first, then the account's documents as they change. */
 import {reportUnlessConnectionError} from '../lib/errors.ts';
-import {toast} from '../lib/feedback.svelte.ts';
 import {
   applyAccountCfg,
   canon,
@@ -12,6 +11,7 @@ import {
   norm,
   releaseCfg,
   resetStore,
+  saveStatus,
   saveCfg,
   saveLocal,
   setRemoteWriter,
@@ -59,16 +59,23 @@ export async function startSync() {
   await connectOrReport();
 }
 
-// a device with nothing to show keeps the logo until the account's data comes: the setup screen would start over
-// and overwrite the account's setup
-const notConnectedMessage = () => (ui.booting ? WAITING_FOR_CONNECTION_MESSAGE : WORKING_FROM_DEVICE_MESSAGE);
+/** What the boot logo and the account (Gym setup) say while the account isn't in sync; '' when it is. A device with
+    nothing to show keeps the logo until the account's data comes (the setup screen would start over and overwrite the
+    account's setup), so there it only waits. */
+export function syncProblemMessage(): string {
+  // the server refusing this account's writes (Firestore rules): they wait here and are tried again next visit
+  if (!ui.syncProblem) return saveStatus.accountRefusingWrites ? 'Saving on this device only' : '';
+  if (ui.syncProblem === 'failed') return SYNC_FAILED_MESSAGE;
+  if (ui.booting) return WAITING_FOR_CONNECTION_MESSAGE;
+  return ui.syncProblem === 'paused' ? 'Sync paused; saving on this device' : WORKING_FROM_DEVICE_MESSAGE;
+}
 
 /** connect(), with a failure other than Firebase not loading (a bug) told, not lost: otherwise the logo would stay with
     no word why. Not tried again: the same bug would fail the same way. */
 function connectOrReport(): Promise<void> {
   return connect().catch((error: unknown) => {
     console.error('Sync could not start', error);
-    toast(SYNC_FAILED_MESSAGE);
+    ui.syncProblem = 'failed';
   });
 }
 
@@ -89,11 +96,12 @@ async function connect() {
     // only Firebase failing to start (offline launch) is waited out; anything else is a bug and must surface
     if (!(error instanceof BackendUnavailable)) throw error;
     // saves wait on the device, sign-in is tried again
-    toast(notConnectedMessage());
+    ui.syncProblem = 'unreachable';
     retryWhenBack(connectOrReport, 30000);
     return;
   }
   if (!docs) {
+    ui.syncProblem = '';
     deviceOnly();
     ui.serverData = true;
     return ready();
@@ -115,7 +123,7 @@ function parseSyncedDocument(id: string, json: string): unknown {
 }
 
 function watchAccount(docs: AccountDocs) {
-  const timer = setTimeout(() => toast(notConnectedMessage()), 10000);
+  const timer = setTimeout(() => (ui.syncProblem = 'unreachable'), 10000);
   // each document's JSON as last taken in: a snapshot repeats every document, most of them unchanged
   const lastTaken: Record<string, string> = {};
   // the account's cfg is there but unreadable: nothing may be saved over it, so the app keeps waiting for a good one
@@ -128,6 +136,7 @@ function watchAccount(docs: AccountDocs) {
         if (fromCache && !incoming.length) return;
         clearTimeout(timer);
         failures = 0;
+        if (!fromCache) ui.syncProblem = '';
         let changed = false,
           hasCfg = false;
         for (const {id, json} of incoming) {
@@ -141,7 +150,7 @@ function watchAccount(docs: AccountDocs) {
             lastTaken[id] = json;
             if (id === 'cfg') {
               cfgUnreadable = true;
-              toast(notConnectedMessage());
+              ui.syncProblem = 'unreachable';
             }
             continue;
           }
@@ -188,7 +197,7 @@ function watchAccount(docs: AccountDocs) {
       (error) => {
         reportUnlessConnectionError('Sync listener stopped', error);
         // the listener stops on an error: listen again later
-        toast(ui.booting ? WAITING_FOR_CONNECTION_MESSAGE : 'Sync paused; saving on this device');
+        ui.syncProblem = 'paused';
         retryWhenBack(watch, Math.min(60000, 5000 * 2 ** failures++));
       },
     );

@@ -1,6 +1,5 @@
 /* Keeping the weeks in cfg (model/points.svelte.ts): which workouts were planned, and how each ended week went. */
 import {untrack} from 'svelte';
-import {toast} from '../lib/feedback.svelte.ts';
 import {settleWeeks, stampPlanned, weekSummary} from '../model/points.svelte.ts';
 import {saveCfg, saveSess, store} from '../model/store.svelte.ts';
 import {ui} from './ui.svelte.ts';
@@ -16,6 +15,6 @@ export function keepWeeksSettled() {
     if (!ended) return;
     saveCfg();
     const last = ended.at(-1);
-    if (last) untrack(() => toast(weekSummary(last)));
+    if (last) untrack(() => (ui.endedWeekSummary = weekSummary(last)));
   });
 }

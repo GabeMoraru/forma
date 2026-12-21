@@ -1,30 +1,17 @@
 // New accounts. Run: node test/newuser.js (needs Playwright + Chromium).
 // A new account starts with an empty db: it must get the setup screen, never the owner's legacy setup,
-// also after a reload; an account whose writes the server refuses keeps its setup on the device and is told once.
+// also after a reload; an account whose writes the server refuses keeps its setup on the device, and Gym setup says so.
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
-// writes refused by the server (Firestore rules) keep saving on the device; the toasts shown are collected
-function watchToasts() {
-  window.__toasts = [];
-  addEventListener('DOMContentLoaded', () =>
-    new MutationObserver(() => {
-      const t = document.getElementById('toast');
-      if (t.classList.contains('on')) window.__toasts.push(t.textContent);
-    }).observe(document.getElementById('toast'), {
-      attributes: true,
-      childList: true,
-      characterData: true,
-      subtree: true,
-    }),
-  );
-}
 const state = (p) =>
   p.evaluate(() => ({
     screen: document.querySelector('main').className.split(' ')[0],
     gyms: (T.store.cfg.gyms || []).map((g) => g.name),
     legacy: !!T.store.cfg.legacy,
     db: JSON.parse(sessionStorage.getItem('fbDocs') || '{}'),
-    toasts: window.__toasts,
+    // writes refused by the server (Firestore rules) keep saving on the device: the account's status says so
+    syncStatus: T.syncProblemMessage(),
+    dataAtRisk: T.saveStatus.dataAtRisk,
   }));
 let fail = 0;
 const check = (ok, name, info) => {
@@ -42,7 +29,6 @@ const check = (ok, name, info) => {
         const errors = [];
         p.on('pageerror', (e) => errors.push(e.message));
         await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
-        await p.addInitScript(watchToasts);
         await open(p, {settleMs: 600});
         let s = await state(p);
         check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
@@ -69,13 +55,25 @@ const check = (ok, name, info) => {
         s = await state(p);
         check(s.gyms.join() === 'My gym' && !s.legacy, who + ': setup gives their own gym', s);
         if (canWrite)
-          check(!!s.db['data/users/friend/cfg'] && !s.toasts.length, 'member: setup syncs without warnings', s);
-        else
           check(
-            s.toasts.filter((t) => t === 'Saving on this device only').length === 1 && s.toasts.length === 1,
-            'refused: refused saves are mentioned once',
-            s.toasts,
+            !!s.db['data/users/friend/cfg'] && !s.syncStatus && !s.dataAtRisk,
+            'member: setup syncs without warnings',
+            s,
           );
+        else {
+          check(
+            s.syncStatus === 'Saving on this device only' && !s.dataAtRisk,
+            'refused: the account says saves stay on this device',
+            s,
+          );
+          await p.evaluate(() => T.goTo('setup'));
+          await p.waitForTimeout(200);
+          check(
+            (await p.locator('#syncNote').innerText()) === 'Saving on this device only',
+            'refused: Gym setup shows it by the account',
+            await p.locator('main').innerText(),
+          );
+        }
         await p.reload();
         await p.waitForTimeout(600);
         s = await state(p);

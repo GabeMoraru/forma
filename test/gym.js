@@ -124,10 +124,10 @@ const check = (ok, name, info = '') => {
   const locked = await p.evaluate(() => ({
     open: document.querySelector('dialog')?.open,
     gym: T.store.sess.v.gym,
-    toast: document.getElementById('toast').textContent,
+    note: document.getElementById('heroNote')?.textContent,
   }));
   check(
-    !locked.open && locked.gym === 'home' && /locked/.test(locked.toast),
+    !locked.open && locked.gym === 'home' && /locked/.test(locked.note),
     'location locks after the first logged set',
     JSON.stringify(locked),
   );

@@ -1,13 +1,14 @@
 // Run with Playwright. No static interactions: every tap that changes what is on screen starts an animation.
 // It crawls the app instead of listing buttons. From a few saved states (first run, gym setup, the onboarding
-// schedule, Today, a workout, its rest, a finished workout, signed in with Friends) it opens each screen, taps every
-// visible control there (one click event from page JS, so a button's own :active press and focus styles never
-// count) and follows each tap that opens another screen or sheet without saving anything, up to MAX_DEPTH deep.
+// schedule, Today, Today after a skip, a workout, its rest, a finished workout, signed in with Friends) it opens each
+// screen, taps every visible control there (one click event from page JS, so a button's own :active press and focus
+// styles never count) and follows each tap that opens another screen or sheet without saving anything, up to
+// MAX_DEPTH deep.
 // A tap changed the screen when what is drawn differs once it settles (boxes, text, colors, transforms of every
 // visible element, on the page: what scrolling alone brings into view is no change; clocks and endless loops left
 // out). It animated when a WAAPI animation, CSS animation or transition, or View Transition started on something
 // visible (a button's press pulse aside), and every element it changed is in, around or pushed along (after one
-// that animates its size) by something that animated: a toast sliding in while the list behind it jumps fails.
+// that animates its size) by something that animated: a message popping in while the list behind it jumps fails.
 // No-preference motion only: with reduced motion most of this motion is meant to be absent (CLAUDE.md), see motion.js.
 // TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
@@ -624,6 +625,8 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
       {name: 'Gym setup (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
       {name: 'Schedule (onboarding)', part: 'setup', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Today', part: 'today', state: 'planned', path: []},
+      // a skip says where the workout went, under Start, with Undo
+      {name: 'Today skipped', part: 'today', state: 'planned', path: [{click: '#skipT'}]},
       // tabs and gyms past onboarding, so their sheets' own sheets are in reach too
       {name: 'Schedule', part: 'setup', state: 'planned', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Exercises', part: 'today', state: 'planned', path: [{eval: 'T.goTo("hist")'}]},
@@ -658,10 +661,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
      */
     const enter = async (p, scene, soft = false) => {
       if (soft) {
-        await p.evaluate(() => {
-          window.T.hideToast();
-          window.T.closeSheet();
-        });
+        await p.evaluate(() => window.T.closeSheet());
         await settle(p);
         await p.evaluate((saved) => {
           const T = window.T;
@@ -751,13 +751,12 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
               key: childKey,
             });
         }
-        // back to the scene, cheapest first: as it is, without the toast, Back (a sheet opened from this one) or
-        // closing the sheet, its screen again; else open it again (enter)
+        // back to the scene, cheapest first: as it is, Back (a sheet opened from this one) or closing the sheet, its
+        // screen again; else open it again (enter)
         try {
           dirty = result.saved ? 'hard' : 'soft';
           for (const back of [
             null,
-            () => window.T.hideToast(),
             ({sheetScene}) =>
               sheetScene ? document.querySelector('#shClose[aria-label=Back]')?.click() : window.T.closeSheet(),
             ({sheetScene, view}) => !sheetScene && window.T.goTo(view),

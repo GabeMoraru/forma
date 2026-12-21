@@ -7,14 +7,14 @@
   import {authState} from './app/auth.ts';
   import {watchFriends} from './app/friends.svelte.ts';
   import {keepWeeksSettled} from './app/weeks.svelte.ts';
-  import {store} from './model/store.svelte.ts';
+  import {saveStatus, store} from './model/store.svelte.ts';
+  import {grow} from './ui/motion.ts';
   import {syncWidgetWithNextWorkout} from './app/widget.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
   import LevelButton from './ui/parts/LevelButton.svelte';
   import SheetHost from './ui/SheetHost.svelte';
   import Tabs from './ui/Tabs.svelte';
-  import Toast from './ui/Toast.svelte';
   import Library from './ui/screens/Library.svelte';
   import Schedule from './ui/screens/Schedule.svelte';
   import Session from './ui/screens/Session.svelte';
@@ -142,6 +142,12 @@
     <button id="guideBtn" class="round" aria-label="Guide" onclick={() => openGuide()}><Icon name="guide" /></button>
   </div>
 </header>
+<!-- a save that reached neither this device nor the account: on every screen until a save works again -->
+{#if saveStatus.dataAtRisk}
+  <p id="saveWarning" role="alert" transition:grow>
+    <Icon name="alert" size={18} /><span>{saveStatus.dataAtRisk}</span>
+  </p>
+{/if}
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>
   {#if screen === 'signin'}
     <SignIn />
@@ -159,5 +165,4 @@
     <Today />
   {/if}
 </main>
-<Toast />
 <SheetHost />

@@ -7,6 +7,18 @@
   import {grow, reveal} from '../motion.ts';
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
+  import {syncProblemMessage} from '../../app/sync.svelte.ts';
+
+  // Sign out found changes not sent yet ('unsent': asked here), or couldn't sign out ('failed')
+  let signOutStop = $state<'unsent' | 'failed' | null>(null);
+  let signingOut = $state(false);
+  async function signOut(evenIfUnsent = false) {
+    signingOut = true;
+    const outcome = await webAuth.signOut(evenIfUnsent);
+    signingOut = false;
+    // signed out: the app reloads
+    signOutStop = outcome === 'signedOut' ? null : outcome;
+  }
 </script>
 
 {#if store.cfg.onboarding}<OnboardingSteps current={1} />{/if}
@@ -36,6 +48,24 @@
 {#if authState.signedIn}
   <p class="note account">
     {authState.email || 'Signed in'} ·
-    <button class="text" id="signOut" onclick={() => webAuth.signOut()}>Sign out</button>
+    <button class="text" id="signOut" disabled={signingOut} onclick={() => signOut()}>Sign out</button>
   </p>
+  <!-- the account's sync, while it isn't keeping up: saves wait on this device -->
+  {#if syncProblemMessage()}
+    <p class="note refusal syncNote" id="syncNote" role="status" transition:grow>{syncProblemMessage()}</p>
+  {/if}
+  {#if signOutStop === 'unsent'}
+    <p class="note problem signOutAsk" id="signOutAsk" role="alert" transition:grow>
+      Some changes are not synced yet. Signing out loses them.<button
+        class="text"
+        id="signOutAnyway"
+        disabled={signingOut}
+        onclick={() => signOut(true)}
+      >
+        Sign out anyway
+      </button>
+    </p>
+  {:else if signOutStop === 'failed'}
+    <p class="note problem" id="signOutFailed" role="alert" transition:grow>Could not sign out. Try again.</p>
+  {/if}
 {/if}

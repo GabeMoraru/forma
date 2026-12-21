@@ -23,7 +23,7 @@
   } from '../../app/friends.svelte.ts';
   import {reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
-  import {grow, pulse, reveal, rise} from '../motion.ts';
+  import {grow, popIn, pulse, reveal, rise} from '../motion.ts';
   import Switch from '../parts/Switch.svelte';
   import {openFriend} from '../sheets/index.ts';
   import FindFriend from './FindFriend.svelte';
@@ -33,6 +33,10 @@
 
   let busy = $state(false);
   let editingHandle = $state(false);
+  // why the switch couldn't change, shown under it
+  let sharingProblem = $state('');
+  // the username was copied (no share sheet here): the share button shows a check for a moment
+  let handleCopied = $state(false);
 
   function load() {
     loadFriends();
@@ -48,8 +52,14 @@
   async function toggle() {
     busy = true;
     const on = !sharing();
-    if ((await setSharing(on)) && on) load();
+    sharingProblem = await setSharing(on);
+    if (!sharingProblem && on) load();
     busy = false;
+  }
+  async function shareMyHandle() {
+    if (!(await shareHandle())) return;
+    handleCopied = true;
+    setTimeout(() => (handleCopied = false), 1600);
   }
   // you and your friends, by XP this week; you are "You" until you pick a username
   const board = $derived(
@@ -89,6 +99,11 @@
   detail="Level, streak and workouts. Never weights or reps."
   onchange={toggle}
 />
+{#if sharingProblem || (sharing() && friends.publishFailed)}
+  <p class="note problem" id="sharingProblem" role="alert" transition:grow>
+    {sharingProblem || 'Couldn’t update what friends see'}
+  </p>
+{/if}
 {#if sharing()}
   <div class="friendsBody" transition:grow={{duration: 340}}>
     <FriendRequests />
@@ -136,8 +151,15 @@
           <div class="myHandle" transition:grow={{duration: 260}}>
             <span class="name">Your username<b id="myHandle" use:pulse={myHandle()}>@{myHandle()}</b></span>
             <button class="text" id="changeHandle" onclick={() => (editingHandle = true)}>Change</button>
-            <button class="round" id="shareHandle" aria-label="Share your username" onclick={shareHandle}>
-              <Icon name="share" size={19} />
+            <button
+              class="round"
+              id="shareHandle"
+              aria-label={handleCopied ? 'Copied' : 'Share your username'}
+              onclick={shareMyHandle}
+            >
+              {#key handleCopied}<span class="iconSwap" in:popIn>
+                  <Icon name={handleCopied ? 'check' : 'share'} size={19} />
+                </span>{/key}
             </button>
           </div>
         {/if}

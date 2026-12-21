@@ -9,7 +9,6 @@
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, plural} from '../../lib/format.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, arrive, EASE, glide, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
@@ -35,7 +34,7 @@
   import Icon from '../Icon.svelte';
   import ShortName from '../ShortName.svelte';
   import {nameParts} from '../names.ts';
-  import {flySpark, pill, pulse, rise} from '../motion.ts';
+  import {flySpark, grow, pill, popIn, pulse, rise, shake} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
   import RollingDigits from '../parts/RollingDigits.svelte';
   import SetPips from '../parts/SetPips.svelte';
@@ -48,12 +47,11 @@
   const s = $derived(ui.session.id ? store.sess[ui.session.id] : undefined);
   const pages = $derived(s ? pagesOf(s) : []);
   $effect(() => {
-    if (!s || s.done) goTo('today');
-    else if (!pages.length) {
-      toast('Check gym equipment to resume');
-      goTo('today');
-    }
+    // no exercises left at this gym: Today says so, with Change gym
+    if (!s || s.done || !pages.length) goTo('today');
   });
+  // why the last Log set (or Finish) tap didn't go through, above Log set, for the set it was about (by its draft key)
+  let entryProblem = $state<{set: string; text: string} | null>(null);
   // a screen is one exercise or a superset pair; its sets run A1, B1, A2, B2…
   const pageIndex = $derived(Math.max(0, Math.min(ui.session.page, pages.length - 1)));
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
@@ -282,7 +280,7 @@
     // the shown set changes once it is logged: take what is needed first
     const {e: ei, k} = order[position],
       {i} = pg[ei],
-      at = {pos: position, ei, page: pageIndex, name: tabName(order[position]), id: setDraftKey(i, k)},
+      at = {pos: position, ei, page: pageIndex, id: setDraftKey(i, k)},
       done = s.log[logKey(s.tpl, i)]?.[k];
     const entry = readSetEntry(
       field('L').value,
@@ -292,34 +290,24 @@
     if ('invalidField' in entry) {
       if (entry.invalidField === 'load') {
         field('L').focus();
-        return toast('Enter a weight in lb');
-      }
-      if (entry.invalidField === 'reps') {
+        entryProblem = {set: at.id, text: 'Enter a weight in lb'};
+      } else if (entry.invalidField === 'reps') {
         field('R').focus();
-        return toast('Enter whole reps');
+        entryProblem = {set: at.id, text: 'Enter whole reps'};
+      } else {
+        shake(document.getElementById('rir'));
+        entryProblem = {set: at.id, text: 'Choose reps in reserve'};
       }
-      animate(document.getElementById('rir'), [
-        {transform: 'translateX(-6px)'},
-        {transform: 'translateX(6px)'},
-        {transform: 'none'},
-      ]);
-      return toast('Choose reps in reserve');
+      return;
     }
+    entryProblem = null;
     // where the tap was, before the screen moves on: a new set's spark flies from here
     const tappedAt = document.getElementById('log')!.getBoundingClientRect();
     const outcome = logSet(s.id, {slotIndex: i, setIndex: k, ...entry});
     if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
-    // the bar under Log set shows what was logged (a toast there would cover the controls)
+    // what was logged shows where it went: the set's check draws, a spark flies to its pill, the rest bar opens
+    // under Log set ("All sets logged" after the last one); an update pops the numbers just saved
     if (outcome.rest) startRest(outcome.rest);
-    toast(
-      entry.rir === PAST_FAILURE
-        ? 'Past failure: stop a rep sooner'
-        : outcome.updated
-          ? at.name + ' updated'
-          : outcome.next
-            ? at.name + ' logged'
-            : outcome.headline,
-    );
     tick().then(() => {
       // the set's check draws itself (again, for an update)
       const drawCheck = () =>
@@ -410,11 +398,19 @@
     </button>
     <!-- away from the screen the rest leads into, its countdown rides in the header; a tap goes back -->
     <span class="sbarMid">
-      {#if resting && rest && !restHere}
-        <button id="restChip" transition:fade={{duration: 150}} onclick={() => move(rest.page)}>
-          {@render restRing(rest.ends_at!, rest.total_ms)}<b>
-            <RollingDigits value={timeLabel(Math.ceil(restLeft / 1000))} />
-          </b><span class="visuallyHidden"> rest: back to the next set </span>
+      {#if rest?.ends_at && !restHere}
+        <!-- a rest that ran out stays a moment as "Rest done", until it folds away (app/session.ts) -->
+        <button
+          id="restChip"
+          class={[rest.finished && 'done']}
+          transition:fade={{duration: 150}}
+          onclick={() => move(rest.page)}
+        >
+          {#if rest.finished}<span class="restDoneMark" in:popIn><Icon name="check" size={16} /></span><b>
+              Rest done
+            </b>{:else}{@render restRing(rest.ends_at, rest.total_ms)}<b>
+              <RollingDigits value={timeLabel(Math.ceil(restLeft / 1000))} />
+            </b>{/if}<span class="visuallyHidden"> rest: back to the next set </span>
         </button>
       {:else}
         <span id="dayName" transition:fade={{duration: 150}}>{workoutName(s)}</span>
@@ -424,7 +420,12 @@
       id="finish"
       use:pulse={mainDone}
       onclick={() => {
-        if (!totalLogged(s)) return toast('Log a set before finishing');
+        if (!totalLogged(s)) {
+          // said above Log set, where the first set is logged
+          shake(document.getElementById('log'));
+          entryProblem = {set: shownSetDraftKey(), text: 'Log a set before finishing'};
+          return;
+        }
         if (mainDone) return finishWorkout(s);
         openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finishWorkout(s)});
       }}
@@ -603,6 +604,11 @@
                   Skip<small>{skippedRestXp.short} XP</small>
                 </button>{/if}
             </div>
+          {/if}
+          {#if entryProblem?.set === id}
+            <p class="note refusal entryProblem" id="entryProblem" role="alert" transition:grow={{duration: 220}}>
+              {entryProblem.text}
+            </p>
           {/if}
           <button class="primary" id="log" disabled={gated} onclick={log}>
             <i class="sheen" aria-hidden="true"></i>

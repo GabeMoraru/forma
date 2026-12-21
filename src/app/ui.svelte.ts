@@ -35,6 +35,10 @@ export const ui = $state({
   booting: true,
   /** the account's documents came from the server (or there is no account): safe to derive and save from them */
   serverData: false,
+  /** why the account isn't in sync right now ('' when it is; worded by syncProblemMessage in app/sync.svelte.ts) */
+  syncProblem: '' as '' | 'unreachable' | 'paused' | 'failed',
+  /** how the week that just ended went (points.svelte.ts weekSummary), shown once on Today */
+  endedWeekSummary: '',
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},
   /** typed but not yet logged values, by "<slot>_<set>" + L (load), R (reps) or I (RIR) */

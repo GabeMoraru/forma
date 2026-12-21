@@ -1,6 +1,5 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import {EX} from '../../model/catalog.ts';
   import {exerciseOfStation, gymOfStation} from '../../model/keys.ts';
   import {stepOf} from '../../model/select.svelte.ts';
@@ -45,7 +44,7 @@
     data.delete('step');
     store.cfg.setup[station] = Object.fromEntries([...data].map(([a, b]) => [a, String(b).trim()]));
     saveCfg();
-    toast('Settings saved');
+    // the Machine setup row shows what was saved
     if (back) back();
     else closeSheet();
   }

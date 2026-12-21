@@ -26,6 +26,7 @@ export const ICONS = {
   play: 'M6 4Q6 2 8 3l13 8q1 1 0 2L8 21q-2 1-2-1Z',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
   lock: 'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',
+  alert: 'M12 3 2 20h20ZM12 10v4m0 3v.5',
   list: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
   guide: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2m0 0v13',
   share: 'M12 15V3M8 7l4-4 4 4M8 10H6v11h12V10h-2',

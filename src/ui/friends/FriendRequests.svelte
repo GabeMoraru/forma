@@ -1,18 +1,20 @@
-<!-- Friend requests waiting for you: Accept adds them to the board, ✕ declines (they aren't told). -->
+<!-- Friend requests waiting for you: Accept moves them to the board, ✕ declines (they aren't told). -->
 <script lang="ts">
   import {acceptRequest, declineRequest, requests} from '../../app/friends.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
   import type {FriendRequest} from '../../app/friends.svelte.ts';
   import Icon from '../Icon.svelte';
   import {avatarInitial} from './avatar.ts';
   import {grow, pulse, reveal} from '../motion.ts';
 
   let busy = $state('');
+  // why an answer didn't go through, under that request
+  let problem = $state<{uid: string; message: string} | null>(null);
   async function answer(request: FriendRequest, accept: boolean) {
     busy = request.uid;
-    const done = accept ? await acceptRequest(request) : await declineRequest(request);
+    problem = null;
+    const message = accept ? await acceptRequest(request) : await declineRequest(request);
+    if (message) problem = {uid: request.uid, message};
     busy = '';
-    if (done && accept) toast(`${request.handle} added`);
   }
 </script>
 
@@ -45,6 +47,11 @@
             <Icon name="check" size={20} />
           </button>
         </li>
+        {#if problem?.uid === r.uid}
+          <li class="note problem" id="requestProblem" role="alert" transition:grow={{duration: 220}}>
+            {problem.message}
+          </li>
+        {/if}
       {/each}
     </ul>
   </section>

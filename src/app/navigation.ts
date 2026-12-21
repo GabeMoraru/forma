@@ -1,4 +1,3 @@
-import {hideToast} from '../lib/feedback.svelte.ts';
 import {viewTransition} from '../lib/motion.ts';
 import {saveCfg, store} from '../model/store.svelte.ts';
 import {sheet} from './sheet.svelte.ts';
@@ -12,7 +11,6 @@ export function goTo(view: View) {
   if (pending_view === view) return;
   const serial = ++navigation_serial;
   pending_view = null;
-  if (ui.view !== view) hideToast();
   if (store.cfg.onboarding && view !== 'setup' && view !== 'week') {
     delete store.cfg.onboarding;
     saveCfg();
