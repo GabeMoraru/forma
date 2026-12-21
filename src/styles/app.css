@@ -4852,7 +4852,7 @@ dialog .ssPick {
 /* the tapped element lights up as the dot presses it */
 .a2hsScreen .hit {
   background: #ffffff33;
-  transition: background-color 0.12s 1s;
+  transition: background-color 0.12s;
 }
 .a2hsScreen .a2hsMore.hit {
   background: #5d5c69;
@@ -4885,7 +4885,9 @@ dialog .ssPick {
   box-shadow:
     0 0 0 1px #0003,
     0 4px 12px #0007;
-  animation: a2hsPress 0.4s var(--ease-out) 0.94s both;
+}
+.a2hsTouch.pressing b {
+  animation: a2hsPress 0.4s var(--ease-out);
 }
 .a2hsTouch b:after {
   content: '';
@@ -4894,7 +4896,9 @@ dialog .ssPick {
   border: 2px solid #fff;
   border-radius: 50%;
   opacity: 0;
-  animation: a2hsRing 0.5s ease-out 1.04s;
+}
+.a2hsTouch.pressing b:after {
+  animation: a2hsRing 0.5s ease-out 0.1s;
 }
 @keyframes a2hsPress {
   40% {
@@ -4949,6 +4953,12 @@ dialog .ssPick {
 .a2hsBottom .playback {
   min-height: 44px;
   margin: 0;
+}
+/* the label pulses as Pause and Play swap, like the caption beside it */
+.a2hsPlaybackLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 /* two lines tall, so the sheet keeps its height as most captions change */
 .a2hsSay {

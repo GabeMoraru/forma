@@ -1,6 +1,7 @@
 // Run with Playwright. The Add to Home Screen guide: in iPhone Safari it ends onboarding, plays every step and fits
-// small phones, pauses like the exercise demos, and opens again from Schedule; opened from the Home Screen, or on other
-// browsers, it never shows.
+// small phones (the touch dot presses each tap only once it is on it), pauses like the exercise demos, and opens again
+// from Schedule; opened from the Home Screen, or on other browsers, it never offers itself, but Schedule still plays it
+// again on request.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -39,17 +40,25 @@ async function finishOnboarding(p) {
         await finishOnboarding(p);
         const guide = p.locator('dialog .a2hsScreen');
         assert.equal(await p.evaluate(() => T.ui.view), 'today', 'onboarding ends on Today');
-        // Schedule offers the guide again, only where it applies
+        // Schedule offers the guide again, everywhere
         const reopenRow = async () => {
           await p.locator('[data-view=week]').tap();
           return p.locator('#homeScreenGuide').count();
         };
         if (!userAgent || homeScreen) {
           assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
-          assert.equal(await reopenRow(), 0, 'no Add to Home Screen row outside iPhone Safari');
+          assert.equal(await reopenRow(), 1, 'Schedule offers the guide outside iPhone Safari too');
+          assert.equal(
+            (await p.locator('#homeScreenGuide .name').innerText()).split('\n')[0].trim(),
+            'Home Screen guide',
+          );
+          await p.locator('#homeScreenGuide').tap();
+          await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row plays the guide again'));
+          assert.deepEqual(errors, []);
           return;
         }
-        // every scene plays: the touch dot rests on the element each tap names, and is gone on the Home Screen.
+        // every scene plays: the touch dot presses the element each tap names only once it is on it, and is gone on the
+        // Home Screen.
         // Once it has landed, the page's clock skips the rest of the scene.
         const landed = (scene) =>
           p
@@ -64,7 +73,11 @@ async function finishOnboarding(p) {
                   b = touch.getBoundingClientRect();
                 const x = b.left + b.width / 2,
                   y = b.top + b.height / 2;
-                return x > a.left && x < a.right && y > a.top && y < a.bottom;
+                const onTarget = x > a.left && x < a.right && y > a.top && y < a.bottom;
+                // a press anywhere else is the bug this guards: wait for the press, then it must be on target
+                if (!touch.classList.contains('pressing')) return false;
+                if (!onTarget) throw new Error(`scene ${scene}: the dot pressed off its target`);
+                return true;
               },
               scene,
               {timeout: 5000},
