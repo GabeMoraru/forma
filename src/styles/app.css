@@ -4950,7 +4950,7 @@ dialog .ssPick {
   min-height: 44px;
   margin: 0;
 }
-/* as tall as the longest caption, so the sheet keeps its height as they change */
+/* two lines tall, so the sheet keeps its height as most captions change */
 .a2hsSay {
   flex: 1;
   min-height: 2.8em;
@@ -4959,11 +4959,6 @@ dialog .ssPick {
   font-weight: 700;
   line-height: 1.4;
   text-wrap: balance;
-}
-@media (max-width: 370px) {
-  .a2hsSay {
-    min-height: 4.2em;
-  }
 }
 /* reduced motion: the dot jumps and the scenes fade */
 @media (prefers-reduced-motion: reduce) {
