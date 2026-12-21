@@ -229,10 +229,10 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
     frame = 0;
     if (!canvas.isConnected || !visible) return;
     const busy = spinAt >= 0 || x !== null || release !== null;
-    // idle sway holds while the screen changes or a sheet slides
-    if (busy || (t - last >= 33 && !screenOrSheetMoving())) {
+    if (busy || t - last >= 33) {
       last = t;
-      render(t);
+      // idle sway holds while the screen changes or a sheet slides
+      if (busy || !screenOrSheetMoving()) render(t);
     }
     const swaying = !reducedMotion.matches && (t < swayUntil || t % GLINT_EVERY_MS < GLINT_MS);
     if (busy || swaying) frame = requestAnimationFrame(tick);
