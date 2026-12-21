@@ -1,6 +1,6 @@
 /* Orthographic lathe. Project rings along the weight axis and shade the exposed
    half of each cylinder. The end cap artwork lives in the rotating face plane. */
-import {animate, reducedMotion} from '../../lib/motion.ts';
+import {animate, reducedMotion, screenOrSheetMoving} from '../../lib/motion.ts';
 
 /** Draws the hero dumbbell on a canvas inside a button: it idles (a slow sway, a gentle bob and a
     passing glint), tap spins it, drag tilts it. Idle motion runs only on screen, for SWAY_MS after it shows or is touched, and
@@ -231,7 +231,8 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
     const busy = spinAt >= 0 || x !== null || release !== null;
     if (busy || t - last >= 33) {
       last = t;
-      render(t);
+      // idle sway holds while the screen changes or a sheet slides
+      if (busy || !screenOrSheetMoving()) render(t);
     }
     const swaying = !reducedMotion.matches && (t < swayUntil || t % GLINT_EVERY_MS < GLINT_MS);
     if (busy || swaying) frame = requestAnimationFrame(tick);

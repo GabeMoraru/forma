@@ -1,5 +1,5 @@
 import {EX, type ExerciseId} from '../../model/catalog.ts';
-import {animate, EASE, glide, reducedMotion} from '../../lib/motion.ts';
+import {animate, EASE, glide, reducedMotion, screenOrSheetMoving} from '../../lib/motion.ts';
 import {iconSvg} from '../icons.ts';
 import {studioGPU} from './gpu.ts';
 import {formStudio, type AthleteModel, type Limb, type Vec3} from './studio.ts';
@@ -1223,7 +1223,9 @@ export function mountDemo(el: HTMLElement): () => void {
       running = false;
       return;
     }
-    if (now - last >= interval || dirty || flight || coast) {
+    // the rep holds still while its sheet slides or the screen changes (it was drawn once, so it never shows blank)
+    if (typeof prev === 'number' && !dirty && !flight && !coast && screenOrSheetMoving()) last = now;
+    else if (now - last >= interval || dirty || flight || coast) {
       const elapsed = Math.max(0, Math.min(200, now - last));
       if (flight) {
         const {from, to, at} = flight,
@@ -1432,6 +1434,7 @@ const drawn = new Set<HTMLCanvasElement>(),
   moving = new Set<HTMLCanvasElement>(),
   MOVING_THUMBS = 3;
 let previewFrame = 0,
+  previewWait = 0,
   rankedAt = 0;
 // Size the bitmap to the element's physical pixels, capped so a large live preview stays cheap.
 function fitPreview(canvas: HTMLCanvasElement) {
@@ -1467,8 +1470,10 @@ function previewTick(now: number) {
     rankedAt = now;
     rankPreviews();
   }
-  const panel = document.getElementById('panel') as HTMLDialogElement | null;
-  let runnable = false;
+  const panel = document.getElementById('panel') as HTMLDialogElement | null,
+    // a screen change or a sliding sheet gets every frame; the loops pick up where they stopped
+    settling = screenOrSheetMoving();
+  let runnable = settling;
   for (const canvas of drawn) {
     const state = previewState.get(canvas);
     if (!state?.draw || !canvas.isConnected || !state.seen) {
@@ -1476,6 +1481,7 @@ function previewTick(now: number) {
       continue;
     }
     const held =
+      settling ||
       canvas.closest('button')?.hasAttribute('data-paused') ||
       (panel && panel.open !== panel.contains(canvas)) ||
       !(state.live || moving.has(canvas));
@@ -1516,17 +1522,38 @@ function previewTick(now: number) {
   if (!drawn.size) return;
   // while nothing can move (a sheet covers them, paused, scrolled out of the top ranks) look again a few times a
   // second instead of every frame
-  previewFrame = runnable
-    ? requestAnimationFrame(previewTick)
-    : window.setTimeout(() => (previewFrame = requestAnimationFrame(previewTick)), 400);
+  if (runnable) previewFrame = requestAnimationFrame(previewTick);
+  else
+    previewWait = window.setTimeout(() => {
+      previewWait = 0;
+      runPreviews();
+    }, 400);
 }
 function runPreviews() {
-  if (!previewFrame && drawn.size && !reducedMotion.matches) previewFrame = requestAnimationFrame(previewTick);
+  if (previewFrame || !drawn.size || reducedMotion.matches) return;
+  // a thumbnail that can move now does not wait out the slow look-again
+  clearTimeout(previewWait);
+  previewWait = 0;
+  previewFrame = requestAnimationFrame(previewTick);
+}
+// Thumbnails' first frames: one per animation frame, none while a screen or sheet moves (iOS has no
+// requestIdleCallback, so a list scrolled or opened into view would otherwise draw them all in one long task).
+const firstDraws: (() => boolean)[] = [];
+let firstDrawFrame = 0;
+function drawNextFirst() {
+  firstDrawFrame = 0;
+  // a thumbnail scrolled away or gone meanwhile is skipped (it queues again when it comes back)
+  if (!screenOrSheetMoving()) while (firstDraws.length && !firstDraws.shift()!());
+  if (firstDraws.length) firstDrawFrame = requestAnimationFrame(drawNextFirst);
 }
 function startPreview(canvas: HTMLCanvasElement, state: PreviewState) {
   state.started = true;
-  function renderPreview() {
-    if (!canvas.isConnected || previewState.get(canvas) !== state) return;
+  function renderPreview(): boolean {
+    if (!canvas.isConnected || previewState.get(canvas) !== state) return false;
+    if (!state.seen) {
+      state.started = false;
+      return false;
+    }
     const view = camera(canvas, state.key),
       [yaw, pitch] = specs[state.key].view;
     state.draw = view([yaw, pitch]);
@@ -1557,9 +1584,13 @@ function startPreview(canvas: HTMLCanvasElement, state: PreviewState) {
     drawn.add(canvas);
     rankedAt = 0;
     runPreviews();
+    return true;
   }
-  if ('requestIdleCallback' in window && !state.live) requestIdleCallback(renderPreview, {timeout: 180});
-  else renderPreview();
+  if (state.live) renderPreview();
+  else {
+    firstDraws.push(renderPreview);
+    firstDrawFrame ||= requestAnimationFrame(drawNextFirst);
+  }
 }
 function watchPreview(canvas: HTMLCanvasElement, key: string) {
   fitPreview(canvas);

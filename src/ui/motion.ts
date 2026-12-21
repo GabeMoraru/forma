@@ -25,7 +25,7 @@ export const pill: Action<HTMLElement> = (group) => {
           {transform: 'none', opacity: 1},
         ],
         {
-          duration: 280,
+          duration: 320,
           easing: EASE.spring,
         },
       );
@@ -61,7 +61,7 @@ export const pill: Action<HTMLElement> = (group) => {
         },
         {transform: 'none', transformOrigin: '0 0'},
       ],
-      {duration: 320, easing: EASE.out},
+      {duration: 380, easing: EASE.out},
     );
     const end = () => {
       if (stopRunning !== end) return;
@@ -92,7 +92,7 @@ export const pulse: Action<HTMLElement, unknown> = (element, value) => {
           {opacity: 1, transform: 'none'},
         ],
         {
-          duration: 300,
+          duration: 340,
           easing: EASE.spring,
         },
       );
@@ -106,10 +106,10 @@ export function revealRows(root: Element | null | undefined) {
   [...root.children].slice(0, 9).forEach((row, i) =>
     row.animate(
       [
-        {opacity: 0.45, transform: 'translateY(9px)'},
+        {opacity: 0.45, transform: 'translateY(12px)'},
         {opacity: 1, transform: 'none'},
       ],
-      {duration: 255, delay: i * 22, easing: EASE.out, fill: 'backwards'},
+      {duration: 340, delay: i * 30, easing: EASE.out, fill: 'backwards'},
     ),
   );
 }
@@ -122,12 +122,12 @@ export const grow = (node: Element, {duration = 300} = {}): TransitionConfig =>
   reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration, easing: cubicOut});
 /** Svelte transition: a card rises into place as it fades in; a quick fade with reduced motion. */
 export const rise = (node: Element): TransitionConfig =>
-  reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : fly(node, {y: 10, duration: 260, easing: cubicOut});
+  reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : fly(node, {y: 14, duration: 340, easing: cubicOut});
 /** Svelte transition: a mark or chip pops in with a little overshoot; a quick fade with reduced motion. */
 export const popIn = (node: Element): TransitionConfig =>
   reducedMotion.matches
     ? fade(node, {duration: REDUCED_FADE_MS})
-    : scale(node, {start: 0.6, duration: 360, easing: backOut});
+    : scale(node, {start: 0.6, duration: 420, easing: backOut});
 /**
  * A mint spark arcs from `from` (where the tap was) into `target`: across on one curve, up on another, so the path
  * bends like a throw. Two nested transforms, nothing laid out. Returns the ms until it lands (0: it did not fly).
