@@ -343,6 +343,7 @@ export const EXERCISES = {
   toepressB: {
     g: 'calves',
     n: 'Bilateral toe press (leg press, straight leg)',
+    shortName: 'Two-leg toe press',
     eq: 'plate',
     m: 'Calves',
     tempo: '4100',

@@ -11,7 +11,7 @@ const ANY = {ignoreVary: true};
 const KEEP_MS = 30 * 864e5,
   DAY_MS = 864e5;
 // on a weak signal a launch shows the last copy instead of a blank screen
-const NAVIGATION_TIMEOUT_MS = 2500;
+const NAVIGATION_TIMEOUT_MS = 1000;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -44,7 +44,10 @@ async function cacheLoaded(urls) {
     url.search = '';
     if (await cache.match(url.href, ANY)) continue;
     const response = await fetch(url.href).catch(() => null);
-    if (response && usable(response)) await cache.put(url.href, await stamped(response));
+    if (!response || !usable(response)) continue;
+    if (response.headers.get('content-type')?.includes('text/html'))
+      await savePage(cache, url.href, response).catch(() => {});
+    else await cache.put(url.href, await stamped(response));
   }
 }
 
@@ -67,7 +70,7 @@ async function networkFirst(event) {
   let saved = Promise.resolve();
   const fromNetwork = fetch(event.request).then((response) => {
     // cloned before the page reads the body; saved even when the cached copy was shown first
-    if (usable(response)) saved = stamped(response.clone()).then((copy) => cache.put(page.href, copy).then(prune));
+    if (usable(response)) saved = savePage(cache, page.href, response.clone());
     return response;
   });
   event.waitUntil(fromNetwork.then(() => saved).catch(() => {}));
@@ -77,6 +80,34 @@ async function networkFirst(event) {
     fromNetwork.catch(() => cached),
     new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, cached)),
   ]);
+}
+
+/** Keeps a page only once everything it can load is kept, lazy sheets too: a launch that showed the last copy never
+    fetched a new build's files, and offline a workout could not be finished without them. */
+async function savePage(cache, href, response) {
+  const page = await stamped(response),
+    wanted = new Set();
+  const keep = async (url) => {
+    if (wanted.has(url)) return;
+    wanted.add(url);
+    let file = await cache.match(url, ANY);
+    if (!file) {
+      const loaded = await fetch(url);
+      // the last page stays
+      if (!usable(loaded)) throw new Error('not kept: ' + url);
+      file = await stamped(loaded);
+      await cache.put(url, file.clone());
+    }
+    // a script names the hashed files it loads later
+    if (url.endsWith('.js'))
+      await Promise.all(
+        [...(await file.text()).matchAll(/[\w.-]+-[\w-]{8}\.(?:js|css)\b/g)].map(([name]) => keep(new URL(name, url).href)),
+      );
+  };
+  const named = [...(await page.clone().text()).matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)];
+  await Promise.all(named.map(([, path]) => keep(new URL(path, href).href)));
+  await cache.put(href, page);
+  await prune();
 }
 
 async function cacheFirst(event) {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {animate} from '../../lib/motion.ts';
   import {WEEKDAYS} from '../../lib/dates.ts';
-  import {MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from '../../model/program.ts';
+  import {MAX_TRAINING_DAYS_PER_WEEK} from '../../model/program.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {DayMode} from '../../model/types.ts';
   import {pill} from '../motion.ts';
@@ -9,7 +9,7 @@
   // Gyms & days: a mode per weekday, and its gym when there are several
   const MODES: [DayMode, string][] = [
     ['pref', 'Lift'],
-    ['rest', 'No lift'],
+    ['rest', 'Rest'],
   ];
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const days = $derived(store.cfg.days || []);
@@ -33,11 +33,9 @@
 </script>
 
 <section>
-  <div class="heading"><h2>Usual week</h2></div>
-  <p class="note">
-    Choose your available lifting days. The plan uses at most {MAX_TRAINING_DAYS_PER_WEEK} a week, never more than {MAX_TRAINING_DAYS_IN_A_ROW}
-    in a row.
-  </p>
+  <!-- the first run's page is this week alone: its title says so -->
+  {#if !store.cfg.onboarding}<div class="heading"><h2>Usual week</h2></div>{/if}
+  <p class="note">Pick every day you could train. Forma uses up to {MAX_TRAINING_DAYS_PER_WEEK}.</p>
   <div class="surface">
     {#each WEEK as d (d)}
       {@const mode = days[d]?.s === 'pref' ? 'pref' : 'rest'}

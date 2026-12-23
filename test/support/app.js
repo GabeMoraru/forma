@@ -1,6 +1,6 @@
 // Opens the app once its modules expose window.T (see src/main.ts).
 // Tests run against one build of the app (`vite build --mode test`: the production bundle plus window.T), served statically.
-// `npm test` builds it once for every test file (test/support/setup.js passes FORMA_TEST_URL); a file run on its own builds its own.
+// A run builds it once for every test file (test/support/setup.js passes FORMA_TEST_URL); a file run on its own builds its own.
 // Served on 127.0.0.1, not localhost, so the app stays on the device unless a test supplies window.firebaseStandIn.
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -54,6 +54,17 @@ const sessions = new WeakMap();
 export async function setAnimationSpeed(p, playbackRate) {
   if (!sessions.has(p)) sessions.set(p, p.context().newCDPSession(p));
   await (await sessions.get(p)).send('Animation.setPlaybackRate', {playbackRate});
+}
+
+/** Waits until what a tap started has played: no screen change, no animation running but loops and countdowns. */
+export async function settled(p) {
+  // a screen changes a frame after its tap
+  await p.waitForTimeout(60);
+  await p.waitForFunction(
+    () =>
+      !('nav' in document.documentElement.dataset) &&
+      !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime <= 3000),
+  );
 }
 
 /** Opens the app and waits `settleMs` once its modules are up. */

@@ -1,0 +1,333 @@
+/* Before the app: boot logo, welcome, sign-in, setup steps */
+@media (max-width: 800px) {
+  main:has(> .obSteps) {
+    display: flex;
+    flex-direction: column;
+  }
+  .obNext {
+    position: sticky;
+    bottom: max(14px, var(--bottom));
+    z-index: 3;
+    margin-top: auto;
+    /* the page behind it: hidden below the button, fading out above it */
+    background: var(--bg);
+    box-shadow:
+      0 36px 0 36px var(--bg),
+      0 -14px 26px 8px #0d0d15e6;
+  }
+  main:has(> .obSteps) .note {
+    margin-block: 0 14px;
+  }
+  main:has(> .obSteps) > section {
+    margin-top: 0;
+  }
+  main:has(> .obSteps) > section:last-of-type {
+    margin-bottom: 24px;
+  }
+}
+/* First visit: the athlete on a lit stage that runs under the status bar and falls off into the night, the pitch and
+   the way in below it, all on one screen. */
+main.welcome {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-width: 560px;
+  height: var(--screen);
+  margin-top: calc(-1 * env(safe-area-inset-top));
+  padding: 0;
+}
+/* the stage reaches the screen's top edge: no fade under the status bar */
+body:has(> main.welcome)::before {
+  content: none;
+}
+main.welcome:has(.boot) {
+  grid-template-rows: 1fr;
+  align-items: center;
+}
+.boot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+}
+.boot:before {
+  content: '';
+  position: absolute;
+  width: 260px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #8061ed52, transparent);
+}
+.boot .welcomeMark {
+  position: relative;
+  font-size: 1.75rem;
+}
+.boot .welcomeMark svg {
+  width: 46px;
+}
+.showcase {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+}
+/* the stage light: brightest behind the athlete, gone before the headline */
+.showcase:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -56px;
+  z-index: -2;
+  background:
+    linear-gradient(transparent 52%, var(--bg) 96%),
+    radial-gradient(ellipse 92% 62% at 50% 44%, #8f7ce6, #5d4e9c 44%, #2c2350 74%, #171327);
+}
+#sample {
+  touch-action: pan-y pinch-zoom;
+  display: block;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+#sample:active {
+  filter: none;
+}
+#sample canvas {
+  position: absolute;
+  inset: env(safe-area-inset-top) 0 0;
+  height: calc(100% - env(safe-area-inset-top));
+  /* a rail that runs out of the picture fades instead of ending at its edge */
+  mask-image: linear-gradient(transparent 8px, #000 64px);
+}
+#sample .contours {
+  mask-image: linear-gradient(#000 60%, transparent 96%);
+}
+/* the exercise on stage; a tap anywhere on the athlete opens its form */
+#sample span {
+  position: absolute;
+  bottom: 10px;
+  right: var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border-radius: 999px;
+  font-size: var(--t-label);
+  background: #181329df;
+}
+#sample span svg {
+  color: var(--violet);
+}
+.showcase .welcomeMark {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 18px);
+  left: var(--pad);
+  font-size: 1.25rem;
+  pointer-events: none;
+}
+.showcase .welcomeMark svg {
+  width: 28px;
+}
+#freeze {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: calc(var(--pad) - 8px);
+  width: 44px;
+  border-radius: 50%;
+  color: #e9e4ff;
+}
+#sample:focus-visible {
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #freeze {
+    display: none;
+  }
+}
+.welcomeBody {
+  position: relative;
+  padding: 0 var(--pad) max(10px, var(--bottom));
+}
+.intro h1 {
+  font-size: clamp(2rem, 11.4vw, 3.25rem);
+  line-height: 1.05;
+}
+.intro em {
+  font-style: normal;
+  display: block;
+  color: var(--violet);
+}
+.intro p {
+  color: var(--muted);
+  line-height: 1.45;
+  text-wrap: pretty;
+  margin-top: 12px;
+}
+.welcomeActions {
+  display: grid;
+  justify-items: center;
+  margin-top: 20px;
+}
+.welcomeActions .primary {
+  margin: 0 0 4px;
+}
+.welcomeActions .note {
+  margin: 4px 0;
+  text-align: center;
+}
+#howItWorks {
+  color: var(--muted);
+}
+@media (max-height: 690px) {
+  .intro h1 {
+    font-size: min(9.4vw, 2.25rem);
+  }
+  .intro p {
+    margin-top: 8px;
+    font-size: var(--t-note);
+  }
+  .welcomeActions {
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcomeMark svg path {
+    animation: slash 0.6s var(--ease-out) backwards;
+  }
+  .welcomeMark path:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .welcomeMark path:last-child {
+    animation-delay: 160ms;
+  }
+  .intro h1,
+  .intro em {
+    animation: lift 0.6s var(--ease-out) backwards;
+  }
+  .intro em {
+    animation-delay: 95ms;
+  }
+  /* the stage light comes on, then the athlete is there */
+  .showcase:before {
+    animation: stageLight 0.9s var(--ease-out);
+  }
+  /* waiting for the account's data: the three slashes sweep through in turn over a breathing glow */
+  .boot:before {
+    animation: bootGlow 2.4s ease-in-out infinite;
+  }
+  .boot .welcomeMark path {
+    animation: bootSlash 1.5s ease-in-out infinite;
+  }
+  .boot .welcomeMark path:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .boot .welcomeMark path:last-child {
+    animation-delay: 0.28s;
+  }
+  .boot .welcomeMark {
+    animation: lift 0.6s var(--ease-out) backwards;
+  }
+  @keyframes bootSlash {
+    0%,
+    100% {
+      opacity: 0.2;
+      transform: translate(-5px, 6px);
+    }
+    35%,
+    65% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes bootGlow {
+    50% {
+      opacity: 0.4;
+      scale: 1.15;
+    }
+  }
+  @keyframes slash {
+    from {
+      opacity: 0;
+      transform: translate(-10px, 12px);
+    }
+  }
+  @keyframes lift {
+    from {
+      opacity: 0.2;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes stageLight {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+  }
+}
+/* the week's result, said over the button that starts it */
+.firstWorkout {
+  text-align: center;
+  color: var(--muted);
+}
+.firstWorkout span {
+  display: block;
+}
+.firstWorkout b {
+  color: var(--text);
+}
+.obNext .primary {
+  margin-top: 10px;
+}
+/* first run: 1 Gym · 2 Week */
+.obSteps {
+  display: flex;
+  gap: 18px;
+  margin: 4px 0 14px;
+  font-size: var(--t-label);
+  font-weight: 650;
+  color: var(--muted);
+}
+.obSteps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.obSteps li + li:before {
+  content: '';
+  width: 18px;
+  height: 1px;
+  margin-right: 4px;
+  background: var(--line);
+}
+#stepBack {
+  margin: -11px 0;
+}
+.obSteps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--raised);
+  font-size: 0.75rem;
+}
+.obSteps [aria-current='step'] {
+  color: var(--text);
+}
+.obSteps [aria-current='step'] b {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+.obSteps .done b {
+  background: var(--mint);
+  color: var(--on-mint);
+}
+/* the boot logo: why it is still waiting */
+.bootNote {
+  position: relative;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+  text-align: center;
+}

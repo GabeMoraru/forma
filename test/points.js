@@ -3,7 +3,7 @@
 // skips, missed), the streak and its bonus, XP that ignores load, frozen targets; then the UI: a finished workout's XP,
 // Skip on the rest bar, the header's level ring and the Progress sheet at 320 px.
 import assert from 'node:assert/strict';
-import open, {launch} from './support/app.js';
+import open, {launch, settled} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 import {logKey, sessionId} from '../src/model/keys.ts';
@@ -236,6 +236,15 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert.deepEqual((await weeks())[2].slice(3, 5), [4, 'hit'], 'finishing it the next morning counts');
     assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18']), [4, 4, 4], 'then it is sealed');
 
+    // badges: tiers of one count, the nearest one next; the streak's own count is the streak now
+    const badge = (id) => p.evaluate((id) => T.badges().find((b) => b.id === id).earned, id);
+    assert(await badge('w10'), '12 workouts');
+    assert(!(await badge('w25')));
+    assert(!(await badge('full')), 'two sets a workout is not every set');
+    assert(await badge('r5'), 'one skipped rest leaves 11 rested workouts');
+    const {badge: nearest, count} = await p.evaluate(() => T.nextBadge());
+    assert.deepEqual([nearest.id, count, nearest.need], ['s4', 3, 4]);
+
     // a block ending mid-week (its deload starts) re-judges the week even when this launch never saw the old plan
     // (the target was kept by an earlier launch or another device), and the finish sheet already pays the week
     const liftDates = [];
@@ -254,6 +263,23 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     );
     assert(await p.evaluate(() => T.isDeadDay('2027-01-20')), 'the 48th workout ends the block');
     assert(blockEndLines.includes('Week target'), 'Mon and Tue are the week: ' + blockEndLines);
+    // its recap waits on Today through the off week, tells it screen by screen, and closes for good
+    assert.match(await p.locator('#blockCard').innerText(), /Block 1 done\s+48 workouts/);
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const {workouts, sets, gains, next} = T.blockRecap('a1');
+        return [workouts, sets, gains.every(({percent}) => percent >= 0), next.name];
+      }),
+      [48, 96, true, 'Block 2'],
+    );
+    await p.locator('#blockCard .row').tap();
+    await p.waitForSelector('dialog[open] [data-step=done]');
+    await p.locator('#recapNext').tap();
+    await p.waitForSelector('dialog[open] [data-step=body]');
+    await p.evaluate(() => T.closeSheet());
+    await p.locator('#blockCard .round').tap();
+    await p.locator('#blockCard').waitFor({state: 'detached'});
+    assert.equal(await p.evaluate(() => T.store.cfg.blockRecapSeen), 'a1');
     await at('2027-01-25');
     assert.deepEqual((await weeks()).at(-2).slice(1, 5), [2, 2, 2, 'hit'], 'the deload week does not miss');
     await at('2027-01-20');
@@ -302,12 +328,95 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await finishOn('2027-01-22', 1);
     await at('2027-01-25');
     assert.deepEqual((await weeks())[0].slice(1, 6), [2, 2, 2, 'hit', 1], 'Thu and Fri were the week');
-    assert.match(await p.locator('#weekResult').innerText(), /Week on target/, 'Today says how the first week went');
+    assert.match(await p.locator('#weekCard').innerText(), /Last week: 2 of 2/, 'Today says how the first week went');
+    await p.locator('#weekCard .row').tap();
+    await p.waitForSelector('dialog[open] .recapWeek');
+    await p.locator('#recapDone').tap();
+    await p.locator('#weekCard').waitFor({state: 'detached'});
+    assert.equal(await p.evaluate(() => T.store.cfg.recapSeen), '2027-01-18', 'opened once, it stays gone');
     await at('2027-01-20');
 
-    // "Streak reset" only when there was a streak to lose
-    assert.doesNotMatch(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1})), /reset/);
-    assert.match(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1.1})), /Streak reset/);
+    // coming back: the first workout after a missed week earns the bonus, once; Today looks ahead instead of scolding
+    const note = () => p.locator('#missedNote').innerText();
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-12']);
+    await p.waitForTimeout(50);
+    assert.equal(await note(), `New week, fresh streak. Your next workout earns +${XP.comeback} XP.`);
+    await finishOn('2027-01-19', 5);
+    await finishOn('2027-01-20', 6);
+    const comeback = 'Comeback ' + XP.comeback;
+    assert((await lines(sessionId('2027-01-19', ORDER[1]))).includes(comeback), 'the first workout back');
+    assert(!(await lines(sessionId('2027-01-20', ORDER[2]))).includes(comeback), 'only the first');
+
+    // 4 weeks on target earn a streak saver: a short week with a workout spends it, one with none does not
+    const fourWeeks = ['2026-12-21', '2026-12-28', '2027-01-04'].flatMap((monday) =>
+      [0, 1, 3, 4].map((n) => new Date(Date.parse(monday) + n * 864e5).toISOString().slice(0, 10)),
+    );
+    const mondayWeeks = ['14', '15', '17', '18'].map((d) => '2026-12-' + d);
+    await seed(cfg(), [...mondayWeeks, ...fourWeeks, '2027-01-11']);
+    assert.deepEqual((await weeks()).at(-2).slice(3, 6), [1, 'saved', 4], 'one workout and the saver keep the streak');
+    assert.equal(await p.evaluate(() => T.points().saver), false, 'it is spent');
+    await seed(cfg(), [...mondayWeeks, ...fourWeeks]);
+    assert.deepEqual((await weeks()).at(-2).slice(3, 6), [0, 'missed', 0], 'no workout at all: missed');
+    assert.equal(await p.evaluate(() => T.points().saver), true, 'the saver waits');
+
+    // a workout moved to a rest day is no skip: another one that week is still excused
+    await seed(cfg({days: days([1, 2, 4, 6]), skip: {'2027-01-12': 1, '2027-01-16': 1}, on: {'2027-01-13': 1}}), [
+      ...TRAINED.slice(0, 4),
+      '2027-01-11',
+      '2027-01-13',
+      '2027-01-14',
+    ]);
+    assert.deepEqual((await weeks())[1].slice(1, 5), [4, 3, 3, 'held'], 'Tue moved to Wed, Sat skipped');
+
+    // time off, judged on return (the app never opened meanwhile): it holds the streak and never grows it, for part of a
+    // week or a whole one; the full target reached anyway counts
+    await seed(cfg({breaks: [{from: '2027-01-12', to: '2027-01-17'}]}), TRAINED.slice(0, 5));
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 1, 1, 'held', 1], 'one workout, then time off');
+    assert(!(await lines(sessionId('2027-01-11', ORDER[0]))).some((x) => x.startsWith('Week target')), 'no week XP');
+    await seed(cfg({breaks: [{from: '2027-01-11', to: '2027-01-17'}]}), TRAINED.slice(0, 4));
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 0, 0, 'held', 1], 'a whole week off');
+    await seed(cfg({breaks: [{from: '2027-01-15', to: '2027-01-15'}]}), [...TRAINED, '2027-01-16']);
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 4, 4, 'hit', 2], 'a day off, and still four workouts');
+    // taken for the rest of this week: nothing earned, Today says the streak holds; undone, all is as before
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-11', '2027-01-12', '2027-01-14', '2027-01-15', '2027-01-18']);
+    await at('2027-01-19');
+    const chip = () => p.locator('#weekChip').innerText();
+    const beforeTimeOff = [(await weeks()).at(-1), await xp()];
+    assert.equal(await p.evaluate(() => T.takeTimeOff('2027-01-19', '2027-01-25')), '');
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 6), [4, 1, 1, 'held', 2]);
+    assert.match(await chip(), /Streak kept/);
+    assert.equal(await xp(), beforeTimeOff[1], 'time off earns nothing');
+    await p.evaluate(() => T.ui.planChange.undo());
+    await p.waitForTimeout(50);
+    assert.deepEqual([(await weeks()).at(-1), await xp()], beforeTimeOff);
+    assert.match(await chip(), /1 of 4 this week/);
+    // ended early, the week asks for the days left again
+    await at('2027-01-18');
+    await seed(cfg(), TRAINED.slice(0, 4));
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => T.takeTimeOff('2027-01-18', '2027-01-28')), '');
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [4, 0, 0, 'held']);
+    assert.equal(await p.evaluate(() => T.sharedProfile().week.target), 0, 'friends see a rest');
+    await at('2027-01-20');
+    assert.equal(await p.locator('#heroName').innerText(), 'Time off');
+    await p.locator('#endTimeOff').tap();
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [4, 2, 0, 'open'], 'Thu and Fri hold the streak');
+
+    // a missed workout, once nothing newer is said there: said the day after, with a day that still saves the week; gone once a workout is finished
+    await at('2027-01-19');
+    await p.evaluate(() => (T.ui.planChange = null));
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-18']);
+    await p.waitForTimeout(50);
+    assert.equal(await p.locator('#missedNote').count(), 0, 'due today is not missed');
+    await at('2027-01-20');
+    assert.match(await note(), /^Lower A was due yesterday\. One more day keeps you on target\./);
+    assert.equal(await p.evaluate(() => T.dayStatus('2027-01-19').kind), 'missed');
+    await finishOn('2027-01-20', 5);
+    await p.locator('#missedNote').waitFor({state: 'detached'});
+    await at('2027-01-20');
 
     // a unilateral exercise's Left and Right are one set
     const unilateral = await p.evaluate(() => {
@@ -319,22 +428,30 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         const set = {load: 20, reps: 10, rir: 1};
         x.log[T.logKey(tpl, i)] = [set, set, set, {...set, restSkipped: 1}];
         T.store.sess = {uni: x};
-        return T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const lines = T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const shown = T.totalSets(T.muscleSets([x]));
+        x.log[T.logKey(tpl, i)].pop();
+        return {lines, shown, finished: T.setsAskedLogged(x)};
       }
     });
     assert(unilateral, 'a workout with a unilateral exercise');
     assert(
-      unilateral.includes('1 set ' + XP.set) && unilateral.includes('1 set, rest skipped ' + XP.setRestSkipped),
-      String(unilateral),
+      unilateral.lines.includes('1 set ' + XP.set) &&
+        unilateral.lines.includes('1 set, rest skipped ' + XP.setRestSkipped),
+      String(unilateral.lines),
+    );
+    assert.deepEqual(
+      [unilateral.shown, unilateral.finished],
+      [2, 1],
+      'the user sees pairs; one side alone is not finished',
     );
 
     // Progress shows the bonus this week's workouts earn (a week on target raises next week's)
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
     await p.waitForTimeout(50);
     await p.evaluate(() => T.openProgress());
-    await p.waitForSelector('dialog[open] .ptStats');
-    assert.match(await p.locator('.ptStats div').nth(0).locator('dd').innerText(), /^2\s*wk$/);
-    assert.equal(await p.locator('.ptStats div').nth(1).locator('dd').innerText(), '×1.1');
+    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*-week streak$/);
+    assert.match(await p.locator('#streakBonus').innerText(), /×1\.1$/);
     await p.evaluate(() => T.closeSheet());
 
     // signed in: weeks freeze only once the server's copy is in, never from the cache alone (it may be stale)
@@ -412,10 +529,44 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     );
     // started two days ago and left open: the time it took comes from its sets
     await fresh.evaluate(() => (Object.values(T.store.sess)[0].started = Date.now() - 2 * 86400000));
+    assert.deepEqual(
+      await fresh.evaluate(() => ['t4', 't78', 'zz9'].map(T.badgeName)),
+      ['4 weeks on target', '78 weeks on target', 'Badge'],
+      'a newer build’s badge ids read as names',
+    );
+    // while the finished sheet's code loads the button says so, and Close calls it off
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    for (const code of ['**/CompleteSheet-*.js', '**/GuideSection-*.js'])
+      await fresh.route(code, async (route) => {
+        await held;
+        await route.continue();
+      });
+    await tap('#finish');
+    await tap('#confirmFinish');
+    await fresh.waitForSelector('#confirmFinish:disabled:has-text("Finishing…")');
+    await tap('#shClose');
+    // a sheet whose code comes late doesn't replace the one asked for after it
+    await fresh.evaluate(() => {
+      void T.openGuideSection('points');
+      return T.openGuide();
+    });
+    release();
+    await fresh.waitForLoadState('networkidle');
+    assert.equal(await fresh.locator('#sheetTitle').innerText(), 'Guide', 'the last sheet asked for stays');
+    assert(await fresh.evaluate(() => !!T.liveSession()), 'closed while it loaded: not finished');
+    await tap('#shClose');
+    await settled(fresh);
+    // the medal's code can't load: its row names it all the same, and the stage keeps its light
+    await fresh.route('**/Medal-*.js', (route) => route.abort());
     await tap('#finish');
     await tap('#confirmFinish');
     await fresh.waitForSelector('dialog[open] .xpGain');
-    assert.match(await fresh.locator('dialog[open] .summary').innerText(), /^\d{1,2} min/, 'not days of minutes');
+    await fresh.waitForSelector('.strikeRow[data-named]:has-text("First workout")');
+    assert.equal(await fresh.locator('.stage[data-dimmed]').count(), 0, 'no medal: the stage never dims');
+    await fresh.unroute('**/Medal-*.js');
+    assert.match(await fresh.locator('dialog[open] .stage').innerText(), /Minutes?\s+\d{1,2}\b/, 'not days of minutes');
+    assert.equal(await fresh.locator('.strikeRow').count(), 1, 'one medal: the first workout');
     assert.match(await fresh.locator('.xpHead b').innerText(), /^\+\d+ XP$/);
     assert.match(await fresh.locator('.xpChips').innerText(), /\+5\s+1 set, rest skipped/);
     const fits = () =>
@@ -424,16 +575,32 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         dialog
           .getAnimations({subtree: true})
           .forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish());
-        return [...dialog.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5);
+        // (the muscle strip scrolls sideways by itself)
+        return [...dialog.querySelectorAll('*')].every(
+          (x) => x.getBoundingClientRect().right <= innerWidth + 0.5 || x.parentElement.closest('.bodyMuscles'),
+        );
       });
     assert(await fits(), 'the XP card fits 320 px');
     assert.equal(await fresh.locator('#shareOffer').count(), 0, 'no sharing offer without an account');
     await tap('#done');
     await fresh.waitForTimeout(400);
 
-    // one workout a day: Today says so, and starting another anyway is refused
-    assert(await fresh.locator('#start').isDisabled(), 'no second workout today');
-    assert.match(await fresh.locator('#start').innerText(), /Done for today/);
+    // one workout a day: Today shows the finished one, and starting another anyway is refused
+    assert.equal(await fresh.locator('#start').count(), 0, 'no second workout today');
+    assert.match(await fresh.locator('.hero').innerText(), /Upper A\s+Done today\s+1 set/);
+    // it can be put right: a set corrected keeps its skipped rest; the only set can't be removed
+    const onlySet = () => fresh.evaluate(() => Object.values(Object.values(T.store.sess)[0].log)[0][0]);
+    await tap('#reviewWorkout');
+    await tap('.loggedSets [data-set]');
+    await tap('[aria-label="Increase Reps"]');
+    await tap('#saveSet');
+    const corrected = await onlySet();
+    assert.deepEqual([corrected.reps, corrected.restSkipped], [6, 1], 'the set is corrected');
+    await tap('.loggedSets [data-set]');
+    await tap('#removeFinishedSet');
+    assert.match(await fresh.locator('#setProblem').innerText(), /needs one set/);
+    assert(await onlySet(), 'the last set stays');
+    await tap('#shClose');
     const sessionsBefore = await fresh.evaluate(() => Object.keys(T.store.sess).length);
     assert.match(await fresh.evaluate(() => T.startSess(T.plan(1)[0])), /One workout a day/, 'and says why');
     assert.equal(await fresh.evaluate(() => Object.keys(T.store.sess).length), sessionsBefore, 'nothing started');
@@ -442,14 +609,17 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#levelBtn');
     await fresh.waitForSelector('dialog[open] .lvlHero');
     assert.equal(await fresh.locator('#sheetTitle').textContent(), 'Progress');
-    assert.equal(await fresh.locator('.weekDays li').count(), 7);
-    assert.equal(await fresh.locator('.weekDays li[data-state=done]').count(), 1, 'today is trained');
+    assert.match(await fresh.locator('.weekNote').innerText(), /^1 of \d workouts?$/, 'today is trained');
     assert.match(
       await fresh.locator('#weekChip').innerText(),
       /1 of \d this week|Week on target/,
       'the chip counts it',
     );
     assert.equal(await fresh.locator('[data-badge=first].earned').count(), 1, 'first workout badge');
+    await tap('[data-family=workouts]');
+    await tap('[data-tier=w10]');
+    assert.match(await fresh.locator('.medalFront').innerText(), /10 workouts/, 'its tiers');
+    await tap('#allBadges');
     assert(await fits(), 'Progress fits 320 px');
     await tap('#pointsHow');
     await fresh.waitForSelector('dialog[open] .guideLead[data-section=points]');

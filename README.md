@@ -7,7 +7,7 @@ Hypertrophy planner and workout logger (Upper/Lower ×2), live at https://liftfo
 
 ## Exercise demonstrations
 
-`src/ui/demo/form.ts` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.ts` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.ts` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
+`src/ui/demo/form.ts` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.ts` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.ts` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. `src/ui/demo/bodyMap.ts` turns the same athlete into the body map; it and the medals (`src/ui/art/medal.ts`) share one more WebGL canvas (`src/ui/art/surface.ts`). All assets ship with the app.
 
 The anatomical model, grip inset, equipment and movement guides share 3D exercise landmarks in both presets and during rotation. Each demonstration loops automatically at the exercise’s programmed tempo. No model downloads or asset generation are required.
 
@@ -18,8 +18,9 @@ npm install && npm run test:install   # deps + Playwright Chromium
 npm run dev                           # dev server with hot reload (localhost signs in with Google)
 firebase emulators:start --project demo-forma   # Auth + Firestore emulators, used by the dev server on http://<mac>.local (needs Java)
 npm run check                         # ESLint, Prettier check, svelte-check types, production build (at once)
-npm test                              # every test/*.js; or run one: node test/form.js
+npm test                              # the next two at once; or run one: node test/form.js
 npm run test:quick                    # every test but taps.js (the slowest)
+npm run test:taps                     # taps.js alone
 npm run test:rules                    # firestore.rules against the Firestore emulator (needs Java)
 npm run format                        # apply Prettier
 ```
@@ -30,6 +31,7 @@ npm run format                        # apply Prettier
 | `src/model/`                    | domain: exercise catalog, program rules, store and saving, blocks, schedule, selection, prescription  |
 | `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, sync, reload onto a new deploy        |
 | `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion               |
+| `src/styles/`                   | one stylesheet per region, imported by `app.css` in cascade order; tokens in `base.css`               |
 | `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub |
 | `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers           |
 | `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is          |

@@ -1,0 +1,74 @@
+/* The 3D body map (BodyMap.svelte): the figure standing on the sheet, then a strip of buttons, one per muscle */
+.bodyMap {
+  position: relative;
+}
+.bodyMap canvas {
+  display: block;
+  width: 100%;
+  height: 340px;
+  /* a dim backlight behind the figure, so its dark side still reads; it fades into the sheet */
+  background: radial-gradient(ellipse 46% 50% at 50% 46%, #26263f, #19192200);
+  /* sideways drags turn the figure; vertical swipes still scroll the sheet */
+  touch-action: pan-y;
+  cursor: grab;
+}
+@media (max-width: 370px) {
+  /* the figure steps aside for the picked muscle's exercises */
+  .bodyMap[data-mode='explore'] canvas {
+    width: calc(100% - 44px);
+    margin-left: 44px;
+  }
+}
+@media (max-height: 740px) {
+  .bodyMap canvas {
+    height: 290px;
+  }
+}
+.bodyMuscles {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  /* it runs to the sheet's edges */
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.bodyMuscles button {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 44px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-deep);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.bodyMuscles small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+.bodyMuscles [aria-pressed='true'] {
+  background: #322950;
+}
+/* how lit the muscle is, in the figure's orange */
+.bodyMuscles i {
+  position: absolute;
+  inset: auto 14px 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #a8332a, #ff6749);
+  transform: scaleX(var(--heat));
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bodyMuscles i {
+    transition: none;
+  }
+}

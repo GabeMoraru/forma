@@ -1,5 +1,5 @@
 /* Motion primitives shared by components, actions and the 3D demos. Everything respects reduced motion.
-   Curves and durations are the CSS tokens in app.css :root (--ease-*, --dur-*), the one place they are defined. */
+   Curves and durations are the CSS tokens in base.css :root (--ease-*, --dur-*), the one place they are defined. */
 import {tick} from 'svelte';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,7 +9,7 @@ function cssToken(name: string): string {
   let value = tokens.get(name);
   if (!value) {
     value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    if (!value) throw new Error('Missing CSS motion token ' + name + ' (app.css :root)');
+    if (!value) throw new Error('Missing CSS motion token ' + name + ' (base.css :root)');
     tokens.set(name, value);
   }
   return value;
@@ -76,31 +76,55 @@ export function arrive(
   return animate(element, frames, options);
 }
 
+/** how long a glide() takes, for what must keep pace with it */
+export const GLIDE_MS = 360;
+type GlideOptions = number | KeyframeAnimationOptions;
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
- * lands, instead of jumping there (FLIP). Without movement under reduced motion.
+ * lands, instead of jumping there (FLIP); one inside another slides by what is left. Without movement under reduced
+ * motion.
  */
-export function glide(
-  elements: Iterable<Element>,
-  change: () => void,
-  options: number | KeyframeAnimationOptions = 360,
-) {
-  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = GLIDE_MS) {
+  const slide = glideFromHere(elements);
   change();
+  slide(options);
+}
+/** glide() for a change made elsewhere (a screen redrawing): call the returned slide once it is drawn. `options` can
+    depend on the element (a delay each); returns the elements that moved. */
+export function glideFromHere(elements: Iterable<Element>) {
+  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+  return (options: GlideOptions | ((element: Element) => GlideOptions)) => slideFrom(before, options);
+}
+function slideFrom(before: Map<Element, DOMRect>, options: GlideOptions | ((element: Element) => GlideOptions)) {
+  // every new place is measured before anything slides: an animation would move what is inside it
+  const shifts = new Map<Element, {dx: number; dy: number}>();
   for (const [element, from] of before) {
     if (!element.isConnected) continue;
-    const to = element.getBoundingClientRect(),
-      dx = from.left - to.left,
-      dy = from.top - to.top;
-    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
-      animate(element, [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], options);
+    const to = element.getBoundingClientRect();
+    shifts.set(element, {dx: from.left - to.left, dy: from.top - to.top});
   }
+  const moved: Element[] = [];
+  for (const [element, shift] of shifts) {
+    let around = element.parentElement;
+    while (around && !shifts.has(around)) around = around.parentElement;
+    const carried = around && shifts.get(around),
+      dx = shift.dx - (carried?.dx ?? 0),
+      dy = shift.dy - (carried?.dy ?? 0);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    moved.push(element);
+    animate(
+      element,
+      [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}],
+      typeof options === 'function' ? options(element) : options,
+    );
+  }
+  return moved;
 }
 
 let running: ViewTransition | undefined;
 /**
  * Runs `update` (a screen change) as a View Transition where the browser has them: the screen slides by
- * `direction` and shared elements morph (CSS in app.css under html[data-nav]). Elsewhere it just runs `update`.
+ * `direction` and shared elements morph (CSS in shell.css under html[data-nav]). Elsewhere it just runs `update`.
  */
 export function viewTransition(direction: 'push' | 'pop', update: () => void): ViewTransition | undefined {
   if (reducedMotion.matches || !document.startViewTransition) {
@@ -131,3 +155,6 @@ const moving = (element: Element | null) => !!element?.getAnimations().some((a) 
  */
 export const screenOrSheetMoving = () =>
   viewTransitionRunning() || moving(document.getElementById('panel')) || moving(document.getElementById('v'));
+/** Scrolls just enough to show an element whole. */
+export const scrollIntoSight = (element: Element | null | undefined) =>
+  element?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});

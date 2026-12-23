@@ -1,6 +1,8 @@
-/* Keeping the weeks in cfg (model/points.svelte.ts): which workouts were planned, and how each ended week went. */
+/* Keeping the weeks in cfg (model/points.svelte.ts): which workouts were planned, which one is due, and how each ended
+   week went. */
 import {untrack} from 'svelte';
 import {settleWeeks, stampPlanned, weekSummary} from '../model/points.svelte.ts';
+import {nextDue} from '../model/schedule.svelte.ts';
 import {saveCfg, saveSess, store} from '../model/store.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
@@ -11,10 +13,11 @@ export function keepWeeksSettled() {
   $effect(() => {
     if (!ui.serverData || !store.cfg.gyms || store.cfg.onboarding) return;
     untrack(() => stampPlanned()).forEach((id) => saveSess(id));
-    const ended = settleWeeks();
-    if (!ended) return;
-    saveCfg();
-    const last = ended.at(-1);
+    const due = nextDue(),
+      ended = settleWeeks();
+    if (due) store.cfg.due = due;
+    if (due || ended) saveCfg();
+    const last = ended?.at(-1);
     if (last) untrack(() => (ui.endedWeekSummary = weekSummary(last)));
   });
 }

@@ -134,6 +134,11 @@ export function phase(b: Block, m: number): Phase {
   const firstBuildWeek = EASY_WEEKS + 1;
   return {p: b.len > firstBuildWeek ? Math.min(1, (m - firstBuildWeek) / (b.len - firstBuildWeek)) : 1};
 }
+/** the session falls in its block's easy weeks */
+export const isEasyWeek = (s: {blk?: string; micro?: number}): boolean => {
+  const b = blockOf(s);
+  return !!b.gen && !!phase(b, s.micro || 1).acc;
+};
 /** Where an exercise's last set stands on `RIR_LADDER` at build progress p (0..1). stagger (0..1, one per slot) spreads
     the exercises' steps over the block, so they don't all step down the same week: a higher stagger steps sooner. Only
     p = 1 (the last week) reaches the last step. */
@@ -191,13 +196,18 @@ const unilateralSetsPerSide = (s: Session | PlannedSession) => {
   const stored = s as Partial<Session>;
   return !(stored.started || stored.done) || !!stored.unilateralSetsPerSide;
 };
+/** each set of a slot is done once per side: Left, Right */
+export function doneOncePerSide(s: Session | PlannedSession, i: number): boolean {
+  const sl = blockOf(s).tpl[s.tpl].slots[i];
+  return !!sl && (!!sl.sides || (!!EX[exAt(s, i) || primaryExercise(sl)]?.uni && unilateralSetsPerSide(s)));
+}
 function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),
     sl = b.tpl[s.tpl].slots[i];
   if (!sl) return sl;
   const ex = exAt(s, i) || primaryExercise(sl),
-    // each set is done once per side: Left, Right. A program slot marked sides already lists both.
-    perSide = sl.sides ? !!b.gen : !!EX[ex]?.uni && unilateralSetsPerSide(s);
+    // A program slot marked sides already lists both.
+    perSide = sl.sides ? !!b.gen : doneOncePerSide(s, i);
   let {sets, rir} = sl;
   if (b.gen) {
     const slots = b.tpl[s.tpl].slots,

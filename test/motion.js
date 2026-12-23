@@ -38,7 +38,6 @@ const shots = process.env.SHOTS;
               {polling: 50, timeout: 5000},
             );
           };
-          await tap('#go');
           await tap('[data-gid]');
           await tap('#gymForm .primary');
           await tap('#setupDone');
@@ -101,20 +100,33 @@ const shots = process.env.SHOTS;
             const ghosts = await pill();
             reducedMotion === 'reduce'
               ? assert.equal(ghosts, 0)
-              : assert(ghosts > 0, 'Lift/No lift pill is cut off once the save syncs');
+              : assert(ghosts > 0, 'Lift/Rest pill is cut off once the save syncs');
             await pill();
             results.usualWeek = await moving(`[data-wd="${other}"][data-mode=${mode}]`, 'usual-week');
             results.usualBack = await moving(
               `[data-wd="${other}"][data-mode=${mode === 'rest' ? 'pref' : 'rest'}]`,
               'usual-back',
             );
-            results.calendar = await moving('.cd[data-day]:not([disabled]):not(.now)', 'calendar');
+            await tap('#viewPlan');
+            await settled();
+            await tap('#tabs [data-view=week]');
+            await settled();
+            // a workout skipped in its day's sheet slides to its new day on the calendar behind
+            await tap('.cd.workout:not(.now)');
+            await settled();
+            // past the sheet's double-tap guard, which a short fade leaves time for
+            await p.waitForTimeout(400);
+            results.calendar = await moving('#skipDay', 'calendar', '.calGrid');
             await tap('[data-view=today]');
             await settled();
             // a tab switch slides the screen (and the tab's fill) over
             results.tab = await moving('#tabs [data-view=hist]', 'tab');
           } else {
             // a sheet that redraws the page behind it: pick a second gym for today
+            await tap('#viewPlan');
+            await settled();
+            await tap('#tabs [data-view=week]');
+            await settled();
             await tap('#gd');
             await settled();
             await tap('#addGym');
@@ -244,7 +256,9 @@ const shots = process.env.SHOTS;
             await p.keyboard.press('Escape');
             await closedCleanly('Escape');
 
-            // a double tap on Finish session: the reward sheet that arrives under the second tap stays up
+            // a double tap on Finish workout: the reward sheet that arrives under the second tap stays up
+            // (its code loaded, as once the app is idle: until it is there, a close calls the finish off)
+            await p.evaluate(() => T.warmLazySheets());
             await tap('#finish');
             await settle(true).catch(() => {});
             const box = await p.locator('#confirmFinish').boundingBox(),
@@ -252,6 +266,7 @@ const shots = process.env.SHOTS;
               y = box.y + box.height / 2;
             await p.touchscreen.tap(x, y);
             await p.touchscreen.tap(x, y);
+            await p.waitForSelector('#done');
             const arrival = await p.evaluate(
               ({x, y}) => {
                 const panel = document.getElementById('panel');

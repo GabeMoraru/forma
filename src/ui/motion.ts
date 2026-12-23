@@ -1,4 +1,4 @@
-/* Interaction motion as Svelte actions. Every one is a no-op with reduced motion. */
+/* Interaction motion as Svelte actions. The animating ones are a no-op with reduced motion. */
 import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../lib/motion.ts';
 import type {Action} from 'svelte/action';
 import {backOut, cubicOut} from 'svelte/easing';
@@ -6,7 +6,7 @@ import {fade, fly, scale, slide, type TransitionConfig} from 'svelte/transition'
 
 const PRESSED = '[aria-pressed=true],[aria-current=true]';
 
-/** A choice group (Lift/No lift, set tabs, RIR, A/B): when the pick changes, its fill slides over from the old one. */
+/** A choice group (Lift/Rest, set tabs, RIR, A/B): when the pick changes, its fill slides over from the old one. */
 export const pill: Action<HTMLElement> = (group) => {
   let current = group.querySelector<HTMLElement>(':scope>' + PRESSED);
   // ends the slide in progress at once (its finish event would come a frame late)
@@ -36,6 +36,9 @@ export const pill: Action<HTMLElement> = (group) => {
     const from = (ghostNow ?? previous).getBoundingClientRect();
     stopRunning?.();
     group.classList.add('pillMoving');
+    // its fill at once, not fading in from the old look: the ghost wears it from its first frame, and hands it back
+    // whole at the end
+    next.style.transitionProperty = 'transform, color';
     const look = getComputedStyle(next);
     const ghost = document.createElement('i');
     ghost.className = 'pill';
@@ -49,6 +52,8 @@ export const pill: Action<HTMLElement> = (group) => {
       backgroundImage: look.backgroundImage,
       borderRadius: look.borderRadius,
       boxShadow: look.boxShadow,
+      // a dimmed group's (RIR during a rest)
+      opacity: look.opacity,
     });
     next.classList.add('pillTarget');
     group.prepend(ghost);
@@ -70,6 +75,8 @@ export const pill: Action<HTMLElement> = (group) => {
       ghost.remove();
       next.classList.remove('pillTarget');
       group.classList.remove('pillMoving');
+      void getComputedStyle(next).backgroundColor;
+      next.style.removeProperty('transition-property');
     };
     stopRunning = end;
     slide.onfinish = end;
@@ -128,19 +135,22 @@ export const popIn = (node: Element): TransitionConfig =>
   reducedMotion.matches
     ? fade(node, {duration: REDUCED_FADE_MS})
     : scale(node, {start: 0.6, duration: 420, easing: backOut});
+/** how long a personal best's spark flies: the rest bar's line (RestBar.svelte) arrives as it lands */
+export const BEST_SPARK_MS = 420;
 /**
  * A mint spark arcs from `from` (where the tap was) into `target`: across on one curve, up on another, so the path
- * bends like a throw. Two nested transforms, nothing laid out. Returns the ms until it lands (0: it did not fly).
+ * bends like a throw. Two nested transforms, nothing laid out. A personal best's is twice the size and always takes
+ * `BEST_SPARK_MS`. Returns the ms until it lands (0: it did not fly).
  */
-export function flySpark(from: DOMRect, target: Element | null | undefined): number {
+export function flySpark(from: DOMRect, target: Element | null | undefined, is_personal_best = false): number {
   if (!target || reducedMotion.matches) return 0;
   const to = target.getBoundingClientRect(),
     dx = to.left + to.width / 2 - (from.left + from.width / 2),
     dy = to.top + to.height / 2 - (from.top + from.height / 2),
-    duration = Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
+    duration = is_personal_best ? BEST_SPARK_MS : Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
   const across = document.createElement('i'),
     up = document.createElement('i');
-  across.className = 'setSpark';
+  across.className = is_personal_best ? 'setSpark best' : 'setSpark';
   across.setAttribute('aria-hidden', 'true');
   across.style.left = from.left + from.width / 2 + 'px';
   across.style.top = from.top + from.height / 2 + 'px';
@@ -169,9 +179,71 @@ export function flySpark(from: DOMRect, target: Element | null | undefined): num
   return duration;
 }
 
+/** One mint ring spreads from the middle of `target` and fades, `delay` ms from now. */
+export function ringOut(target: Element | null | undefined, delay: number) {
+  if (!target || reducedMotion.matches) return;
+  const at = target.getBoundingClientRect(),
+    ring = document.createElement('i');
+  ring.className = 'bestRing';
+  ring.setAttribute('aria-hidden', 'true');
+  ring.style.left = at.left + at.width / 2 + 'px';
+  ring.style.top = at.top + at.height / 2 + 'px';
+  document.body.append(ring);
+  const spread = ring.animate([{transform: 'scale(.12)'}, {transform: 'none'}], {
+    duration: 360,
+    delay,
+    easing: EASE.out,
+  });
+  // drawn only once it spreads, and in full until it is most of its size
+  ring.animate([{opacity: 0.9}, {opacity: 0.8, offset: 0.45}, {opacity: 0}], {duration: 360, delay});
+  spread.onfinish = spread.oncancel = () => ring.remove();
+}
+
 /** A field that refused what was typed shakes. */
 export const shake = (element: Element | null | undefined) =>
   animate(element, [{transform: 'translateX(-6px)'}, {transform: 'translateX(6px)'}, {transform: 'none'}], 260);
+
+/** A stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms). */
+export const holdToRepeat: Action<HTMLButtonElement, () => void> = (button, initialStep) => {
+  let stepOnce = initialStep,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    delay = 400,
+    repeated = false;
+  const stop = () => clearTimeout(timer);
+  const repeat = () => {
+    repeated = true;
+    stepOnce();
+    delay = Math.max(90, delay * 0.72);
+    timer = setTimeout(repeat, delay);
+  };
+  const start = (ev: PointerEvent) => {
+    if (ev.button) return;
+    stop();
+    repeated = false;
+    delay = 400;
+    timer = setTimeout(repeat, delay);
+  };
+  // the click after a hold is not one more step
+  const click = () => {
+    if (!repeated) stepOnce();
+    repeated = false;
+  };
+  const noMenu = (ev: Event) => ev.preventDefault();
+  button.addEventListener('pointerdown', start);
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
+  button.addEventListener('click', click);
+  button.addEventListener('contextmenu', noMenu);
+  return {
+    update: (next) => (stepOnce = next),
+    destroy() {
+      stop();
+      button.removeEventListener('pointerdown', start);
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.removeEventListener(type, stop);
+      button.removeEventListener('click', click);
+      button.removeEventListener('contextmenu', noMenu);
+    },
+  };
+};
 
 /** Press feedback for every button, also for keyboard activation and taps too quick to paint :active. */
 export function installPressFeedback() {

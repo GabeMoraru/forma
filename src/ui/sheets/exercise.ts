@@ -1,8 +1,9 @@
-/* The Exercises tab's exercise card: form demo, and per gym its machine setup and history. */
+/* The Exercises tab's exercise card: history and setup per gym, and form demo. */
 import {openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
 import {EX} from '../../model/catalog.ts';
-import ExerciseSheet from './ExerciseSheet.svelte';
+import {loadLazySheet, loadMoreSheets} from './lazy.ts';
 
-export function openExerciseSheet(ex: string, gym?: string, arrival: SheetArrival = 'forward') {
-  openSheet(EX[ex].n, ExerciseSheet, {ex, gym}, {arrival});
+export async function openExerciseSheet(ex: string, gym?: string, arrival: SheetArrival = 'forward') {
+  const {ExerciseSheet} = await loadLazySheet(EX[ex].n, loadMoreSheets);
+  return openSheet(EX[ex].n, ExerciseSheet, {ex, gym}, {arrival});
 }

@@ -1,8 +1,17 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
 import {MUSC, rirLabel} from '../../model/catalog.ts';
-import {POINTS, SKIPS_EXCUSED, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
 import {
+  POINTS,
+  SKIPS_EXCUSED,
+  STREAK_MAX_WEEKS,
+  STREAK_SAVER_WEEKS,
+  STREAK_STEP,
+  WEEK_TARGET,
+} from '../../model/points.svelte.ts';
+import {MAX_BREAK_DAYS} from '../../model/schedule.svelte.ts';
+import {
+  BEST_MIN_EARLIER_DAYS,
   ACCESSORY_MUSCLES,
   BLOCK_WEEKS,
   COMPOUND_WARMUP_SETS,
@@ -10,6 +19,7 @@ import {
   EASY_WEEKS,
   FREE_WEIGHT_COMPOUND_MIN_RIR,
   ISOLATION_WARMUP_SETS,
+  LAYOFF_LOADS,
   LONG_REST_SECONDS,
   MAX_SETS_PER_EXERCISE,
   MAX_TRAINING_DAYS_IN_A_ROW,
@@ -27,6 +37,7 @@ import {
   TEMPLATE_DAYS,
   UNILATERAL_REST_SECONDS,
   VISIT_ESTIMATE_STRENGTH,
+  WARMUP_STEPS,
 } from '../../model/program.ts';
 import type {MuscleGroup} from '../../model/types.ts';
 
@@ -72,6 +83,9 @@ const repRanges = () => {
 const easyWeeks = EASY_WEEKS === 1 ? 'Week 1' : 'Weeks 1-' + EASY_WEEKS;
 const setsRange = MIN_SETS_PER_EXERCISE + '-' + MAX_SETS_PER_EXERCISE;
 const daysPerType = (type: 'U' | 'L') => ORDER.filter((d) => TEMPLATE_DAYS[d].type === type).length;
+/** "about 50% × 5, then 75% × 3" */
+const warmupSteps = (count: number) =>
+  'about ' + WARMUP_STEPS[count].map(({share, reps}) => percent(share) + ' × ' + reps).join(', then ');
 const tooManyInARow = MAX_TRAINING_DAYS_IN_A_ROW + 1;
 
 export const GUIDE: GuideSection[] = [
@@ -86,7 +100,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           ORDER.map((d) => TEMPLATE_DAYS[d].name).join(', ') + ', then repeat.',
           `Every muscle is trained ${timesWord(Math.min(daysPerType('U'), daysPerType('L')))} a week.`,
-          'A and B days use different exercises for the same muscles.',
+          'A and B days mostly use different exercises for the same muscles.',
         ],
       },
       {
@@ -118,7 +132,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           `${easyWeeks} ${EASY_WEEKS === 1 ? 'is' : 'are'} easy: learn the machines and dial in your setups.`,
           `Weeks ${EASY_WEEKS + 1}-${BLOCK_WEEKS} build: sets go up and RIR comes down.`,
-          'Then an Off week: no lifting, so you recover before the next block.',
+          'Then an off week: no lifting, so you recover before the next block.',
         ],
       },
       {
@@ -168,14 +182,16 @@ export const GUIDE: GuideSection[] = [
           `One workout a day, at most ${MAX_TRAINING_DAYS_PER_WEEK} in a calendar week.`,
           `Never ${tooManyInARow} days in a row: by the ${ordinal(tooManyInARow)} day, fatigue left from the first ${numberWord(MAX_TRAINING_DAYS_IN_A_ROW)} costs you reps.`,
           'Missed a workout? It moves to your next free day. Nothing is skipped.',
+          `No workout for ${numberWord(LAYOFF_LOADS[0].afterDays / 7)} weeks or more? Targets start ${LAYOFF_LOADS.map(({strength}) => percent(1 - strength)).join(' to ')} lighter, then climb back fast.`,
         ],
       },
       {
         heading: 'Calendar',
         points: [
-          'Tap a workout to make that day No lift.',
-          'Tap a rest day to force a workout there.',
-          'Rest: Forma may use the day to catch up. No lift: never.',
+          'Tap a day to move its workout, change its gym or skip it.',
+          'Tap a rest day to train then. The workouts after it shift.',
+          'Tap a finished workout, then a set, to correct or remove it.',
+          `Away or ill? Take time off, up to ${MAX_BREAK_DAYS} days. The plan waits and your streak holds.`,
         ],
       },
     ],
@@ -207,7 +223,8 @@ export const GUIDE: GuideSection[] = [
         points: [
           'How many more full reps you could do when you stop.',
           'RIR 2: stop with 2 clean reps left. RIR 0: the next full rep would fail.',
-          'Most people guess high. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
+          'Most people have more left than they think. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
+          'Hit the target weight and reps, and its RIR is already picked. Change it if the set felt different.',
           'Log it honestly. The next target is built on it.',
         ],
       },
@@ -215,7 +232,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'Never past failure',
         points: [
           'No partial reps, forced reps or half reps at the end of a set.',
-          'They add fatigue, not growth, and blur what you logged.',
+          'They add fatigue and blur what you logged.',
           'Logged Fail? It turns red: stop a rep sooner next time.',
         ],
       },
@@ -225,7 +242,7 @@ export const GUIDE: GuideSection[] = [
           `Most exercises: ${minutes(REST_SECONDS)}.`,
           `Leg presses and hack squat: ${minutes(LONG_REST_SECONDS)}. They are the most demanding lifts.`,
           `One side at a time: ${UNILATERAL_REST_SECONDS} s between sides and after the set.`,
-          'The timer starts when you log a set. The next set unlocks when it ends.',
+          'The timer starts when you log a set. Set the next weight and reps while it runs. The set unlocks when it ends.',
         ],
       },
       {
@@ -263,7 +280,7 @@ export const GUIDE: GuideSection[] = [
           'Reps climb until you reach the top of the range.',
           'Then the weight goes up and the reps drop back.',
           `Light weights: reps go up to ${REP_BRIDGE} past the range, then the weight goes up.`,
-          'Your last session shows next to each set.',
+          'Last time shows under each weight and reps.',
         ],
       },
       {
@@ -286,8 +303,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Warm-up sets',
         points: [
-          `Forma lists them next to each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
-          'None when the muscle is already warm from an earlier exercise.',
+          `Forma gives their weights by each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
+          'None when the muscle is already warm from an earlier exercise, or in the second half of a superset.',
           'Climb toward your working weight, far from failure.',
           'Use the same technique as your working sets.',
         ],
@@ -295,8 +312,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Example',
         points: [
-          `${COMPOUND_WARMUP_SETS} warm-ups: about 50% × 3-5, then 75% × 2-3.`,
-          `${ISOLATION_WARMUP_SETS} warm-up: about 60-75% × 3-5.`,
+          `${COMPOUND_WARMUP_SETS} warm-ups: ${warmupSteps(COMPOUND_WARMUP_SETS)}.`,
+          `${ISOLATION_WARMUP_SETS} warm-up: ${warmupSteps(ISOLATION_WARMUP_SETS)}.`,
           'Rest 30-60 s between warm-ups and 2-3 min before the first working set.',
         ],
       },
@@ -333,8 +350,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'In the app',
         points: [
-          'Every exercise has a 3D demo with setup and form cues: open it from Exercises.',
-          'Save seat and pad settings in Machine setup so every week starts the same.',
+          'Every exercise has a 3D demo with setup and form cues: tap its picture in a workout.',
+          'Save seat, pads and your own reminders in Setup and notes, so every week starts the same.',
         ],
       },
     ],
@@ -376,7 +393,8 @@ export const GUIDE: GuideSection[] = [
         heading: 'Swaps',
         points: [
           'Change a gym’s equipment early in a block. Later swaps break the comparison with last week.',
-          'A machine out of order? Untick it: its fill-in takes over until it’s back.',
+          'A machine taken? Swap exercise in the workout changes it for that day only.',
+          'Not at this gym at all? Say so in the same place and it stays swapped.',
         ],
       },
     ],
@@ -438,7 +456,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest. Left and right make one set.`,
           `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged (optional ones aside).`,
-          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
+          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never drops, except when you remove a set.`,
         ],
       },
       {
@@ -447,15 +465,26 @@ export const GUIDE: GuideSection[] = [
           `Train ${WEEK_TARGET} days a week (fewer if your schedule allows fewer). No target on off weeks.`,
           'Change your plan mid-week and the target follows the days left.',
           `Each week on target: +${Math.round(STREAK_STEP * 100)}% XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
-          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Silent misses reset it.`,
+          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Time off holds your streak, but never grows it.`,
+          `${numberWord(STREAK_SAVER_WEEKS).replace(/^./, (letter) => letter.toUpperCase())} weeks on target earn a streak saver: it covers one short week with at least one workout. You hold one at most.`,
+          `Back after a missed week? Your first workout earns +${POINTS.comeback} XP.`,
+        ],
+      },
+      {
+        heading: 'Bests and badges',
+        points: [
+          `A best beats every earlier day at that machine. It needs ${BEST_MIN_EARLIER_DAYS} days first; easy weeks and failed sets don’t count.`,
+          'Bests pay no XP and friends never see them.',
+          'Badges count workouts, weeks, blocks and full rests, never weight. Tap one in Progress to see its tiers.',
         ],
       },
       {
         heading: 'Friends',
         points: [
-          'Sign in, then share from Progress → Friends. Add friends by username.',
-          'They see level, streak and workouts. Never weights, reps or RIR.',
-          'The board ranks the week’s XP. Tap the heart to cheer a workout.',
+          'Sign in, then share from Progress → Friends. Invite a friend, or add them by username.',
+          'They see your level, streak, weeks and workouts. Never weights, reps or RIR.',
+          'The week’s board goes by each person’s own target. Tap a heart to cheer a workout.',
+          'Weeks together count the weeks in a row you both hit your targets. Off weeks and saved weeks don’t break them.',
         ],
       },
     ],
@@ -464,26 +493,15 @@ export const GUIDE: GuideSection[] = [
     id: 'terms',
     title: 'Glossary',
     summary: 'The words Forma uses.',
-    lead: 'Short definitions for the terms you’ll see.',
+    lead: 'RIR, rest and supersets are under Reading a set. Blocks and focus have their own section.',
     parts: [
       {
-        heading: 'Training',
+        heading: 'Terms',
         points: [
-          'RIR: reps in reserve, the full reps left when you stop.',
           'Failure: the point where the next full rep won’t go up.',
           'Compound: works several joints, like a press or row.',
           'Isolation: works one joint, like a curl or raise.',
           'Unilateral: one side at a time. Each set is done once per side.',
-          'Superset: two exercises back to back, no rest between.',
-        ],
-      },
-      {
-        heading: 'Planning',
-        points: [
-          `Block: ${BLOCK_WEEKS} weeks of training with its own focus muscles.`,
-          `Easy week: ${EASY_WEEKS === 1 ? 'the first week' : `the first ${EASY_WEEKS} weeks`} of a block, lighter.`,
-          'Off week: a week with no lifting between blocks.',
-          'Focus: the muscles a block favors.',
           'Fill-in: an exercise used when your gym lacks a machine.',
         ],
       },

@@ -1,0 +1,802 @@
+/* Parts shared by screens and sheets: notes, headings, buttons, rows, choices, fields, form notes, history */
+.note {
+  margin: 12px 0 18px;
+  line-height: 1.54;
+  text-wrap: pretty;
+}
+.empty {
+  font-weight: 450;
+  text-align: center;
+  padding: 34px 16px;
+  text-wrap: pretty;
+}
+.skip {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  background: var(--surface);
+  color: white;
+  padding: 12px;
+  z-index: 10;
+}
+.skip:focus {
+  top: 12px;
+}
+#header,
+.heading,
+.sbar,
+.nextBar,
+.meta,
+.sheetHead,
+.hint,
+.target,
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.intro h1,
+.hero h2,
+.heading h1 {
+  font:
+    650 var(--t-display) / 1.12 Unbounded,
+    sans-serif;
+  letter-spacing: -0.024em;
+}
+.heading {
+  min-height: 46px;
+  margin-bottom: 15px;
+}
+.text {
+  min-width: 44px;
+  font-size: 0.875rem;
+  font-weight: 720;
+  color: var(--violet);
+}
+.start,
+.primary {
+  position: relative;
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  font-weight: 800;
+  border-radius: 14px;
+  gap: 11px;
+  color: #fff;
+}
+.primary {
+  background: linear-gradient(110deg, #dfd6ff, #bca5ff 85%);
+  color: var(--on-violet);
+  margin: 18px 0 4px;
+}
+/* deletes something: never the look of the main action */
+.primary.danger {
+  background: var(--danger);
+  color: #3a0d06;
+}
+.surface {
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--elev-1);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 13px 19px;
+  position: relative;
+  text-align: left;
+  justify-content: flex-start;
+}
+.row + .row:before {
+  position: absolute;
+  content: '';
+  inset: 0 18px auto 80px;
+  height: 1px;
+  background: var(--line);
+}
+.row:first-child {
+  border-radius: 18px 18px 0 0;
+}
+.row:last-child {
+  border-radius: 0 0 18px 18px;
+}
+.row:only-child {
+  border-radius: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* a row added or removed beside it makes it first, last or alone: its corners round over */
+  .row {
+    transition: border-radius var(--dur-base) var(--ease-out);
+  }
+}
+.row svg:last-child {
+  color: var(--muted);
+}
+.row .load svg,
+.setTabs svg {
+  color: var(--mint);
+}
+.name {
+  min-width: 0;
+  flex: 1;
+  letter-spacing: -0.015em;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.28;
+}
+.name small {
+  display: block;
+  font-size: 0.8125rem;
+  margin-top: 4px;
+  letter-spacing: 0;
+}
+.name small span:where(:not(.nw)) {
+  margin: 0 2px;
+}
+/* one pip per set, mint once logged: the count reads at a glance */
+.setPips,
+.name small .setPips {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 7px 0 0;
+  vertical-align: 1px;
+}
+.setPips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #beaaff8c;
+  transition:
+    background-color var(--dur-base),
+    box-shadow var(--dur-base);
+}
+.setPips i.on {
+  background: var(--mint);
+  box-shadow: none;
+}
+.load {
+  font-size: 0.9375rem;
+  font-weight: 750;
+  color: var(--text);
+  white-space: nowrap;
+}
+.load small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+/* first time at a station: no load yet, a quiet tag, never the loudest thing on the row */
+.load.unset {
+  font-size: var(--t-label);
+  font-weight: 650;
+  color: var(--muted);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--tint);
+}
+@media (max-width: 370px) {
+  .load.unset {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* the target muscle breathes a soft glow twice, then rests (a filter repaints every frame; none with reduced motion) */
+  .muscle .hot {
+    animation: muscleGlow 2.8s ease-in-out 4 alternate;
+  }
+}
+@keyframes muscleGlow {
+  from {
+    filter: drop-shadow(0 0 0 #ff674900) brightness(1);
+  }
+  to {
+    filter: drop-shadow(0 0 2.2px #ff6749cc) brightness(1.12);
+  }
+}
+.muscle,
+.datebox {
+  background: linear-gradient(155deg, #393748, #282834);
+  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  flex: none;
+}
+.tag {
+  font-size: 0.75rem;
+  padding: 5px 10px;
+  background: var(--raised);
+  color: var(--muted);
+  border-radius: 8px;
+}
+.choices [aria-pressed='true'],
+.pair [aria-pressed='true'] {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+.tools {
+  margin: 24px 0 18px;
+}
+.tools > * {
+  flex: 1;
+}
+.pair,
+.choices,
+.steps,
+.fields {
+  display: flex;
+  gap: 8px;
+}
+.pair button,
+.choices button,
+.round,
+.nextBar button:last-child {
+  background: var(--raised);
+  border-radius: 14px;
+  font-size: 0.9375rem;
+}
+.pair button,
+.choices button {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+}
+.search {
+  display: flex;
+  min-width: 0;
+  gap: 9px;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 0 14px;
+  align-items: center;
+  color: var(--muted);
+}
+.search input {
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 12px 0;
+  color: var(--text);
+}
+.search:focus-within {
+  box-shadow: 0 0 0 2px var(--violet);
+}
+.search input:focus-visible {
+  outline: none;
+}
+.spark {
+  color: inherit;
+  width: 65px;
+}
+.trend {
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 16px;
+  margin: 0 0 12px;
+}
+.trend svg {
+  width: 100%;
+  margin: 12px 0;
+  overflow: visible;
+}
+.trend strong {
+  color: var(--mint);
+}
+.trend .hint {
+  margin: 0;
+}
+.trend small {
+  font-size: 0.75rem;
+}
+.trend polyline,
+.spark polyline {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+dialog .trend polyline,
+.enter .spark polyline {
+  animation: trace 0.62s var(--ease-out);
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.heading h2,
+.sheetHead h2 {
+  font-size: clamp(1.0625rem, 1.65vw, 1.3125rem);
+  font-weight: 530;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+}
+.round {
+  width: 44px;
+  flex: none;
+  border-radius: 50%;
+}
+dialog .row {
+  padding-inline: 0;
+}
+dialog .row + .row:before {
+  left: 0;
+  right: 0;
+}
+dialog .note {
+  margin-top: 5px;
+}
+/* the muscles a gym's equipment can't train */
+.gymGaps {
+  color: var(--warn);
+}
+/* feedback said where it happened (no toasts): a refusal (a rule or a wait) in the warning amber, a failure in red */
+.note.refusal {
+  color: var(--warn);
+}
+.note.problem {
+  color: var(--danger);
+}
+/* a note in a list (under the row it is about) */
+li.note {
+  margin: 0;
+  padding: 2px 0 12px;
+}
+/* a note's action (Undo, Sign out anyway) reads on with it */
+.note > .text {
+  min-height: 44px;
+  margin-left: 6px;
+}
+.target {
+  margin-top: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.noteField {
+  grid-column: 1 / -1;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+.choices {
+  margin-top: 10px;
+  gap: 6px;
+}
+.hint {
+  font-size: 0.875rem;
+  margin-top: 19px;
+}
+/* one label style in the logger: Weight, Reps, Reps in reserve, History */
+.fieldLabel {
+  font-size: var(--t-label);
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+h2.fieldLabel {
+  margin: 0 0 6px;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* RollingDigits: each changed digit rolls down through a one-line window; the old one rides below it (data-was) */
+/* inline-block, not flex: the text still reads "2:29" (innerText, VoiceOver), not one character a line */
+.rollingDigits {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rollingDigit {
+  display: inline-block;
+  /* a space keeps its width in a box of its own */
+  white-space: pre;
+  position: relative;
+}
+.rollingDigit::after {
+  content: attr(data-was);
+  position: absolute;
+  top: 100%;
+  left: 0;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+button.row:active,
+#tabs button:active,
+.round:active {
+  background-color: var(--tint);
+}
+button.text:active {
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row:active > svg:last-child,
+  .obNext .primary:active svg {
+    transform: translateX(3px);
+  }
+}
+@media (max-width: 940px) {
+  .row {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 800px) {
+  .heading {
+    margin-bottom: 9px;
+    min-height: 44px;
+  }
+  .name,
+  .load {
+    font-size: 0.9375rem;
+  }
+  .row {
+    min-height: 74px;
+    gap: 11px;
+  }
+  .row + .row:before {
+    left: 72px;
+  }
+  .tools {
+    display: block;
+    margin: 16px 0;
+  }
+  .search {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .name {
+    font-size: var(--t-compact);
+  }
+  .name small,
+  .ssBody > small {
+    font-size: var(--t-label);
+  }
+  .row {
+    gap: 9px;
+  }
+  .choices {
+    gap: 4px;
+  }
+  .muscle,
+  .datebox {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 370px) {
+  .load {
+    font-size: 0.875rem;
+  }
+  .row {
+    padding-inline: 11px;
+    gap: 8px;
+  }
+  .text {
+    font-size: 0.8125rem;
+  }
+  .pair button,
+  .choices button {
+    font-size: 0.8125rem;
+  }
+}
+@media (max-height: 740px) {
+  .hint {
+    margin-top: 11px;
+  }
+  .choices {
+    margin-top: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary:active {
+    transform: none;
+  }
+}
+.cueHead {
+  font-size: 1rem;
+  margin: 20px 0 8px;
+  font-weight: 650;
+}
+.cues {
+  margin: 0 0 16px;
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.cues li {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+}
+.cues li:before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--violet);
+}
+.guideNum {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--violet-soft);
+  color: var(--violet);
+  font-size: var(--t-label);
+  font-weight: 750;
+}
+.repPreview {
+  display: block;
+  width: 68px;
+  height: 61px;
+  border-radius: 12px;
+  flex: none;
+  background: radial-gradient(ellipse at 48% 40%, #514d72, #2b293d);
+}
+.row:has(.repPreview) {
+  padding-block: 10px;
+}
+@media (max-width: 440px) {
+  .repPreview {
+    width: 56px;
+    height: 50px;
+  }
+}
+.checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 6px 0 10px;
+}
+form .checks label:active {
+  background: var(--tint);
+}
+form .checks label {
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row > svg:last-child,
+  .obNext .primary svg {
+    transition: transform 0.24s var(--ease-out);
+  }
+}
+@media (max-width: 440px) {
+  /* two columns of equipment down to 360px */
+  form .checks label {
+    font-size: 0.875rem;
+    line-height: 1.25;
+    gap: 9px;
+  }
+}
+@media (max-width: 359px) {
+  .checks {
+    grid-template-columns: 1fr;
+  }
+}
+.exGym {
+  margin: 6px 0 4px;
+}
+.setupRow {
+  background: var(--raised);
+  border-radius: 18px !important;
+  margin: 10px 0;
+  padding: 14px 16px !important;
+  min-height: 64px;
+}
+.setupRow.filled {
+  align-items: flex-start;
+}
+.setupRow.filled > svg {
+  margin-top: 1px;
+}
+.setupRow:before {
+  display: none;
+}
+/* Display lettering and workout notation */
+.brand,
+.welcomeMark,
+.heading h2,
+.sheetHead h2,
+.sbar #dayName,
+.datebox b {
+  font-family: Unbounded, sans-serif;
+}
+.contours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  fill: none;
+  stroke: #f3edff;
+  stroke-width: 0.85;
+  opacity: 0.48;
+}
+.checks input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.checks input:checked {
+  background: var(--violet);
+  box-shadow: none;
+}
+.checks input:before {
+  content: '';
+  width: 10px;
+  height: 5px;
+  border: solid #211638;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+}
+.checks input:checked:before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.checks label:has(:not(:checked)) {
+  color: var(--muted);
+}
+@media (max-width: 360px) {
+  .heading h2 {
+    font-size: 0.9375rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contours path {
+    stroke-dasharray: 1;
+  }
+  .enter .contours path {
+    animation: drawCurve 1.05s var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 18ms);
+  }
+  @keyframes drawCurve {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .checks input:before {
+    transition: transform 0.23s var(--ease-spring);
+  }
+  .checks input,
+  .checks label,
+  .search {
+    transition:
+      color 0.2s,
+      background-color 0.18s,
+      box-shadow 0.22s;
+  }
+  .row:active .repPreview {
+    scale: 1.045;
+  }
+  .repPreview {
+    transition: scale 0.25s var(--ease-out);
+  }
+  .primary:active,
+  .start:active {
+    transform: scale(0.98);
+    filter: brightness(0.91);
+  }
+}
+.histBox {
+  margin: 14px 0 4px;
+}
+.histEmpty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+#histAll svg {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+#histAll[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+/* the folded workouts are a table of their own: the same columns */
+.histBox table {
+  table-layout: fixed;
+}
+.setupNote {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.setupVals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.setupVals span {
+  flex: 1 1 92px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+.setupVals small {
+  display: block;
+  font-size: 0.75rem;
+  margin: 0;
+  color: var(--muted);
+}
+.setupVals b {
+  font-weight: 650;
+}
+/* Sliding pick in a choice group (src/ui/motion.ts pill): a ghost fill under the labels moves to the new pick. */
+.pillMoving {
+  position: relative;
+  isolation: isolate;
+}
+.pill {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+}
+.pillMoving > .pillTarget {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* the coach line under a slot's targets: why this load */
+.slotWhy {
+  margin: -4px 0 14px;
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+.nw {
+  white-space: nowrap;
+}
+/* optional exercises, last in a workout: their own group in its lists, a smaller set of pills in its track */
+.optionalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+  padding: 18px 0 6px;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-label);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.optionalHead small {
+  color: var(--muted);
+  font-weight: 550;
+}
+.switchRow {
+  min-height: 64px;
+}

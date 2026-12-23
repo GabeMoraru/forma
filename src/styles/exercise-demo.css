@@ -1,0 +1,218 @@
+/* Form viewer */
+dialog:has(.studio) {
+  max-width: min(580px, 100%);
+  background: #191920;
+}
+.studio {
+  margin: 14px 0 20px;
+  overflow: hidden;
+  background: #101018;
+  border: 1px solid #373744;
+  border-radius: 18px;
+  isolation: isolate;
+}
+.dmTop,
+.dmAngles,
+.dmKey,
+.dmKey span,
+.dmOrbit {
+  display: flex;
+  align-items: center;
+}
+.dmTop {
+  padding: 6px 10px;
+  justify-content: space-between;
+  border-bottom: 1px solid #ffffff0d;
+}
+.dmTop button {
+  color: #b8b7ca;
+  font-size: 0.8125rem;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 10px;
+}
+.dmAngles {
+  gap: 2px;
+}
+.dmAngles [aria-pressed='true'] {
+  color: #e8e0ff;
+  background: #322950;
+}
+.dmTop .dmGuides[aria-pressed='true'] {
+  color: var(--violet);
+}
+/* the rep as a timeline: one segment per phase (lift, hold, lower, pause), sized by its seconds */
+.repCycle,
+.repTempo {
+  display: flex;
+  gap: 2px;
+  background: #161721;
+}
+.repCycle {
+  height: 3px;
+}
+.repCycle span,
+.repTempo span {
+  flex-basis: 0;
+  min-width: 0;
+}
+.repCycle span {
+  background: #2c2b42;
+  overflow: hidden;
+}
+.repCycle i {
+  display: block;
+  transform: scaleX(0);
+  transform-origin: left;
+  height: 100%;
+  background: var(--violet);
+}
+.repCycle span:nth-child(2) i {
+  background: #e8e0ff;
+}
+.repCycle span:nth-child(3) i {
+  background: var(--mint);
+}
+.repCycle span:nth-child(4) i {
+  background: #8f8ea6;
+}
+.repTempo {
+  margin: 0;
+  padding: 6px 8px 0 0;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  color: #8f8ea6;
+}
+.repTempo span {
+  padding-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.repTempo[data-phase='lift'] [data-seg='lift'] {
+  color: var(--violet);
+}
+.repTempo[data-phase='hold'] [data-seg='hold'],
+.repTempo[data-phase='pause'] [data-seg='pause'] {
+  color: #e8e0ff;
+}
+.repTempo[data-phase='lower'] [data-seg='lower'] {
+  color: var(--mint);
+}
+.dmStage {
+  position: relative;
+  background:
+    radial-gradient(ellipse 62% 20% at 50% 100%, #bcabff1c, transparent),
+    radial-gradient(ellipse at 48% 36%, #343a56, #1c1f31 62%, #111119);
+}
+.dmStage canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 20/17;
+  position: relative;
+  /* horizontal drags orbit; vertical swipes still scroll the sheet */
+  touch-action: pan-y;
+  cursor: grab;
+  outline-offset: -4px;
+}
+.dmStage canvas:active {
+  cursor: grabbing;
+}
+.dmOrbit {
+  gap: 6px;
+  color: #b7b6cb;
+  font-size: 0.75rem;
+  justify-content: center;
+  background: #161721;
+  padding: 0 12px 0 4px;
+}
+.dmKey {
+  min-height: 44px;
+  gap: 8px 15px;
+  padding: 10px 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  color: #e9e8fa;
+  font-size: 0.8125rem;
+}
+.dmKey span {
+  gap: 6px;
+}
+.dmKey span:before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff6749;
+}
+.dmKey .dmOther:before {
+  background: #ffd08c;
+}
+.dmKey .dmAxis:before {
+  width: 7px;
+  height: 7px;
+  border: 2px solid #81ffe0;
+  background: none;
+}
+.dmKey .dmPath:before {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--violet);
+  border-radius: 0;
+  background: none;
+}
+.clean .dmKey span:not(.dmTarget) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Guides back on: their key entries pop back in (display none to shown restarts the animation) */
+  .dmKey span:not(.dmTarget) {
+    animation: keyIn var(--dur-base) var(--ease-spring) backwards;
+  }
+}
+@keyframes keyIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+.sheetBody:has(.studio) > .note:first-of-type {
+  margin-bottom: 8px;
+}
+@media (max-width: 420px) {
+  .dmTop {
+    padding: 4px 6px;
+  }
+  .dmTop button {
+    font-size: 0.75rem;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .dmKey {
+    font-size: 0.75rem;
+    padding: 9px 7px;
+    gap: 5px 10px;
+  }
+}
+@media (max-width: 350px) {
+  .dmTop button {
+    padding-inline: 6px;
+  }
+  .dmAngles svg {
+    display: none;
+  }
+}
+.playback {
+  gap: 6px;
+  color: var(--violet);
+  margin-right: auto;
+  padding: 0 9px;
+  font-size: 0.875rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dmTop button[aria-pressed='true'] svg {
+    animation: pop 0.29s var(--curve);
+  }
+}

@@ -16,6 +16,7 @@ import {availableParallelism} from 'node:os';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
+import {logKey, sessionId} from '../src/model/keys.ts';
 
 // pages at once: TAPS_PAGES (CI's taps jobs, alone on their runners), else half the cores (other test files run beside
 // this one), so a small runner isn't starved
@@ -39,7 +40,20 @@ const PER_KIND = 3;
 // [scene pattern, control pattern, reason]
 const EXEMPT = [];
 
-// signed in (the Firebase stand-in) and set up: Today invites to share, Progress, Friends
+// signed in (the Firebase stand-in), set up and today's workout done: Today shows it and invites to share, Progress, Friends
+const TODAY = new Date().toLocaleDateString('sv'),
+  FINISHED = {
+    id: sessionId(TODAY, 'UA'),
+    date: TODAY,
+    tpl: 'UA',
+    gym: 'home',
+    blk: 'a1',
+    micro: 1,
+    log: {[logKey('UA', 0)]: [100, 95].map((load) => ({load, reps: 6, rir: 1, ts: Date.now()}))},
+    done: true,
+    started: Date.now() - 3600000,
+    finished: Date.now(),
+  };
 const SIGNED_IN = {
   uid: 'u1',
   docs: {
@@ -56,6 +70,7 @@ const SIGNED_IN = {
         eqv: 2,
       }),
     },
+    ['data/users/u1/' + FINISHED.id]: {j: JSON.stringify(FINISHED)},
   },
 };
 
@@ -286,14 +301,14 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   /**
    * Marks what changes by itself, again and again: a countdown, the dumbbell's bob, a demo's caption (once is not
    * enough: a screen drops its entrance class once). Watches `ms`, and on past it until whatever has changed only once
-   * has had `tickMs` to change again (anything ticking every 2.2 s or faster), up to `maxMs`. Returns their paths to
+   * has had `tickMs` to change again (anything ticking every 1.2 s or faster), up to `maxMs`. Returns their paths to
    * mark them again.
    */
-  tools.findVolatile = async (ms = 1600, tickMs = 2200, maxMs = 4000) => {
+  tools.findVolatile = async (ms = 1100, tickMs = 1200, maxMs = 2400) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
     // --bob) and a demo's rep progress (inline scaleX); and the Add to Home Screen demo's caption, whose longest scene
-    // (2.8 s) outlasts tickMs
-    for (const el of document.querySelectorAll('.model, .repCycle i, .a2hsSay')) volatile.add(el);
+    // (2.8 s) outlasts tickMs; a countdown's colon, which only moves when the digits beside it do
+    for (const el of document.querySelectorAll('.model, .repCycle i, .a2hsSay, .rollingDigits')) volatile.add(el);
     watchVolatile = new Map();
     const start = performance.now();
     await sleep(ms);
@@ -381,7 +396,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
       const at = group.indexOf(c);
       return group.length <= perKind || at < perKind - 1 || at === group.length - 1;
     });
-    return {controls: picked, exempt, key: tools.key(all)};
+    // where a control was tapped: its sheet (by title) or screen, and its kind
+    const place = tools.sheetTitle() ?? screenName();
+    return {controls: picked.map((c) => ({...c, placeAndKind: place + '|' + c.kind})), exempt, key: tools.key(all)};
   };
   // main's class names the screen (App.svelte); `enter` comes and goes with its entrance
   const screenName = () =>
@@ -606,6 +623,19 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     await tap('#gymForm .primary');
     await step(builder, {eval: 'T.goTo("today")'});
     states.planned = await saved(builder);
+    // one round of workouts before it: last time, a picked RIR and History are on screen too
+    await builder.evaluate(() => {
+      const T = window.T;
+      for (const [n, tpl] of T.ORDER.entries()) {
+        const daysAgo = 14 - 2 * n;
+        const date = T.add(T.today(), -daysAgo),
+          s = T.createSession({tpl, date, gym: T.gyms()[0].id}, date);
+        for (const {sl, i} of T.slotsOf(s))
+          s.log[T.logKey(tpl, i)] = Array.from({length: sl.sets}, () => ({load: 50, reps: 6, rir: 1, ts: 1}));
+        T.store.sess[s.id] = Object.assign(s, {done: true, started: 1, finished: 2});
+        T.saveSess(s.id);
+      }
+    });
     await tap('#start');
     states.workout = await saved(builder);
     await restore(builder, {local: {}, session: {__tapsSignedIn: '1'}});
@@ -622,7 +652,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     // (a sheet is crawled from whichever scene reaches it first: shards apart, both would)
     const scenes = [
       {name: 'Welcome', part: 'setup', state: 'fresh', path: []},
-      {name: 'Gym setup (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
+      {name: 'Gyms (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
       {name: 'Schedule (onboarding)', part: 'setup', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Today', part: 'today', state: 'planned', path: []},
       // a skip says where the workout went, under Start, with Undo
@@ -651,6 +681,10 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     const othersStarts = scenes.filter((scene) => !ours(scene));
     shareOfScenes = queue.length / scenes.length;
     const crawled = new Set();
+    // placeAndKind of every control taken: a screen or sheet reached again with a little more on it (Today behind a
+    // workout, Progress signed in) taps only what is new there; the starting scenes tap everything
+    const taken = new Set();
+    const take = (controls) => controls.forEach(({placeAndKind}) => taken.add(placeAndKind));
     let active = 0;
 
     const storage = (p) => p.evaluate(() => window.__taps.storage());
@@ -683,10 +717,13 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     };
     const crawl = async (p, scene) => {
       await enter(p, scene);
-      const {controls, exempt, key} = await p.evaluate(() => window.__taps.controls());
+      const {controls: found, exempt, key} = await p.evaluate(() => window.__taps.controls());
       // a sheet or screen already crawled from somewhere else
       if (crawled.has(key)) return;
       crawled.add(key);
+      const controls = scene.depth ? found.filter(({placeAndKind}) => !taken.has(placeAndKind)) : found;
+      if (!controls.length) return;
+      take(controls);
       scenesCrawled++;
       scene.volatile = await p.evaluate(() => window.__taps.findVolatile());
       [scene.sheet, scene.view] = await p.evaluate(() => [!!document.querySelector('dialog[open]'), window.T.ui.view]);
@@ -782,7 +819,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
         for (let scene; (scene = othersStarts.shift());)
           try {
             await enter(p, {...scene});
-            crawled.add(await p.evaluate(() => window.__taps.key()));
+            const {controls, key} = await p.evaluate(() => window.__taps.controls());
+            crawled.add(key);
+            take(controls);
           } catch (e) {
             notes.push(scene.name + ': ' + e.message.split('\n')[0]);
           }

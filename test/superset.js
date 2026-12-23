@@ -1,6 +1,6 @@
 // Superset regression tests. Run: node test/superset.js (needs Playwright + Chromium).
 // Row + Kelso shrug stay paired in every block and at every gym, share one session screen, and alternate A1, B1, A2, B2.
-import open, {launch} from './support/app.js';
+import open, {launch, settled} from './support/app.js';
 import GYMS from './support/gyms.js';
 const cfg = {
   days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: [2, 3, 4].includes(d) ? 'work' : 'home', s: 'pref'})),
@@ -155,7 +155,7 @@ const check = (ok, name, info = '') => {
     JSON.stringify(card),
   );
   await p.click('.plan .ssCard');
-  await p.waitForTimeout(400);
+  await settled(p);
   const sheet = async () =>
     p.evaluate(() => ({
       title: document.getElementById('sheetTitle').textContent,
@@ -174,13 +174,13 @@ const check = (ok, name, info = '') => {
   check(sh.on === '1' && sh.targets > 0, 'B switches in place', JSON.stringify(sh));
   // machine setup shows Back (not Close) and returns to the same exercise on the same side
   await p.click('dialog #exSetup');
-  await p.waitForTimeout(400);
+  await settled(p);
   check(
     (await p.locator('#shClose').getAttribute('aria-label')) === 'Back' && (await p.locator('#machine').count()) === 1,
     'machine setup has a Back button',
   );
   await p.click('#shClose');
-  await p.waitForTimeout(400);
+  await settled(p);
   sh = await sheet();
   check(
     sh.title === 'Superset' && sh.on === '1' && sh.targets > 0,
@@ -188,10 +188,10 @@ const check = (ok, name, info = '') => {
     JSON.stringify(sh),
   );
   await p.click('#shClose');
-  await p.waitForTimeout(300);
+  await settled(p);
   // session: UB opens on the pair
   await p.click('#start');
-  await p.waitForTimeout(300);
+  await settled(p);
   const tabs = await p.locator('.setTabs button').allTextContents();
   const head = () =>
     p.evaluate(() => ({
@@ -218,11 +218,11 @@ const check = (ok, name, info = '') => {
     }));
   });
   const headShows = (h, me, other) =>
-    h.name.endsWith(me.name) &&
+    h.name.endsWith(me.short) &&
     h.note.includes(other.short) &&
     h.meta.includes(me.m) &&
     !/rest/.test(h.meta) &&
-    (!me.warmups || h.meta.includes(`${me.warmups} warm-up`));
+    (!me.warmups || /Warm-up \d+ × \d|warm-up/.test(h.meta));
   check(
     want.some((w) => w.warmups > 0) && headShows(hd, want[0], want[1]),
     'the header shows A and names B',
@@ -232,6 +232,18 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(150);
   hd = await head();
   check(hd.letter === 'B' && headShows(hd, want[1], want[0]), 'tab B1 shows B and names A', JSON.stringify(hd));
+  // swapping B, then undoing it, stays on B
+  const swapped = await p.evaluate(() => {
+    const s = T.liveSession(),
+      b = T.pagesOf(s)[T.ui.session.page][1].i,
+      planned = T.exAt(s, b);
+    T.swapExercise(s.id, b, T.swapOptions(s, b)[0]);
+    return {b, planned, changed: T.exAt(s, b) !== planned};
+  });
+  const letter = () => p.locator('#exHead .exLetter').textContent();
+  check(swapped.changed && (await letter()) === 'B', 'a swapped B stays shown', JSON.stringify(swapped));
+  await p.evaluate((b) => T.undoSwap(T.liveSession().id, b), swapped.b);
+  check((await letter()) === 'B', 'and so does its undo');
   await p.click('.setTabs [data-set="0"]');
   await p.waitForTimeout(150);
   const logSet = async () => {
@@ -248,17 +260,17 @@ const check = (ok, name, info = '') => {
     rest: document.getElementById('rest')?.textContent,
   }));
   check(
-    st.tab === 'B1' && st.ex === 'B' && /Go: /.test(st.rest),
+    st.tab === 'B1' && st.ex === 'B' && /No rest\. Go/.test(st.rest),
     'after A1, straight to B1 (no rest)',
     JSON.stringify(st),
   );
-  // the "Go: B" bar belongs to the pair's screen: moving to another exercise ends it
+  // the "No rest. Go" bar belongs to the pair's screen: moving to another exercise ends it
   await p.click('#next');
-  await p.waitForTimeout(300);
+  await settled(p);
   const barAfterLeaving = await p.evaluate(() => document.getElementById('rest')?.textContent ?? '');
   await p.click('#prev');
-  await p.waitForTimeout(300);
-  check(!/Go: /.test(barAfterLeaving), 'leaving the pair ends its "Go:" bar', barAfterLeaving);
+  await settled(p);
+  check(!/Go/.test(barAfterLeaving), 'leaving the pair ends its "Go" bar', barAfterLeaving);
   await logSet();
   st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,
@@ -303,7 +315,7 @@ const check = (ok, name, info = '') => {
     let c = await clipped();
     check(!c.length, `Today superset card fits at ${width}px`, c.join(', '));
     await q.click('#start');
-    await q.waitForTimeout(300);
+    await settled(q);
     c = await clipped();
     check(!c.length, `session superset header fits at ${width}px`, c.join(', '));
     const logBottom = await q.evaluate(() => document.getElementById('log').getBoundingClientRect().bottom);

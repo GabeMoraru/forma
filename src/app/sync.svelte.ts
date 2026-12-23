@@ -2,24 +2,27 @@
 import {reportUnlessConnectionError} from '../lib/errors.ts';
 import {
   applyAccountCfg,
-  canon,
+  applyAccountSession,
   deviceOnly,
   forgetUnsent,
   hasUnsent,
   isUnloggedWorkout,
   loadLocal,
   norm,
+  readSavedSession,
   releaseCfg,
   resetStore,
   saveStatus,
   saveCfg,
   saveLocal,
-  setRemoteWriter,
+  sendUnsent,
+  setRemoteRewriter,
   store,
 } from '../model/store.svelte.ts';
-import type {Config, Session} from '../model/types.ts';
+import type {Config} from '../model/types.ts';
 import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
 import {SYNC_FAILED_MESSAGE, WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
+import {beginSetup} from './navigation.ts';
 import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
@@ -28,7 +31,12 @@ export let accountDocs: AccountDocs | null = null;
 
 const ready = () => {
   ui.booting = false;
-  if (store.cfg.gyms) restoreResume();
+  // signed in, and the account's data holds no plan: straight to setup (without an account, Welcome's button starts it)
+  if (!store.cfg.gyms) {
+    if (onWeb()) beginSetup();
+  } else if (!store.cfg.onboarding) restoreResume();
+  // closed halfway through setup
+  else if (ui.view === 'today') ui.view = 'setup';
 };
 /** the device copy belongs to the account signing in and holds a setup: shown before the account's data comes */
 let known = false;
@@ -59,7 +67,7 @@ export async function startSync() {
   await connectOrReport();
 }
 
-/** What the boot logo and the account (Gym setup) say while the account isn't in sync; '' when it is. A device with
+/** What the boot logo and the account (Gyms) say while the account isn't in sync; '' when it is. A device with
     nothing to show keeps the logo until the account's data comes (the setup screen would start over and overwrite the
     account's setup), so there it only waits. */
 export function syncProblemMessage(): string {
@@ -108,7 +116,9 @@ async function connect() {
   }
   accountDocs = docs;
   // saves made before sign-in go first, so the account's older copies never replace them
-  setRemoteWriter(docs.write);
+  setRemoteRewriter(docs.rewrite);
+  addEventListener('online', sendUnsent);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendUnsent());
   watchAccount(docs);
 }
 
@@ -134,7 +144,7 @@ function watchAccount(docs: AccountDocs) {
       (incoming, fromCache) => {
         // an empty cache (first launch on this device) is no answer yet
         if (fromCache && !incoming.length) return;
-        clearTimeout(timer);
+        if (!fromCache) clearTimeout(timer);
         failures = 0;
         let changed = false,
           hasCfg = false;
@@ -142,7 +152,8 @@ function watchAccount(docs: AccountDocs) {
           if (id === 'widget') continue;
           if (id === 'cfg') hasCfg = true;
           if (lastTaken[id] === json) continue;
-          if (id !== 'cfg' && (hasUnsent(id) || (ui.view === 'sess' && id === ui.session.id))) continue;
+          // the cache never holds more than this device's own copy, and can lag behind what it sent
+          if (fromCache && (id === 'cfg' ? store.cfg.gyms : store.sess[id])) continue;
           const parsed = parseSyncedDocument(id, json);
           if (parsed === undefined) {
             // unreadable: told once (until it changes), and the rest of the snapshot still comes in
@@ -154,11 +165,8 @@ function watchAccount(docs: AccountDocs) {
           // only what changed is replaced, so an echo of our own save redraws nothing
           if (id === 'cfg') changed = applyAccountCfg(norm(parsed as Partial<Config>)) || changed;
           else {
-            const value = parsed as Session;
-            if (canon(value) !== canon(store.sess[id])) {
-              store.sess[id] = value;
-              changed = true;
-            }
+            const session = readSavedSession(id, parsed);
+            if (session) changed = applyAccountSession(id, session) || changed;
           }
           lastTaken[id] = json;
         }
@@ -180,6 +188,7 @@ function watchAccount(docs: AccountDocs) {
         }
         if (changed) saveLocal();
         if (!hasCfg) cfgUnreadable = false;
+        if (!fromCache) sendUnsent();
         if (cfgUnreadable) ui.syncProblem = 'unreachable';
         else if (!fromCache) ui.syncProblem = '';
         // with no readable cfg from the account, a setup here (or held settings) would overwrite the account's

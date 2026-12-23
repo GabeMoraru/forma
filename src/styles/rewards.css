@@ -1,0 +1,365 @@
+/* Finish sheet, XP, and what the recaps share with it */
+/* the stage: the figure in the middle, numbers either side of it, on the sheet itself */
+.stage {
+  position: relative;
+  height: 226px;
+  margin: -6px calc(-1 * var(--pad)) 0;
+}
+.stage .bodyMap,
+.stage .bodyMap canvas {
+  height: 100%;
+  transition: opacity 0.42s var(--ease-out);
+}
+.stage .finishStats {
+  position: absolute;
+  inset: 22px var(--pad) 18px;
+  grid-template-columns: 1fr 1fr;
+  align-content: space-around;
+  pointer-events: none;
+  transition: opacity 0.42s var(--ease-out);
+}
+.stage .finishStats div {
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.stage .finishStats div:nth-child(even) {
+  text-align: right;
+}
+.stage .finishStats dd {
+  font-size: 1.625rem;
+}
+/* the medal has the light */
+.stage[data-dimmed] .bodyMap,
+.stage[data-dimmed] .finishStats {
+  opacity: 0.14;
+}
+.bestRows,
+.xpGain,
+.nextUp {
+  transition: opacity 0.42s var(--ease-out);
+}
+.stage[data-dimmed] ~ .bestRows,
+.stage[data-dimmed] ~ .xpGain,
+.stage[data-dimmed] ~ .nextUp {
+  opacity: 0.4;
+}
+.stageMark {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--mint);
+}
+.finishStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.finishStats div {
+  background: var(--surface-deep);
+  border-radius: 16px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.finishStats dt {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+.finishStats dd {
+  margin: 4px 0 0;
+  font:
+    600 1.375rem/1.1 Unbounded,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.finishStats .won dd {
+  color: var(--mint);
+}
+.finishStats div,
+.strikeRow,
+.nextUp,
+.xpGain {
+  animation: enter 0.42s calc(0.28s + var(--i) * 60ms) var(--ease-out) backwards;
+}
+.nextUp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: var(--violet-soft);
+  font-size: 0.9375rem;
+  text-align: left;
+}
+/* what comes next is only said: no fill, nothing to tap */
+p.nextUp {
+  padding: 4px 0;
+  background: none;
+}
+.nextUp span {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+.nextUp b {
+  flex: 1;
+  font-weight: 700;
+}
+.nextUp svg {
+  color: var(--violet);
+}
+.xpBar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-deep);
+  overflow: hidden;
+}
+.xpBar b {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #a88ff5, #cdbdff);
+  position: relative;
+  overflow: hidden;
+}
+.xpGain .xpBar {
+  background: var(--raised);
+}
+.xpGain {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-deep);
+  position: relative;
+}
+.xpHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.xpHead b {
+  display: inline-block;
+  transform-origin: left;
+  font:
+    600 1.375rem/1.1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+  color: var(--violet);
+}
+.lvlChip {
+  position: relative;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.lvlChip.levelUp {
+  background: var(--violet);
+  color: var(--on-violet);
+  animation: levelUp 0.9s var(--ease-spring);
+}
+@keyframes levelUp {
+  0% {
+    transform: scale(0.9);
+    box-shadow: 0 0 0 0 #beaaff88;
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  100% {
+    box-shadow: 0 0 0 14px #beaaff00;
+  }
+}
+.xpChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+.xpChips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  animation: chipIn 0.42s var(--at) var(--ease-spring) both;
+}
+.xpChips b {
+  color: var(--violet);
+}
+.xpChips .hot {
+  background: var(--violet-soft);
+  color: var(--text);
+}
+.xpChips .hot svg,
+.xpChips .streakUp svg {
+  color: var(--warn);
+}
+.xpChips .reward {
+  position: relative;
+  overflow: hidden;
+  color: var(--text);
+}
+.xpChips .streakUp {
+  background: #ffd08c26;
+}
+.xpChips .badgeNew {
+  background: var(--violet-soft);
+}
+.xpChips .badgeNew svg {
+  color: var(--violet);
+}
+.xpGain:not(.medalFollows) .reward:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, #ffffff40 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sweep 0.8s calc(var(--at) + 0.3s) var(--ease-in) both;
+}
+@keyframes chipIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+}
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+.shine {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, #ffffffa0, transparent);
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .xpGain .reward:after {
+    display: none;
+  }
+}
+/* a best: the old number stands until the new one rolls over it */
+.bestRows {
+  margin-top: 4px;
+}
+.bestRows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  animation: enter 0.42s calc(0.4s + var(--i) * 60ms) var(--ease-out) backwards;
+}
+.bestRows li + li {
+  border-top: 1px solid var(--line);
+}
+.bestRows .name {
+  font-size: 0.9375rem;
+}
+.bestName {
+  display: block;
+  line-height: 1.2;
+}
+.bestRows .name small {
+  font-size: 0.75rem;
+}
+.bestNow {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  justify-items: end;
+  font:
+    600 1.0625rem/1.5 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.bestNow > * {
+  grid-area: 1/1;
+}
+.bestNow i {
+  font-style: normal;
+  color: var(--muted);
+  opacity: 0;
+  animation: bestOut 0.5s var(--at) var(--ease-out) backwards;
+}
+.bestNow b {
+  font-weight: inherit;
+  color: var(--mint);
+  animation: bestIn 0.5s var(--at) var(--ease-out) backwards;
+}
+@keyframes bestOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes bestIn {
+  from {
+    transform: translateY(105%);
+  }
+}
+.strikeRow {
+  --i: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 8px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 18px;
+  background: var(--surface-deep);
+}
+.strikeRow[data-named] .name {
+  animation: enter 0.42s var(--ease-out) backwards;
+}
+.strikeRow:not([data-named]) .name {
+  color: var(--muted);
+}
+.strikeSlot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+}
+/* struck large, so it is larger than its place: centered over it, and above the stage while it is there */
+.strikeFlight {
+  position: absolute;
+  z-index: 2;
+}
+/* Done stays in thumb reach however long the sheet is */
+.sheetFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--pad)) calc(-24px - var(--bottom));
+  padding: 22px var(--pad) calc(20px + var(--bottom));
+  background: linear-gradient(#19192200, #191922e6 14px, var(--surface) 22px);
+}
+.sheetFoot .primary {
+  margin: 0;
+}
+@media (max-height: 740px) {
+  .stage {
+    height: 172px;
+  }
+  .stage .finishStats {
+    inset-block: 12px;
+  }
+}

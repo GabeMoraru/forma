@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T20:09:52.000Z",
+  "generatedAt": "2026-12-22T12:00:00.000Z",
   "title": "Design System: Forma",
   "extensions": {
     "colorMeta": {
@@ -78,6 +78,12 @@
           "#d6d6e3",
           "#f1f1f6"
         ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "canonical": "#6d6b88",
+        "tonalRamp": ["#15141f", "#312f42", "#504e68", "#6d6b88", "#9694b0", "#b8b6cf", "#d6d5e6", "#f1f1f8"]
       },
       "text": {
         "role": "neutral",
@@ -230,7 +236,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Sheet titles."
+        "purpose": "Section titles (17px) and sheet titles (19px), set in Unbounded."
       },
       "button": {
         "displayName": "Button",
@@ -351,7 +357,7 @@
       "kind": "card",
       "refersTo": "surface",
       "description": "The container for rows and settings.",
-      "html": "<div class=\"ds-surface\"><b>Machine setup</b><small>No seat or pad settings</small></div>",
+      "html": "<div class=\"ds-surface\"><b>Block 1 done</b><small>48 workouts · 372 bests</small></div>",
       "css": ".ds-surface { padding: 16px; border-radius: 18px; background: #191922; color: #f7f6fc; box-shadow: inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c; font: 700 16px/1.28 Manrope, -apple-system, sans-serif; } .ds-surface small { display: block; margin-top: 3px; color: #b3b2c6; font-size: 13px; font-weight: 500; }"
     },
     {
@@ -366,7 +372,7 @@
       "name": "Choice Group",
       "kind": "chip",
       "refersTo": "choice",
-      "description": "Reps in reserve: one pick, the target ringed in mint.",
+      "description": "Reps in reserve: one pick, the target ringed in mint and picked in advance while weight and reps are on target.",
       "html": "<div class=\"ds-choices\" role=\"group\" aria-label=\"Reps in reserve\"><button aria-pressed=\"false\">0</button><button aria-pressed=\"true\">1</button><button aria-pressed=\"false\" class=\"goal\">2</button></div>",
       "css": ".ds-choices { display: flex; gap: 5px; } .ds-choices button { flex: 1; min-width: 46px; min-height: 46px; border: 0; border-radius: 14px; background: #292938; color: #f7f6fc; font: 600 15px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-choices .goal { box-shadow: inset 0 0 0 1px #85efd1; color: #85efd1; } .ds-choices [aria-pressed='true'] { background: #beaaff; color: #1c1233; } .ds-choices button:active { transform: scale(0.955); } .ds-choices button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
     },
@@ -374,7 +380,7 @@
       "name": "Rest Bar",
       "kind": "custom",
       "refersTo": "rest-bar",
-      "description": "Countdown after a logged set; the mint ring drains.",
+      "description": "Countdown after a logged set; the mint ring drains. A personal best adds one mint line with a star under the countdown.",
       "html": "<div class=\"ds-rest\"><svg width=\"46\" height=\"46\" viewBox=\"0 0 46 46\"><circle cx=\"23\" cy=\"23\" r=\"20\"/><circle class=\"drain\" cx=\"23\" cy=\"23\" r=\"20\" pathLength=\"1\"/></svg><b>1:42</b><button>Skip</button></div>",
       "css": ".ds-rest { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 18px; background: #101017; color: #f7f6fc; box-shadow: inset 0 0 0 1px #85efd126; } .ds-rest svg { transform: rotate(-90deg); } .ds-rest circle { fill: none; stroke: #ffffff14; stroke-width: 4; } .ds-rest .drain { stroke: #85efd1; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0.4; } .ds-rest b { flex: 1; font: 600 26px/1.05 Unbounded, sans-serif; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } .ds-rest button { min-width: 48px; min-height: 44px; border: 0; border-radius: 13px; background: #ffffff0a; color: #beaaff; font: 600 13px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-rest button:active { transform: scale(0.955); } .ds-rest button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
     },
@@ -385,6 +391,22 @@
       "description": "Bottom navigation; the current tab is violet on a dark violet fill.",
       "html": "<nav class=\"ds-tabs\" aria-label=\"Planner\"><button aria-current=\"true\">Today</button><button>Schedule</button><button>Exercises</button></nav>",
       "css": ".ds-tabs { display: flex; padding: 6px 8px 8px; background: #16161ed9; box-shadow: 0 -1px 0 #333343; } .ds-tabs button { flex: 1; min-height: 54px; border: 0; border-radius: 13px; background: none; color: #b3b2c6; font: 720 13px Manrope, -apple-system, sans-serif; cursor: pointer; transition: transform 0.19s cubic-bezier(0.18, 0.82, 0.26, 1); } .ds-tabs [aria-current='true'] { background: linear-gradient(130deg, #44346c, #30274a); color: #beaaff; } .ds-tabs button:active { transform: scale(0.955); } .ds-tabs button:focus-visible { outline: 3px solid #dacfff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Body Map Muscle Button",
+      "kind": "button",
+      "refersTo": "body-map",
+      "description": "One per muscle in a sideways strip under the 3D body map; the orange line is how much of its work is done.",
+      "html": "<button class=\"ds-muscle\" aria-pressed=\"true\"><span>Chest</span><small>8/8</small><i></i></button>",
+      "css": ".ds-muscle { position: relative; display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 11px 14px; border: 0; border-radius: 14px; background: #101017; color: #f7f6fc; font: 650 13px Manrope, -apple-system, sans-serif; text-align: left; } .ds-muscle[aria-pressed='true'] { background: #322950; } .ds-muscle small { color: #b3b2c6; font-size: 12px; } .ds-muscle i { position: absolute; inset: auto 14px 6px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, #a8332a, #ff6749); }"
+    },
+    {
+      "name": "Cheer Button",
+      "kind": "button",
+      "refersTo": "button-round",
+      "description": "Cheers a friend's workout in one tap: the outline heart fills violet, beats and lets four small hearts rise.",
+      "html": "<button class=\"ds-cheer\" aria-pressed=\"true\" aria-label=\"Cheered Upper A\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\"><path d=\"M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z\"/></svg></button>",
+      "css": ".ds-cheer { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #292938; color: #b3b2c6; } .ds-cheer svg { fill: none; stroke: currentColor; stroke-width: 1.8; } .ds-cheer[aria-pressed='true'] { background: #beaaff26; color: #beaaff; } .ds-cheer[aria-pressed='true'] svg { fill: currentColor; }"
     }
   ],
   "narrative": {
@@ -425,10 +447,10 @@
       }
     ],
     "dos": [
-      "**Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.",
+      "**Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-move` 0.42s (screens, sheets, entrances), `--dur-slow` 0.7s.",
       "**Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.",
       "**Do** honor reduced motion: no movement, opacity fades of 150ms or less.",
-      "**Do** read colors from the variables in `src/styles/app.css`.",
+      "**Do** read colors from the variables in `src/styles/base.css`.",
       "**Do** show pressed states with `:active`."
     ],
     "donts": [

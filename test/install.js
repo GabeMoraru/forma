@@ -1,7 +1,7 @@
-// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it opens on a new user's first screen, before
-// sign-in or setup, plays every step and fits small phones (the touch dot presses each tap only once it is on it), pauses
-// like the exercise demos, is not offered again at the end of onboarding, and opens again from Schedule; opened from the
-// Home Screen, or on other browsers, it never offers itself, but Schedule still plays it again on request.
+// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it is the welcome's main button, plays every step
+// and fits small phones (the touch dot presses each tap only once it is on it), pauses like the exercise demos, never
+// opens by itself, and opens again from Gyms; in the Home Screen app and other browsers the welcome's main button
+// goes on instead, but Gyms still plays the guide on request.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -38,9 +38,11 @@ async function finishOnboarding(p) {
         p.on('pageerror', (e) => errors.push(e.message));
         await open(p);
         const guide = p.locator('dialog .a2hsScreen');
-        // Schedule offers the guide again, everywhere
+        // Gyms offers the guide again, everywhere
         const reopenRow = async () => {
           await p.locator('[data-view=week]').tap();
+          await p.locator('#gd').tap();
+          await p.waitForSelector('main.setup .heading');
           return p.locator('#homeScreenGuide').count();
         };
         const onboardThen = async () => {
@@ -49,20 +51,22 @@ async function finishOnboarding(p) {
           assert.equal(await guide.count(), 0, 'onboarding ends without the guide');
         };
         if (!userAgent || homeScreen) {
-          assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
+          assert.equal(await p.locator('#addToHomeScreen').count(), 0, 'no guide outside iPhone Safari');
+          assert.equal(await p.locator('#go.primary').count(), 1, 'setup is the main button');
           await onboardThen();
-          assert.equal(await reopenRow(), 1, 'Schedule offers the guide outside iPhone Safari too');
+          assert.equal(await reopenRow(), 1, 'Gyms offers the guide outside iPhone Safari too');
           assert.equal(
             (await p.locator('#homeScreenGuide .name').innerText()).split('\n')[0].trim(),
             'Home Screen guide',
           );
           await p.locator('#homeScreenGuide').tap();
-          await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row plays the guide again'));
+          await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Gyms row plays the guide again'));
           assert.deepEqual(errors, []);
           return;
         }
-        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('a new user in Safari starts with the guide'));
-        assert.equal(await p.locator('#go').count(), 1, 'the guide opens over the first screen');
+        assert.equal(await guide.count(), 0, 'the welcome first, the guide on request');
+        await p.locator('#addToHomeScreen.primary').tap();
+        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('Add to Home Screen opens the guide'));
         // every scene plays: the touch dot presses the element each tap names only once it is on it, and is gone on the
         // Home Screen.
         // Once it has landed, the page's clock skips the rest of the scene.
@@ -120,7 +124,7 @@ async function finishOnboarding(p) {
         await p.locator('#a2hsDone').tap();
         await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
         await onboardThen();
-        assert.equal(await reopenRow(), 1, 'Schedule offers the guide again');
+        assert.equal(await reopenRow(), 1, 'Gyms offers the guide again');
         await p.locator('#homeScreenGuide').tap();
         await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row opens the guide'));
         assert.deepEqual(errors, []);

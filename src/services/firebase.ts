@@ -26,6 +26,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   query,
+  runTransaction,
   setDoc,
   terminate,
   waitForPendingWrites,
@@ -65,6 +66,13 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
     watchCollection: (path, next, fail) =>
       onSnapshot(collection(firestore, path), {includeMetadataChanges: true}, next, fail),
     setDocument: (path, value) => setDoc(doc(firestore, path), value),
+    rewriteDocument: (path, sourcePath, rewrite) =>
+      runTransaction(firestore, async (transaction) => {
+        const source = await transaction.get(doc(firestore, sourcePath)),
+          result = rewrite(source.exists() ? source.data() : null);
+        if (result === 'delete') transaction.delete(doc(firestore, path));
+        else if (result !== 'keep') transaction.set(doc(firestore, path), result.set);
+      }),
     getDocument: async (path) => {
       const snapshot = await getDoc(doc(firestore, path));
       return snapshot.exists() ? snapshot.data() : null;

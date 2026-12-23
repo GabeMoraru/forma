@@ -1,4 +1,4 @@
-// `npm test` global setup: one test build and server for every test file (see test/support/app.js).
+// The test runs' global setup: one test build and server for every test file (see test/support/app.js).
 import {serveTestBuild} from './app.js';
 
 let served;

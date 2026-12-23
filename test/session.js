@@ -1,7 +1,7 @@
 // Run with Playwright. The workout loop: rest timer after a logged set gates the next one, updating a set, undo of skipping today,
 // controls clear of overlays on small phones, a rest that runs out while iOS pauses or closes the app, one navigation per finish.
 import assert from 'node:assert/strict';
-import open, {launch} from './support/app.js';
+import open, {launch, settled} from './support/app.js';
 
 (async () => {
   const browser = await launch();
@@ -28,7 +28,7 @@ import open, {launch} from './support/app.js';
     await tap('#skipT');
     assert.match(await text('#heroNote'), /moved to \w{3} \d+/, 'the note names the new day');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), 1);
-    await tap('#undoSkip');
+    await tap('#undoChange');
     // and folds away
     await p.locator('#heroNote').waitFor({state: 'detached'});
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
@@ -60,7 +60,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.locator('.step.onTarget #R').count(), 1);
     // - and + back onto it bring the target ring back too, though the tapped button keeps focus
     const ring = async () => {
-      await p.waitForTimeout(300); // the ring eases in
+      await settled(p); // the ring eases in
       return p.locator('#R').evaluate((input) => getComputedStyle(input.closest('.step')).boxShadow);
     };
     const onTargetRing = await ring();
@@ -69,10 +69,13 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.inputValue('#R'), target);
     assert.match(onTargetRing, /inset/, 'the target ring shows');
     assert.equal(await ring(), onTargetRing, 'the target ring shows again after - and +');
-    const logSet = async () => {
+    const fillSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');
       await tap('[data-rir="1"]');
+    };
+    const logSet = async () => {
+      await fillSet();
       await tap('#log');
     };
     const logged = () =>
@@ -93,7 +96,7 @@ import open, {launch} from './support/app.js';
     // on a small phone, logging moves to the next screen and brings the rest bar into view, not the top of the page
     await p.setViewportSize({width: 320, height: 568});
     await logSet();
-    await p.waitForTimeout(700);
+    await settled(p);
     assert(
       await p.evaluate(() => document.getElementById('restSkip').getBoundingClientRect().bottom <= innerHeight),
       'the rest bar and its Skip are in view after moving on',
@@ -102,18 +105,20 @@ import open, {launch} from './support/app.js';
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'rest countdown shows');
     assert.equal(await p.locator('#entryProblem').count(), 0, 'a logged set clears what Log set said');
     assert.equal(await p.locator('#restUndo').count(), 0, 'no Undo');
-    // the rest gates the next set: its numbers show, but nothing logs until rest ends (or Skip); no extra time
+    // the rest gates the next set: its weight and reps can be set, but its RIR and Log set wait for the rest's end (or
+    // Skip); no extra time
     assert.equal(await p.locator('#restAdd').count(), 0, 'no +30s');
     assert(await p.locator('#log').isDisabled(), 'Log set waits for the rest');
     assert.match(await text('#log'), /^Log .+ after rest$/, 'Log set names the next set');
-    assert.equal(await p.locator('.setFields.gated[inert]').count(), 1, 'set fields locked during rest');
+    assert.equal(await p.locator('.effort.gated[inert] #rir').count(), 1, 'RIR locked during rest');
     assert.equal(
       await p.locator('#L').evaluate((input) => getComputedStyle(input.closest('.setFields')).opacity),
       '1',
       'the next set’s prescription stays fully readable',
     );
-    await p.waitForTimeout(300);
-    assert(await p.locator('.step button').first().isHidden(), 'the steppers’ - and + leave while the rest runs');
+    const repsWhileResting = Number(await p.inputValue('#R'));
+    await tap('[data-t=R][data-add="1"]');
+    assert.equal(await p.inputValue('#R'), String(repsWhileResting + 1), 'reps change while the rest runs');
 
     // on a small phone every rest and logger control is reachable (nothing covers its centre)
     for (const [width, height] of [
@@ -123,9 +128,9 @@ import open, {launch} from './support/app.js';
     ]) {
       await p.setViewportSize({width, height});
       await p.locator('#restSkip').scrollIntoViewIfNeeded();
-      await p.waitForTimeout(300);
+      await settled(p);
       const covered = await p.evaluate(() =>
-        // the gated set fields are locked on purpose while the rest runs
+        // the gated RIR choices are locked on purpose while the rest runs
         [...document.querySelectorAll('#rest button, .logger button, .logger input')].flatMap((control) => {
           if (control.closest('[inert]')) return [];
           const box = control.getBoundingClientRect();
@@ -143,40 +148,39 @@ import open, {launch} from './support/app.js';
     // updating the logged set (back on its screen) keeps the rest running
     // the bar belongs to the next set's screen: elsewhere the countdown rides in the header, and nothing is gated
     await tap('#prev');
-    await p.waitForTimeout(400);
+    await settled(p);
     assert.equal(await p.locator('#rest').count(), 0, 'the rest bar stays on the next set’s screen');
     assert.match(await text('#restChip b'), /^\d+:\d\d$/, 'the header shows the countdown instead');
     assert.equal(await p.locator('#dayName').count(), 0, 'in place of the title');
-    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'another screen is not gated');
+    assert.equal(await p.locator('.effort[inert]').count(), 0, 'another screen is not gated');
     assert.match(await text('#log'), /Update set/);
     await p.fill('#R', '6');
     await tap('#log');
-    await p.waitForTimeout(300);
+    await settled(p);
     assert.equal(await logged(), 1, 'an update adds no set');
     assert.match(await text('#restChip b'), /^\d+:\d\d$/, 'the rest keeps running');
     // the chip goes back to the next set
     await tap('#restChip');
-    await p.waitForTimeout(400);
+    await settled(p);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'back on the next set’s screen: the bar');
     assert.equal(await p.locator('#restChip').count(), 0, 'and the chip gives way to the title');
 
     // Skip ends the rest and unlocks the next set
     await tap('#restSkip');
-    await p.waitForTimeout(400);
+    await settled(p);
     assert.equal(await p.locator('#rest').count(), 0, 'Skip ends the rest');
     assert(await p.locator('#log').isEnabled(), 'Skip unlocks Log set');
-    await p.waitForTimeout(300);
-    assert(await p.locator('.step button').first().isVisible(), 'the steppers’ - and + come back');
+    assert.equal(await p.inputValue('#R'), String(repsWhileResting + 1), 'and what was set during it stays');
 
     // a superset's A goes straight to B (no timer), then B rests and the rest runs out, unlocking the next set
     await logSet();
-    assert.match(await text('#rest .restText b'), /^Go: /, 'after A: go to B');
+    assert.match(await text('#rest .restText b'), /^No rest\. Go$/, 'after A: go to B');
     await logSet();
     const rest = await seconds();
     await p.clock.fastForward((rest + 1) * 1000);
     await p.waitForTimeout(100);
     assert.equal(await p.locator('#rest.done').count(), 1, 'rest finishes');
-    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
+    assert.equal(await p.locator('.effort[inert]').count(), 0, 'RIR unlocks');
     assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
 
     // swiped away, iOS pauses the app and its timers: back in front, a rest that ran out while away is done at once
@@ -191,10 +195,26 @@ import open, {launch} from './support/app.js';
 
     // a rest that runs out on another screen: the header chip says so until the rest folds away
     await p.clock.runFor(7000);
-    await logSet();
+    await fillSet();
+    // the bar opens as Log set glides down, never under it: how far it reaches past the button's top, at moments between
+    const reachesPastButton = await p.evaluate(async () => {
+      document.getElementById('log').click();
+      await Promise.resolve();
+      const [bar, button] = ['rest', 'log'].map((id) => document.getElementById(id)),
+        animations = document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime <= 1000);
+      const reach = [0, 40, 90, 160, 250].map((ms) => {
+        for (const a of animations) a.currentTime = ms;
+        const {top, height} = bar.getBoundingClientRect(),
+          hidden = parseFloat(/^inset\(\S+ \S+ ([\d.]+)%/.exec(getComputedStyle(bar).clipPath)?.[1] ?? '0');
+        return top + height * (1 - hidden / 100) - button.getBoundingClientRect().top;
+      });
+      for (const a of animations) a.currentTime = 0;
+      return reach;
+    });
+    assert(Math.max(...reachesPastButton) <= 1, 'the rest bar opens clear of Log set: ' + reachesPastButton);
     const elsewhere = await seconds();
     await tap('#prev');
-    await p.waitForTimeout(400);
+    await settled(p);
     await p.clock.fastForward((elsewhere + 1) * 1000);
     await p.waitForTimeout(100);
     assert.equal(await text('#restChip.done b'), 'Rest done', 'the chip says the rest is done');
@@ -202,7 +222,7 @@ import open, {launch} from './support/app.js';
     await p.waitForTimeout(200);
     assert.equal(await p.locator('#restChip').count(), 0, 'then gives way to the title');
     await tap('#next');
-    await p.waitForTimeout(400);
+    await settled(p);
 
     // closed by iOS in the background mid-rest: the next launch reopens the workout and the rest
     const relaunch = async () => {
@@ -224,7 +244,7 @@ import open, {launch} from './support/app.js';
     assert(await p.locator('#log').isDisabled(), 'Log set still waits for the rest');
     assert.equal(await logged(), before, 'the logged sets come back');
     await tap('#restSkip');
-    await p.waitForTimeout(400);
+    await settled(p);
     // typed numbers come back too
     await p.fill('#R', '7');
     await relaunch();
@@ -245,26 +265,26 @@ import open, {launch} from './support/app.js';
     );
     // left on Today, a relaunch opens on Today
     await tap('#back');
-    await p.waitForTimeout(400);
+    await settled(p);
     await p.evaluate(() => dispatchEvent(new Event('pagehide')));
     await open(p);
-    await p.waitForTimeout(300);
+    await settled(p);
     assert.equal(await p.evaluate(() => T.ui.view), 'today', 'no workout to reopen');
     await tap('#start');
-    await p.waitForTimeout(400);
+    await settled(p);
 
     // finishing goes to Today: the Session screen's own "done: go to Today" is the same navigation
     await tap('#finish');
     await tap('#confirmFinish');
-    await p.waitForTimeout(600);
+    await settled(p);
     assert.equal(await p.evaluate(() => T.ui.view), 'today');
 
     // a tab tapped while the workout is still opening wins
     await tap('#shClose');
-    await p.waitForTimeout(400);
+    await settled(p);
     await p.evaluate(() => T.goTo('sess'));
     await p.evaluate(() => T.goTo('hist'));
-    await p.waitForTimeout(600);
+    await settled(p);
     assert.equal(await p.evaluate(() => T.ui.view), 'hist', 'the newer screen change wins');
 
     // starting a workout: one opened on an earlier day and never logged is removed (today's is dated today); one opened
@@ -285,12 +305,12 @@ import open, {launch} from './support/app.js';
     await tapQ('#start');
     await q.locator('#exHead').waitFor();
     await tapQ('#back');
-    await q.waitForTimeout(400);
+    await settled(q);
     await q.clock.fastForward(24 * 3600_000);
     await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await q.waitForTimeout(300);
+    await settled(q);
     assert.equal(await q.evaluate(() => T.today()), '2026-12-19');
-    assert.match(await q.locator('#start').innerText(), /Start session/, 'yesterday’s unlogged workout is not resumed');
+    assert.match(await q.locator('#start').innerText(), /Start workout/, 'yesterday’s unlogged workout is not resumed');
     await tapQ('#start');
     await q.locator('#exHead').waitFor();
     assert.deepEqual(
@@ -307,16 +327,16 @@ import open, {launch} from './support/app.js';
       'yesterday’s unlogged workout leaves no trace',
     );
     await tapQ('#back');
-    await q.waitForTimeout(400);
-    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    await settled(q);
+    assert.match(await q.locator('#start').innerText(), /Resume workout/);
     await tapQ('#skipT');
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
     assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
     assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
-    await tapQ('#undoSkip');
-    await q.waitForTimeout(300);
+    await tapQ('#undoChange');
+    await settled(q);
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
-    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    assert.match(await q.locator('#start').innerText(), /Resume workout/);
     // dumbbells only: Upper A done, Lower A has nothing at this gym, so Upper B is next and Today says why
     await q.evaluate(() => {
       const s = T.store.sess['s_2026-12-19_UA'];
@@ -325,7 +345,7 @@ import open, {launch} from './support/app.js';
       T.store.cfg.gyms[0].eq = ['db'];
       T.saveCfg();
     });
-    await q.waitForTimeout(300);
+    await settled(q);
     assert.equal(await q.locator('#heroName').innerText(), 'Upper B');
     assert.match(await q.locator('#queueSkipped').innerText(), /^Lower A skipped: no exercises at /);
     const [exercises, sets] = (await q.locator('#heroCounts').innerText()).match(/\d+/g).map(Number);
@@ -335,8 +355,80 @@ import open, {launch} from './support/app.js';
       'counts agree in number',
     );
 
+    // three earlier Upper As: the target's RIR is picked in advance (one tap logs it) until weight or reps move off
+    // it; a set that beats them all says so; a set can be taken back, an exercise swapped, both with Undo
+    await q.evaluate(() => {
+      T.store.cfg.gyms[0].eq = [...T.EQALL];
+      T.store.sess = {};
+      for (const [n, date] of ['2026-11-24', '2026-12-01', '2026-12-08'].entries()) {
+        const s = T.createSession({tpl: 'UA', date, gym: T.store.cfg.gyms[0].id}, date);
+        for (const {sl, i} of T.slotsOf(s))
+          s.log[T.logKey('UA', i)] = Array.from({length: sl.sets}, () => ({load: 80 + n * 5, reps: 5, rir: 1, ts: 1}));
+        T.store.sess[s.id] = Object.assign(s, {done: true});
+      }
+      T.saveCfg();
+      const today = T.createSession({tpl: 'UA', date: T.today(), gym: T.store.cfg.gyms[0].id}, T.today());
+      // past the block's easy week, where bests don't count
+      today.micro = 5;
+      T.store.sess[today.id] = today;
+      T.ui.session = {id: today.id, page: 0, set: undefined};
+      T.ui.draft = {};
+      T.goTo('sess');
+    });
+    await q.locator('#log').waitFor();
+    const textQ = (selector) => q.locator(selector).first().innerText(),
+      picked = () => q.locator('#rir [aria-pressed=true]').count(),
+      firstSet = () =>
+        q.evaluate(() => {
+          const s = T.store.sess[T.ui.session.id];
+          return s.log[T.logKey(s.tpl, T.pagesOf(s)[0][0].i)]?.[0] ?? null;
+        });
+    assert.match(await textQ('.lastTime'), /^Last time 90 × 5 · 1 RIR$/);
+    assert.match(await textQ('.warmup'), /^Warm-up \d+ × \d/, 'warm-ups in lb');
+    assert.equal(await picked(), 1, 'on target, its RIR is picked');
+    await tapQ('[data-t=R][data-add="1"]');
+    assert.equal(await picked(), 0, 'off target, the pick clears');
+    await tapQ('#log');
+    assert.equal(await textQ('.rirCaption'), 'How many reps were left?');
+    assert.equal(await firstSet(), null, 'and nothing logs without one');
+    await tapQ('[data-target=R]');
+    assert.equal(await picked(), 1, 'back on target, it is picked again');
+
+    const exerciseName = () => textQ('#exHead h1'),
+      planned = await exerciseName();
+    await tapQ('#swapExercise');
+    await tapQ('[data-swap]');
+    await q.locator('#swapped').waitFor();
+    assert.notEqual(await exerciseName(), planned, 'the swap shows another exercise');
+    await tapQ('#undoSwap');
+    await q.locator('#swapExercise').waitFor();
+    assert.equal(await exerciseName(), planned, 'Undo brings the planned one back');
+
+    await tapQ('[data-t=R][data-add="1"]');
+    await tapQ('[data-t=R][data-add="1"]');
+    await tapQ('#rir .goal');
+    const {load, reps} = await q.evaluate(() => ({
+      load: +document.getElementById('L').value,
+      reps: +document.getElementById('R').value,
+    }));
+    await tapQ('#log');
+    assert.equal(await textQ('.restBest .rollingDigits'), `${load} × ${reps}`, 'a best says its numbers');
+    assert.equal(await q.locator('.setTabs [data-set="0"] .bestMark').count(), 1, 'and marks its set');
+    assert.equal(await q.locator('#swapExercise:not([inert])').count(), 0, 'no swap once a set is logged');
+    const bestSet = await firstSet();
+    await tapQ('.setTabs [data-set="0"]');
+    await tapQ('#removeSet');
+    assert.equal(await firstSet(), null, 'Remove set takes it back');
+    // with its rest
+    await q.locator('#rest').waitFor({state: 'detached'});
+    assert.equal(await textQ('#log'), 'Log set', 'the set can be logged again');
+    await tapQ('#undoRemove');
+    const restored = await firstSet();
+    assert.deepEqual({...restored, ts: 0}, {...bestSet, ts: 0}, 'Undo puts it back');
+    assert(restored.ts > bestSet.ts, 'newer than its removal, for the other devices');
+
     assert.deepEqual(errors, []);
-    console.log('Passed session loop: rest timer gate, update set, undo skip, finish');
+    console.log('Passed session loop: rest timer gate, update set, undo skip, swap, best, remove set, finish');
   } finally {
     await browser.close();
   }

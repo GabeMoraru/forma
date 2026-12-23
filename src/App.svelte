@@ -8,7 +8,7 @@
   import {watchFriends} from './app/friends.svelte.ts';
   import {keepWeeksSettled} from './app/weeks.svelte.ts';
   import {saveStatus, store} from './model/store.svelte.ts';
-  import {grow} from './ui/motion.ts';
+  import {grow, rise} from './ui/motion.ts';
   import {syncWidgetWithNextWorkout} from './app/widget.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
@@ -18,11 +18,10 @@
   import Library from './ui/screens/Library.svelte';
   import Schedule from './ui/screens/Schedule.svelte';
   import Session from './ui/screens/Session.svelte';
-  import Setup from './ui/screens/Setup.svelte';
-  import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {offerHomeScreen, openFriends, openGuide} from './ui/sheets/index.ts';
+  import {whyNotLoaded} from './ui/sheets/lazy.ts';
+  import {loadSetupScreen, openFriends, openGuide} from './ui/sheets/index.ts';
 
   keepWeeksSettled();
   watchFriends(() => openFriends());
@@ -33,17 +32,14 @@
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
-  const screen = $derived(authState.signedOut ? 'signin' : !store.cfg.gyms ? 'welcome' : ui.view);
-  const headerHidden = $derived(screen === 'sess' || screen === 'signin' || screen === 'welcome');
-  const tabsHidden = $derived(!!store.cfg.onboarding);
-
-  // a new user in Safari sees how to add Forma to the Home Screen before anything else: that app keeps its own data
-  let homeScreenOffered = false;
+  const screen = $derived(authState.signedOut || !store.cfg.gyms ? 'welcome' : ui.view);
+  let setupTries = $state(0);
+  // Gyms loads apart from the first screen: warmed with the lazy sheets, and here for a first run, whose next step it is
   $effect(() => {
-    if (homeScreenOffered || (screen !== 'signin' && screen !== 'welcome')) return;
-    homeScreenOffered = true;
-    untrack(offerHomeScreen);
+    if (screen === 'welcome') void loadSetupScreen().catch(() => {});
   });
+  const headerHidden = $derived(screen === 'sess' || screen === 'welcome');
+  const tabsHidden = $derived(!!store.cfg.onboarding);
 
   // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw;
   // a screen that opens under a sheet (finishing a workout) holds them until the sheet closes
@@ -76,9 +72,7 @@
       420,
     );
   });
-  const screenClass = $derived(
-    screen === 'signin' ? 'welcome signin' : screen === 'welcome' ? 'welcome' : screen === 'sess' ? 'session' : screen,
-  );
+  const screenClass = $derived(screen === 'sess' ? 'session' : screen);
 
   // a new screen slides in from the side of its tab; deeper screens (gym setup, a workout) push in from the right
   const DEPTH: View[] = ['today', 'week', 'hist', 'setup', 'sess'];
@@ -149,9 +143,7 @@
   </p>
 {/if}
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>
-  {#if screen === 'signin'}
-    <SignIn />
-  {:else if screen === 'welcome'}
+  {#if screen === 'welcome'}
     <Welcome />
   {:else if screen === 'sess'}
     <Session />
@@ -160,7 +152,16 @@
   {:else if screen === 'hist'}
     <Library />
   {:else if screen === 'setup'}
-    <Setup />
+    {#key setupTries}
+      {#await loadSetupScreen() then { default: Setup }}
+        <Setup />
+      {:catch}
+        <div id="setupProblem" in:rise>
+          <p class="note problem" role="alert">{whyNotLoaded()}</p>
+          <button class="primary" onclick={() => setupTries++}>Try again</button>
+        </div>
+      {/await}
+    {/key}
   {:else}
     <Today />
   {/if}

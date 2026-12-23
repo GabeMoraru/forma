@@ -1,6 +1,7 @@
 <script lang="ts">
   import {fmtL} from '../../lib/format.ts';
-  import {pagesOf, prescribe} from '../../model/select.svelte.ts';
+  import {prescribe} from '../../model/progression.svelte.ts';
+  import {pagesOf} from '../../model/select.svelte.ts';
   import {loggedSets} from '../../model/store.svelte.ts';
   import type {Session, SlotView} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
@@ -65,8 +66,8 @@
       <span class="name">
         <ShortName ex={x.ex} /><small>
           <span class="nw">
-            <SetPips total={x.sl.sets} logged={loggedSets(session, x.i)} />{setsLabel(x.sl)} <span>·</span>
-          </span> <span class="nw">{x.sl.range.join('–')} reps</span>
+            <SetPips total={x.sl.sets} logged={loggedSets(session, x.i)} />{setsLabel(x.sl)}
+          </span> <span class="nw">· {x.sl.range.join('–')} reps</span>
         </small>
       </span>
       {@render load(x)}

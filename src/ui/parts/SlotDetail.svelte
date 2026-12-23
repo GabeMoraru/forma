@@ -4,7 +4,8 @@
   import {logKey, stationKey} from '../../model/keys.ts';
   import {loggedSets} from '../../model/store.svelte.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
-  import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
+  import {exHistory, prescribe} from '../../model/progression.svelte.ts';
+  import {exAt} from '../../model/select.svelte.ts';
   import type {Session} from '../../model/types.ts';
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';

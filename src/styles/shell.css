@@ -1,0 +1,369 @@
+/* Around every screen: header, tab bar, sheets, the move between screens */
+#header {
+  height: 86px;
+  position: relative;
+}
+.brand,
+.welcomeMark {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 1.4375rem;
+  font-weight: 710;
+  letter-spacing: -0.02em;
+}
+.brand svg {
+  width: 35px;
+}
+#tabs {
+  display: flex;
+  gap: 6px;
+}
+#tabs button {
+  position: relative;
+  color: var(--muted);
+  padding: 0 clamp(10px, 1.4vw, 20px);
+  border-radius: 13px;
+  font-size: 0.9375rem;
+  font-weight: 720;
+  gap: 9px;
+}
+#tabs button[aria-current='true'] {
+  color: var(--violet);
+  isolation: isolate;
+}
+/* out of the flow on every tab, so the current tab's icon and label line up with the others */
+#tabs .tabFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+}
+#tabs [aria-current='true'] .tabFill {
+  background: linear-gradient(130deg, #44346c, #30274a);
+}
+#tabs [aria-current='true'] svg,
+.setTabs [aria-pressed='true'] svg {
+  animation: pop var(--dur-base) var(--ease-out);
+}
+/* Native dialogs trap focus and keep the keyboard above the active input. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  color: inherit;
+  max-width: min(510px, 100%);
+  width: 100%;
+  max-height: calc(var(--screen) * 0.89);
+  overscroll-behavior: contain;
+  box-shadow:
+    var(--elev-1),
+    0 24px 72px #0007;
+  animation: sheetPop var(--dur-base) var(--ease-out);
+}
+/* Sheet motion (SheetHost.svelte): opens in CSS, closes and drags in JS; --drag (0-1) fades the backdrop as it is pulled */
+dialog::backdrop {
+  background: var(--scrim);
+  opacity: calc(1 - var(--drag, 0));
+  animation: fade var(--dur-base) var(--ease-out);
+}
+dialog.closing {
+  pointer-events: none;
+}
+@keyframes sheetPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* Screen push/pop (navigation.ts, lib/motion.ts viewTransition): the screen slides, the workout title morphs */
+html[data-nav='push'] {
+  --nav-x: 28px;
+}
+html[data-nav='pop'] {
+  --nav-x: -28px;
+}
+html[data-nav] #v {
+  view-transition-name: screen;
+}
+/* the tab bar stays above the screen sliding under it */
+html[data-nav] #tabs {
+  view-transition-name: tabs;
+  /* its blur would stay over the new screen until the transition ends */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+::view-transition-group(tabs) {
+  z-index: 2;
+}
+::view-transition-old(tabs),
+::view-transition-old(root) {
+  animation-duration: 0.14s;
+}
+html[data-nav] #heroName,
+html[data-nav] #dayName {
+  view-transition-name: workout-title;
+}
+/* Today's hero card becomes the logger card (Back: the reverse) */
+html[data-nav] .hero,
+html[data-nav] .logger {
+  view-transition-name: workout-card;
+}
+::view-transition-group(*) {
+  animation-duration: var(--dur-move);
+  animation-timing-function: var(--ease-out);
+}
+/* the title rides above the card it leaves or lands in */
+::view-transition-group(workout-title) {
+  z-index: 1;
+}
+/* the cards share a width: the box grows or shrinks to the other's height, its contents pinned to its top */
+::view-transition-group(workout-card) {
+  border-radius: 18px;
+  overflow: clip;
+  background: var(--surface);
+}
+/* the old card clears first, over the logger's own surface, so the two never read as stacked */
+::view-transition-old(workout-card) {
+  animation: navFade 0.09s linear reverse both;
+}
+::view-transition-new(workout-card) {
+  animation: navFade 0.18s linear 0.06s both;
+}
+@keyframes navFade {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-old(screen) {
+  /* the old screen clears fast so two busy screens never stack */
+  animation: navOut 0.14s linear both;
+}
+::view-transition-new(screen) {
+  animation: navIn var(--dur-move) var(--ease-out) 0.05s both;
+}
+@keyframes navIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--nav-x));
+  }
+}
+@keyframes navOut {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--nav-x) * -0.4));
+  }
+}
+.sheetBody {
+  padding: 22px;
+}
+.sheetHead {
+  margin-bottom: 10px;
+  align-items: flex-start;
+}
+.sheetHead h2 {
+  padding: 7px 0;
+  font-size: var(--t-title);
+}
+.sheetBody h3:not(.cueHead) {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.76);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@media (max-width: 940px) {
+  #tabs button {
+    font-size: 0.875rem;
+    padding: 0 9px;
+    gap: 5px;
+  }
+}
+@media (max-width: 800px) {
+  #header {
+    height: 68px;
+  }
+  .brand svg {
+    width: 31px;
+  }
+  #tabs {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 6px max(8px, env(safe-area-inset-left)) max(8px, var(--bottom));
+    background: #16161ed9;
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow:
+      0 -1px 0 var(--line),
+      0 -10px 26px #08081233;
+    z-index: 4;
+    justify-content: center;
+    gap: 0;
+  }
+  #tabs button {
+    font-size: var(--t-label);
+    letter-spacing: 0;
+    flex: 1;
+    max-width: 145px;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 54px;
+    padding: 0;
+  }
+  /* first run: no tab bar; the step's next button docks at the foot of the screen, in thumb reach, and the page
+     scrolls under it */
+  #header:has(#tabs[hidden]) + main {
+    padding-bottom: max(14px, var(--bottom));
+  }
+  dialog {
+    margin: auto auto 0;
+    max-width: 590px;
+    border-radius: 28px 28px 0 0;
+    animation: sheetUp var(--dur-move) var(--ease-sheet);
+    /* the surface continues below the edge, so a spring past rest or a pull up shows no gap */
+    box-shadow:
+      var(--elev-1),
+      0 24px 72px #0007,
+      0 64px 0 var(--surface);
+  }
+  .sheetBody {
+    padding: 18px var(--pad) calc(24px + var(--bottom));
+  }
+  .sheetHead {
+    touch-action: pan-x;
+  }
+  .sheetHead h2 {
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* no movement, but sheets still fade in briefly */
+  dialog,
+  dialog::backdrop {
+    animation: fade 0.15s linear !important;
+  }
+}
+#guideBtn {
+  color: var(--muted);
+}
+.sheetBody .target {
+  margin-top: 0;
+}
+.sheetBody .target + .histBox,
+.sheetBody .slotWhy + .histBox {
+  margin-top: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+/* a save that reached neither this device nor the account: on every screen, above it, until a save works */
+#saveWarning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: center;
+  width: calc(min(100%, 1176px) - 2 * var(--pad));
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffb4a81a;
+  box-shadow: inset 0 0 0 1px #ffb4a83d;
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+/* the header's level ring; its dot tells of a friend request */
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#levelBtn {
+  position: relative;
+  color: var(--text);
+}
+.levelRing {
+  position: absolute;
+  inset: 3px;
+  transform: rotate(-90deg);
+}
+.levelRing circle {
+  fill: none;
+  stroke: #ffffff14;
+  stroke-width: 3.5;
+}
+.levelRing .fill {
+  stroke: var(--violet);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-out);
+}
+#levelBtn.gained .levelRing {
+  animation: ringGlow 1.1s var(--ease-out);
+}
+@keyframes ringGlow {
+  30% {
+    filter: drop-shadow(0 0 6px var(--violet));
+  }
+}
+#levelBtn b small {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--muted);
+  font:
+    700 0.5625rem/1 Manrope,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ringDot,
+.newDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--violet);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: pop var(--dur-move) var(--ease-spring) both;
+}
+.ringDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.newDot {
+  flex: none;
+  box-shadow: none;
+}
+#levelBtn b {
+  font:
+    650 0.8125rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* a sheet takes focus when it opens; its first control shows its own ring */
+#panel:focus-visible {
+  outline: none;
+}

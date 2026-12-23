@@ -1,0 +1,142 @@
+/* Cheers: the heart button on a friend's workout, and Today's card for cheers received */
+.cheerBtn {
+  color: var(--muted);
+  background: var(--raised);
+}
+.cheerBtn.on,
+.cheerBtn:disabled.on {
+  opacity: 1;
+  color: var(--violet);
+  background: var(--violet-soft);
+}
+.heartMark {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+/* the rows around it color their last icon */
+.heartMark svg:last-child {
+  color: inherit;
+}
+.heartFill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(100% 0 0);
+}
+.heartFill svg,
+.heartsRising svg {
+  display: block;
+  fill: currentColor;
+}
+.full .heartFill {
+  clip-path: inset(0);
+}
+.heartsRising i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--violet);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heartFill {
+    transition: clip-path 0.38s var(--ease-out);
+  }
+  /* it swells as it fills, then beats once more, smaller */
+  .beat {
+    animation: heartBeat 0.72s both;
+  }
+  .heartsRising i {
+    animation: heartRise 1.15s var(--at) both;
+  }
+}
+@keyframes heartBeat {
+  0% {
+    transform: scale(0.8);
+  }
+  28% {
+    transform: scale(1.32);
+  }
+  50% {
+    transform: scale(0.96);
+  }
+  68% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* up fast, slowing, swaying to its side */
+@keyframes heartRise {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  25% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.9;
+    transform: translate(var(--x), calc(var(--y) * 0.8)) rotate(var(--lean));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 0.5), var(--y)) rotate(calc(var(--lean) * -0.4)) scale(0.7);
+  }
+}
+.cheerCard {
+  grid-column: 1;
+  margin-top: 16px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--elev-1);
+}
+.cheerNews {
+  display: flex;
+  align-items: center;
+}
+.cheerNews .round {
+  color: var(--muted);
+}
+.cheerWho {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  color: var(--violet);
+  text-align: left;
+}
+.cheerWho > span:last-child {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cheerWho b {
+  color: var(--text);
+}
+.cheerBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--violet-soft);
+  color: var(--violet);
+  font-weight: 700;
+}
+.cheerBack.sent:disabled {
+  opacity: 1;
+}
+.cheerCard .note {
+  margin: 0 10px 12px 34px;
+}

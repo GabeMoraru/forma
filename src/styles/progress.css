@@ -1,0 +1,246 @@
+/* Progress: level, streak, this week, recent weeks, badges */
+.lvlHero {
+  margin: 6px 0 16px;
+}
+.lvlTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.lvlTitle span {
+  color: var(--muted);
+  font-weight: 650;
+}
+.lvlTitle b {
+  font:
+    600 2.5rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.04em;
+  animation: pop 0.5s 0.15s var(--ease-spring) both;
+}
+.lvlTo {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+/* the streak, across from the level */
+.lvlStreak {
+  display: inline-flex;
+  align-items: baseline;
+  margin-left: auto;
+}
+.lvlStreak svg {
+  align-self: center;
+  margin-right: 5px;
+  color: var(--warn);
+}
+.lvlTitle .lvlStreak b {
+  font-size: 1.625rem;
+}
+.lvlTitle .lvlStreak span {
+  font-size: var(--t-label);
+}
+.lvlHero .note {
+  margin: 2px 0 0;
+}
+.finishStats.ptStats div {
+  animation-delay: calc(0.1s + var(--i) * 60ms);
+}
+.ptStats dd small {
+  margin-left: 2px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.weekHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.weekHead .cueHead {
+  flex: 1;
+}
+.weekHead > * {
+  margin: 14px 0 4px;
+}
+.weekNote {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.weekNote[data-result='hit'] {
+  color: var(--mint);
+}
+/* the picked muscle, beside the figure */
+.bodyDetails {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 30%;
+  pointer-events: none;
+}
+.bodyDetails p {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.bodyDetails strong {
+  color: var(--text);
+  font:
+    600 1.625rem/1.3 Unbounded,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.bodyDetails ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.nextBadge {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-deep);
+}
+.nextBadge .name > small {
+  margin: 0 0 1px;
+}
+.badgeProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.badgeProgress .xpBar {
+  flex: 1;
+  background: var(--raised);
+}
+.badgeProgress small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.weekStrip {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks, 12), 1fr);
+  gap: 4px;
+}
+.weekStrip li,
+.stripKey span {
+  height: 18px;
+  border-radius: 5px;
+  background: var(--surface-deep);
+  animation: fade 0.3s calc(0.25s + var(--i) * 25ms) both;
+}
+.weekStrip [data-result='hit'],
+.stripKey [data-result='hit'] {
+  background: var(--mint);
+}
+.weekStrip [data-result='held'],
+.weekStrip [data-result='saved'],
+.stripKey [data-result='held'] {
+  box-shadow: inset 0 0 0 2px var(--violet);
+}
+.weekStrip [data-result='missed'],
+.stripKey [data-result='missed'] {
+  background: #ffb4a855;
+}
+.weekStrip [data-result='open'] {
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.stripKey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+.stripKey span {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-left: 6px;
+  animation: none;
+}
+.stripKey span:first-child {
+  margin-left: 0;
+}
+.badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 4px;
+}
+.badges button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 16px;
+  font-size: var(--t-label);
+  text-align: center;
+  color: var(--muted);
+}
+.badges .earned {
+  color: var(--text);
+}
+.badges b {
+  margin-top: 6px;
+  font-weight: 700;
+}
+.badges small,
+.medalTiers button {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.medalFront {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.medalFront > .text {
+  justify-self: start;
+}
+.medalFront .note {
+  margin: 2px 0 0;
+}
+.medalFront .badgeProgress {
+  width: min(100%, 240px);
+}
+.medalTiers {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.medalTiers button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 48px;
+  padding: 6px 1px;
+  border-radius: 12px;
+  transition: background-color var(--dur-fast);
+}
+.medalTiers [aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.pastBlock {
+  min-height: 60px;
+}
+.friendsLink {
+  margin: 0 0 4px;
+}

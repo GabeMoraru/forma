@@ -129,6 +129,9 @@ export interface Session {
   gym: string;
   /** "<tpl>:<slot index>" -> sets (holes for skipped ones) */
   log: Record<string, (SetEntry | null | undefined)[]>;
+  /** "<tpl>:<slot index>" -> set index -> when that set was removed (ms). Its place in `log` is a hole, like a skipped
+      set's; this only tells another device's copy, which may still hold the set, that it went (mergeSessions) */
+  removed?: Record<string, Record<number, number>>;
   /** slot index -> exercise pinned by the first logged set */
   ex?: Record<number, string>;
   started?: number;
@@ -159,8 +162,13 @@ export type Versions = Record<string, Record<string, Partial<Record<TemplateId, 
 export interface Config {
   skip: Record<DateKey, 1>;
   on: Record<DateKey, 1>;
-  /** today's location override, per date */
+  /** location override, per date */
   gym: Record<DateKey, string>;
+  /** time off, first and last day: no workouts, and the streak holds. Past ones stay: they explain past weeks */
+  breaks?: {from: DateKey; to: DateKey}[];
+  /** the next planned workout as last seen, and how many were finished then (n): once its date has passed with no
+      workout finished since, it was missed */
+  due?: {date: DateKey; tpl: TemplateId; n: number};
   keep: Record<string, 'keep' | 'drop'>;
   /** station ("<exercise>@<gym>") -> weight step */
   steps: Record<string, number>;
@@ -184,7 +192,7 @@ export interface Config {
   /** a generated block's length and focus, frozen with its workouts, so a later rule change never moves a started block */
   blockShapes?: Record<string, BlockShape>;
   onboarding?: 1;
-  /** by Monday: an open week's [target, target after announced skips] (the target only ever drops); once the week has
+  /** by Monday: an open week's [target, target after announced skips and time off] (the target only ever drops); once the week has
       ended, final as [target, excused, training days done], so later settings or a changed clock keep its result */
   weekTargets?: Record<DateKey, [number, number] | [number, number, number]>;
   /** the last Monday whose week has ended; older saves kept [target, excused] as final up to it */
@@ -199,10 +207,19 @@ export interface Config {
   cheersSeen?: number;
   /** cheers sent, "<friend uid>_<session id>", newest last */
   cheered?: string[];
+  /** the last finished week (its Monday) whose recap was opened or closed on Today */
+  recapSeen?: DateKey;
+  /** the last finished block (its id) whose card was closed on Today */
+  blockRecapSeen?: string;
+  /** the friends whose week on target, like yours, was celebrated already, in the week of that Monday */
+  finishedTogether?: {monday: DateKey; friends: string[]};
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;
 }
+
+/** what the user marked on dates: skipped days, extra days, time off. The planner can also run on marks not saved yet */
+export type PlanMarks = Pick<Config, 'skip' | 'on' | 'breaks'>;
 
 /** a friend request this account sent and that may still wait (requests can't be listed by their sender) */
 export interface SentRequest {

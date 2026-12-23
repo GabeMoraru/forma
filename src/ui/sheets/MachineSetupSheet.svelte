@@ -2,7 +2,7 @@
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {EX} from '../../model/catalog.ts';
   import {exerciseOfStation, gymOfStation} from '../../model/keys.ts';
-  import {stepOf} from '../../model/select.svelte.ts';
+  import {stepOf} from '../../model/progression.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
   import {DEMO} from '../demo/form.ts';
   import {SETUP_LABELS} from './setupLabels.ts';
@@ -15,7 +15,7 @@
     Pad: 'e.g. Hole 3',
     Cable: 'e.g. 12',
     Handle: 'e.g. Rope',
-    Other: 'e.g. Feet high',
+    Other: 'e.g. Feet high, elbows in',
   };
   // only the settings this station has (from its demo's setup), plus any saved before
   const settingsOfStation = $derived.by(() => {
@@ -23,13 +23,13 @@
       spec = DEMO[exercise],
       machine = EX[exercise].eq === 'stack' || EX[exercise].eq === 'plate',
       cable = !!spec?.cable || EX[exercise].eq === 'cable';
-    if (!spec) return ['Seat', 'Back', 'Pad', 'Cable', 'Handle', 'Other'];
+    if (!spec) return ['Other', 'Seat', 'Back', 'Pad', 'Cable', 'Handle'];
     return [
+      'Other',
       ...(spec.seat ? ['Seat'] : []),
       ...(spec.back ? ['Back'] : []),
       ...(machine || spec.chest ? ['Pad'] : []),
       ...(cable ? ['Cable', 'Handle'] : []),
-      'Other',
     ];
   });
   const fields = $derived({
@@ -44,18 +44,20 @@
     data.delete('step');
     store.cfg.setup[station] = Object.fromEntries([...data].map(([a, b]) => [a, String(b).trim()]));
     saveCfg();
-    // the Machine setup row shows what was saved
+    // the Setup and notes row shows what was saved
     if (back) back();
     else closeSheet();
   }
 </script>
 
-<p class="note">{gymName(gym)} · Machine setup</p>
+<p class="note">{gymName(gym)}</p>
 <form id="machine" onsubmit={submit}>
   <div class="fields">
     {#each Object.entries(fields) as [field, value] (field)}
-      <label>
-        {SETUP_LABELS[field] || field}<input autocomplete="off" name={field} placeholder={EXAMPLES[field]} {value} />
+      <label class={{noteField: field === 'Other'}}>
+        {SETUP_LABELS[field] || field}
+        {#if field === 'Other'}<textarea rows="2" name={field} placeholder={EXAMPLES[field]} {value}></textarea>
+        {:else}<input autocomplete="off" name={field} placeholder={EXAMPLES[field]} {value} />{/if}
       </label>
     {/each}
   </div>

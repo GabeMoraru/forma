@@ -4,14 +4,24 @@
 import {untrack} from 'svelte';
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
-import {errorCode, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
+import {errorCode, isConnectionError, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
+import {muscleSets, totalSets} from '../model/muscles.ts';
 import {workoutName} from '../model/plan.svelte.ts';
-import {badges, points, sessionPoints} from '../model/points.svelte.ts';
-import {doneList, saveCfg, store, totalLogged, workoutMinutes} from '../model/store.svelte.ts';
+import {badges, points, sessionPoints, weeks} from '../model/points.svelte.ts';
+import {
+  doneList,
+  isUnreadableSession,
+  saveCfg,
+  sharingSwitchUnsent,
+  store,
+  totalLogged,
+  workoutMinutes,
+} from '../model/store.svelte.ts';
 import type {SentRequest} from '../model/types.ts';
 import {authState} from '../services/cloud.svelte.ts';
 import * as social from '../services/social.ts';
 import type {Cheer, FriendRequest, Person, SharedProfile} from '../services/social.ts';
+import {latestWorkout, reachedTarget, weeksSinceMissed, weeksTogether} from './friendsWeek.ts';
 import {OFFLINE_MESSAGE, THATS_YOU_MESSAGE} from './messages.ts';
 import {ui} from './ui.svelte.ts';
 
@@ -43,7 +53,7 @@ const profile = $derived.by((): SharedProfile => {
       id: s.id,
       date: s.date,
       label: workoutName(s),
-      sets: totalLogged(s),
+      sets: totalSets(muscleSets([s])),
       minutes: workoutMinutes(s),
     }));
   doneList().forEach((s) => {
@@ -55,8 +65,9 @@ const profile = $derived.by((): SharedProfile => {
     xp: p.xp,
     streak: p.streak,
     best: p.best,
-    week: {monday: week, done: p.week.done, target: p.week.target},
+    week: {monday: week, done: p.week.done, target: p.week.excused && p.week.target},
     weekXp,
+    weeks: weeksSinceMissed(weeks()),
     recent,
     badges: badges()
       .filter((b) => b.earned)
@@ -77,18 +88,24 @@ export function keepPublished(next: SharedProfile) {
   if (json === published) return;
   clearTimeout(publishTimer);
   publishTimer = setTimeout(() => {
-    if (switchingSharing || !sharing()) return;
-    social.publishProfile(next).then(
+    // offline: once back (publishLatest)
+    if (switchingSharing || !sharing() || !navigator.onLine) return;
+    social.publishProfile(next, sharingSwitchUnsent).then(
       () => {
         published = json;
         friends.publishFailed = false;
       },
-      // refused: Friends says so by the switch (a slow one still goes out once there is a connection)
+      // refused: Friends says so by the switch (no connection: tried again once back)
       (e) => {
-        if (!isTimeout(e)) friends.publishFailed = true;
+        if (!isConnectionError(e)) friends.publishFailed = true;
       },
     );
   }, 600);
+}
+
+/** Back online or in front: what couldn't be published goes now. */
+function publishLatest() {
+  if (sharing() && document.visibilityState === 'visible') keepPublished(profile);
 }
 
 /** Turns sharing on or off; off takes the profile down at once. */
@@ -99,14 +116,14 @@ export async function setSharing(on: boolean): Promise<string> {
   try {
     if (on) {
       const first = profile;
-      await social.publishProfile(first);
+      await social.publishProfile(first, () => true);
       published = JSON.stringify(first);
     } else {
       await social.unpublishProfile();
       published = '';
     }
   } catch {
-    // a write that timed out still goes out once there is a connection: queue its undo after it
+    // a write that timed out may still land: queue its undo after it
     if (on)
       social
         .unpublishProfile()
@@ -152,6 +169,7 @@ function forThisAccount() {
   listsOf = authState.uid;
   friends.list = [];
   friends.loaded = false;
+  friendsLoadedAt = 0;
   cheers.list = [];
   requests.incoming = [];
   friends.publishFailed = false;
@@ -162,20 +180,41 @@ const verifiedHandles: Record<string, true> = {};
 /** The name a friend goes by: the username their profile names once a lookup shows it is theirs (a profile is
     written by its owner, who could name anyone), else the name on your list. */
 async function friendName(friend: social.Friend, profile: SharedProfile | null): Promise<string> {
+  // undefined: no answer (no connection), checked again next load
+  const holderOf = async (handle: string) => {
+    const key = friend.uid + ' ' + handle;
+    if (verifiedHandles[key]) return friend.uid;
+    const holder = await social.lookUpHandle(handle).then(
+      (person) => person?.uid ?? null,
+      () => undefined,
+    );
+    if (holder === friend.uid) verifiedHandles[key] = true;
+    return holder;
+  };
   const claimed = profile?.handle;
-  if (!claimed || claimed === friend.name) return friend.name;
-  const key = friend.uid + ' ' + claimed;
-  if (!verifiedHandles[key]) {
-    // not verified (no connection): the name on your list, checked again next load
-    const holder = await social.lookUpHandle(claimed).catch(() => null);
-    if (holder?.uid !== friend.uid) return friend.name;
-    verifiedHandles[key] = true;
+  if (claimed && social.validHandle(claimed) && (await holderOf(claimed)) === friend.uid) return claimed;
+  // a friend who accepted you wrote the name on your list themself: not someone else's username
+  if (social.validHandle(friend.name)) {
+    const holder = await holderOf(friend.name);
+    if (holder && holder !== friend.uid) return UNKNOWN_FRIEND;
   }
-  return claimed;
+  return unverifiedName(friend.name);
 }
-export async function loadFriends() {
-  if (!sharing() || friends.loading) return;
+const UNKNOWN_FRIEND = 'Friend';
+/** a name its owner chose freely (from before usernames), unless it would pass for the app */
+const unverifiedName = (name: string) =>
+  social.passesForTheApp(name) ? UNKNOWN_FRIEND : name.slice(0, NAME_MAX) || UNKNOWN_FRIEND;
+let loadInProgress: Promise<void> | undefined;
+let friendsLoadedAt = 0;
+/** Loads your friends and their profiles; a call while one is loading waits for that one. */
+export function loadFriends(): Promise<void> {
+  if (!sharing()) return Promise.resolve();
+  loadInProgress ??= readFriends().finally(() => (loadInProgress = undefined));
+  return loadInProgress;
+}
+async function readFriends() {
   forThisAccount();
+  const startedAt = Date.now();
   friends.loading = true;
   try {
     const list = await social.listFriends();
@@ -187,11 +226,12 @@ export async function loadFriends() {
           return {uid: f.uid, name: await friendName(f, p), profile: p, profileUnreadable: false};
         } catch (error) {
           reportUnlessConnectionError('Could not read a friend’s profile', error);
-          return {uid: f.uid, name: f.name, profile: null, profileUnreadable: true};
+          return {uid: f.uid, name: unverifiedName(f.name), profile: null, profileUnreadable: true};
         }
       }),
     );
     friends.loaded = true;
+    friendsLoadedAt = startedAt;
     friends.failed = false;
   } catch (error) {
     // the sheet offers Try again
@@ -204,14 +244,35 @@ export async function loadFriends() {
 /** a friend's share is from this week (a profile only updates while its owner opens the app) */
 export const sharedThisWeek = (p: SharedProfile | null) => !!p && p.week.monday === monday(today());
 /** a friend's streak as far as their last share tells: gone once a whole week passed without a share */
-export const streakOf = (p: SharedProfile | null) => (p && p.week.monday >= add(monday(today()), -7) ? p.streak : 0);
-/** a friend's XP this week (0 when their last share is from an earlier week) */
-export const weekXpOf = (p: SharedProfile | null) => (p && p.week.monday === monday(today()) ? p.weekXp : 0);
+export const streakOf = (p: SharedProfile | null) => {
+  const week = monday(today());
+  // (a friend east of here can be a week ahead)
+  return p && p.week.monday >= add(week, -7) && p.week.monday <= add(week, 7) ? p.streak : 0;
+};
+/** weeks in a row you and a friend both reached your targets */
+export const weeksWith = (p: SharedProfile | null) => weeksTogether(profile, p, monday(today()));
+/** The friends who reached this week's target like you did, each told once a week (Friends shows the moment), the most
+    weeks together first. */
+export function takeFinishedTogether(): FriendView[] {
+  const week = monday(today());
+  if (!ui.serverData || !reachedTarget(profile, week)) return [];
+  const last = store.cfg.finishedTogether,
+    celebrated = last?.monday === week ? last.friends : [],
+    fresh = friends.list.filter((f) => !celebrated.includes(f.uid) && reachedTarget(f.profile, week));
+  if (!fresh.length) return [];
+  store.cfg.finishedTogether = {monday: week, friends: [...celebrated, ...fresh.map((f) => f.uid)]};
+  saveCfg();
+  return fresh.sort((a, b) => weeksWith(b.profile) - weeksWith(a.profile));
+}
 
 export async function removeFriend(uid: string): Promise<string> {
   if (offlineProblem()) return offlineProblem();
   try {
-    await social.removeFriend(uid);
+    await social.removeFriend(
+      uid,
+      cheers.list.filter((c) => c.from === uid).map((c) => c.session),
+    );
+    cheers.list = cheers.list.filter((c) => c.from !== uid);
     friends.list = friends.list.filter((f) => f.uid !== uid);
     return '';
   } catch {
@@ -276,22 +337,25 @@ export async function setHandle(handle: string): Promise<string> {
   );
   return '';
 }
-/** Hands your username to the share sheet (or copies it), for someone to add you. True when it was copied. */
-export async function shareHandle(): Promise<boolean> {
-  const handle = myHandle();
-  if (!handle) return false;
-  const text = `Add me on Forma: @${handle}`,
+/** Hands an invitation with your username to the share sheet, or copies it where there is none. */
+export async function sendInvitation(): Promise<'shared' | 'copied' | {problem: string}> {
+  const handle = myHandle(),
+    text = `Train with me on Forma. Add me: @${handle}`,
     url = profileLink(handle);
-  try {
-    if (navigator.share) await navigator.share({title: 'Forma', text, url});
-    else {
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      return true;
+  if (navigator.share)
+    try {
+      await navigator.share({title: 'Forma', text, url});
+      return 'shared';
+    } catch (error) {
+      // the share sheet was closed; one that couldn't open leaves copying
+      if ((error as Error).name === 'AbortError') return 'shared';
     }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    return 'copied';
   } catch {
-    // closing the share sheet is fine
+    return {problem: `Couldn’t share. Tell them your username: @${handle}`};
   }
-  return false;
 }
 
 /* A username link (#u=<handle>) opens Friends with that username looked up. It opens in Safari (iOS never hands
@@ -455,8 +519,10 @@ export async function cancelRequest(uid: string): Promise<string> {
 /** Adds them as a friend: each of you sees the other. */
 export async function acceptRequest(request: FriendRequest): Promise<string> {
   if (offlineProblem()) return offlineProblem();
+  // the name they see is your username, which the rules check is yours
+  if (!myHandle()) return 'Pick a username first.';
   try {
-    await social.acceptRequest(request, shareName());
+    await social.acceptRequest(request, myHandle());
   } catch (e) {
     return isTimeout(e) ? 'Slow connection. Tap again.' : 'Couldn’t add. Try again.';
   }
@@ -488,12 +554,19 @@ export async function declineRequest(request: FriendRequest): Promise<string> {
 
 /* ---------- cheers ---------- */
 export const cheered = (friendUid: string, session: string) => !!store.cfg.cheered?.includes(friendUid + '_' + session);
+/** the server's clock, as our own site tells it; NaN when it doesn't */
+const serverNow = () =>
+  fetch('./', {method: 'HEAD', cache: 'no-store'}).then(
+    (response) => Date.parse(response.headers.get('date') ?? ''),
+    () => NaN,
+  );
 export async function cheer(friendUid: string, session: string, label: string): Promise<string> {
   if (offlineProblem()) return offlineProblem();
   try {
-    await social.sendCheer(friendUid, session, label, shareName());
+    await social.sendCheer(friendUid, session, label, shareName(), Date.now());
   } catch (error) {
-    // refused: still friends means this cheer is already there (sent from another device), and it counts
+    // refused: still friends means this cheer is already there (sent from another device), and it counts, or this
+    // phone's clock is ahead (the rules allow a few minutes), and it goes with the server's time
     if (errorCode(error) !== 'permission-denied') return 'Couldn’t cheer. Try again.';
     let stillFriends: boolean;
     try {
@@ -504,6 +577,13 @@ export async function cheer(friendUid: string, session: string, label: string): 
       return 'Couldn’t cheer. Try again.';
     }
     if (!stillFriends) return 'You’re no longer friends';
+    const at = await serverNow();
+    if (at < Date.now())
+      try {
+        await social.sendCheer(friendUid, session, label, shareName(), at);
+      } catch (retryError) {
+        if (errorCode(retryError) !== 'permission-denied') return 'Couldn’t cheer. Try again.';
+      }
   }
   store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-200);
   saveCfg();
@@ -511,21 +591,55 @@ export async function cheer(friendUid: string, session: string, label: string): 
 }
 export const cheers = $state({list: [] as Cheer[]});
 /** who cheered: the name your friends list has for them (the one stored on the cheer is the sender's own) */
-export const cheerName = (c: Cheer) => friends.list.find((f) => f.uid === c.from)?.name || c.name;
-/** cheers not looked at yet (Friends marks them seen): a dot on the level ring and a line on the Friends row */
-export const unseenCheers = () => cheers.list.filter((c) => c.at > (store.cfg.cheersSeen ?? 0)).length;
-/** Loads cheers received (new ones: the level ring's dot, until Friends is opened). */
+export const cheerName = (c: Cheer) => friends.list.find((f) => f.uid === c.from)?.name || unverifiedName(c.name);
+/** cheers not looked at yet (Friends and Today's card mark them seen) */
+export const newCheers = () => cheers.list.filter((c) => c.at > (store.cfg.cheersSeen ?? 0));
+/** a dot on the level ring and a line on the Friends row */
+export const unseenCheers = () => newCheers().length;
+/** The cheers Today's card shows: once your friends list is in (it has their names and workouts, or couldn't be read),
+    and while seeing them can be saved. */
+export const cheersForToday = () => (ui.serverData && (friends.loaded || friends.failed) ? newCheers() : []);
+/** a friend's workout can be cheered from the board this many days after its day, and in answer to a cheer this many */
+const BOARD_CHEER_DAYS = 1,
+  CHEER_BACK_DAYS = 6;
+/** a friend's workout from today or yesterday, for the heart on the board */
+export const workoutToCheer = (p: SharedProfile | null) => latestWorkout(p, today(), BOARD_CHEER_DAYS);
+/** the latest workout of each friend who sent these cheers, if it is recent and you haven't cheered it */
+export const cheersToReturn = (received: Cheer[]) =>
+  received.flatMap(({from: uid}, i) => {
+    if (received.findIndex((c) => c.from === uid) < i) return [];
+    const workout = latestWorkout(friends.list.find((f) => f.uid === uid)?.profile ?? null, today(), CHEER_BACK_DAYS);
+    return workout && !cheered(uid, workout.id) ? [{uid, workout}] : [];
+  });
+/** Cheers them all; the first that didn't go through says why. */
+export async function returnCheers(toReturn: ReturnType<typeof cheersToReturn>): Promise<string> {
+  const problems = await Promise.all(toReturn.map(({uid, workout}) => cheer(uid, workout.id, workout.label)));
+  return problems.find(Boolean) ?? '';
+}
+/** Loads cheers received (new ones: the level ring's dot and Today's card, until seen). */
 export async function checkCheers() {
   if (!sharing()) return;
   forThisAccount();
   try {
-    cheers.list = await social.listCheers();
+    const received = await social.listCheers(),
+      // a friend can write any workout and any words on a cheer: only your own workouts count, by your own name for them
+      real = received.filter((c) => store.sess[c.session]?.done);
+    cheers.list = real.map((c) => ({...c, label: workoutName(store.sess[c.session])}));
+    // Today's card names who cheered and knows their latest workout: read when a cheer is newer than the list
+    if (newCheers().some((c) => c.at > friendsLoadedAt)) void loadFriends();
+    // made-up ones go, or enough of them would hide the real ones (once every workout is here: ui.serverData)
+    if (ui.serverData)
+      for (const cheer of received)
+        if (!store.sess[cheer.session] && !isUnreadableSession(cheer.session))
+          social
+            .removeCheer(cheer)
+            .catch((error: unknown) => reportUnlessConnectionError('Could not clear a cheer', error));
   } catch (error) {
     // checked again when the app comes back to the front
     reportUnlessConnectionError('Could not check cheers', error);
   }
 }
-/** Friends is open: every cheer has been seen (saved only over the server's copy of the settings, ui.serverData). */
+/** Friends is open, or Today's card answered: every cheer has been seen (saved only over the server's copy of the settings, ui.serverData). */
 export function markCheersSeen() {
   if (!ui.serverData) return;
   const newest = cheers.list[0]?.at;
@@ -555,6 +669,14 @@ export function watchFriends(openFriendsSheet: () => void) {
   $effect(() => {
     if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
   });
+  $effect(() => {
+    addEventListener('online', publishLatest);
+    document.addEventListener('visibilitychange', publishLatest);
+    return () => {
+      removeEventListener('online', publishLatest);
+      document.removeEventListener('visibilitychange', publishLatest);
+    };
+  });
   let friendNewsCheckedAt = 0;
   $effect(() => {
     const checkOnReturn = () => {
@@ -567,7 +689,7 @@ export function watchFriends(openFriendsSheet: () => void) {
   });
   let greeted = false;
   $effect(() => {
-    if (greeted || ui.booting || !store.cfg.gyms || !authState.signedIn) return;
+    if (greeted || ui.booting || !store.cfg.gyms || store.cfg.onboarding || !authState.signedIn) return;
     greeted = true;
     untrack(() => {
       // after a moment: the first screen's own reads go first

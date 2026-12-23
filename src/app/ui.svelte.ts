@@ -20,7 +20,7 @@ export interface RestState {
   ends_at: number | null;
   total_ms: number;
   finished: boolean;
-  /** shown instead of a countdown when there is no rest, e.g. "Go: Kelso shrug" or "All sets logged" */
+  /** shown instead of a countdown when there is no rest, e.g. "No rest. Go" or "All sets logged" */
   headline: string;
   /** true once nothing is left to log after this set (it was an update, or the last set): the bar shows a check */
   nothing_left_to_log: boolean;
@@ -39,6 +39,9 @@ export const ui = $state({
   syncProblem: '' as '' | 'unreachable' | 'paused' | 'failed',
   /** how the week that just ended went (points.svelte.ts weekSummary), shown once on Today */
   endedWeekSummary: '',
+  /** the last change to the plan (app/planChanges.svelte.ts), said that day on the screen it was made from,
+      with its undo (`shownPlanChange`) */
+  planChange: null as {text: string; view: View; date: DateKey; undo: () => void} | null,
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},
   /** typed but not yet logged values, by "<slot>_<set>" + L (load), R (reps) or I (RIR) */

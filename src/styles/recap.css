@@ -1,0 +1,224 @@
+/* Weekly and block recaps; loaded with their sheets */
+.recapWeek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.recapWeek .weekPips i {
+  width: 12px;
+  height: 12px;
+}
+.recapWeek .weekPips i.on {
+  animation: pipFill 0.42s var(--at) var(--ease-spring) backwards;
+}
+@keyframes pipFill {
+  from {
+    background: var(--raised);
+    transform: scale(0.6);
+  }
+}
+.recapStreak {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: var(--t-label);
+  margin-left: auto;
+}
+.recapStreak svg {
+  align-self: center;
+  margin-right: 4px;
+  color: var(--warn);
+}
+.recapStreak span {
+  font:
+    600 1.375rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.recapHighlight {
+  padding: 10px 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.recapSteps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
+}
+.recapSteps li {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.recapSteps li:before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--violet);
+  transform: translateX(-101%);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.recapSteps .on:before {
+  transform: none;
+}
+/* the screen leaving and the one coming share the place */
+.recapScreens {
+  display: grid;
+}
+/* every screen has the same height, so Next stays under the thumb */
+.recapScreen {
+  grid-area: 1/1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: min(480px, calc(var(--screen) * 0.89 - 190px));
+  padding-top: 12px;
+}
+.recapScreen .stage {
+  flex: 1;
+  min-height: 0;
+}
+.recapMedal {
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+}
+.sheetBody h3.recapTitle {
+  font:
+    650 1.5rem/1.2 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.recapScreen[data-step='done'] {
+  text-align: center;
+}
+.recapScreen .weekStrip {
+  margin: 20px 0 10px;
+}
+/* the weeks light up once the medal is struck */
+.recapScreen .weekStrip li {
+  animation: weekFill 0.42s calc(1.2s + var(--i) * 50ms) var(--ease-spring) backwards;
+}
+@keyframes weekFill {
+  from {
+    background: var(--surface-deep);
+    transform: scaleY(0.5);
+  }
+}
+.recapScreen .stage .finishStats div {
+  animation-delay: calc(0.08s + var(--i) * 60ms);
+}
+.recapCount {
+  font-weight: 650;
+}
+.recapCount b,
+.recapFocus b {
+  font:
+    600 1.375rem/1.2 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.recapCount b {
+  color: var(--mint);
+}
+.recapFocus {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.recapFocus li {
+  display: grid;
+  animation: enter 0.42s calc(0.5s + var(--i) * 80ms) var(--ease-out) both;
+}
+.recapFocus b {
+  color: var(--text);
+}
+.recapGains {
+  margin: 14px 0 8px;
+}
+.recapGains li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 0;
+  animation: enter 0.42s calc(0.15s + var(--i) * 140ms) var(--ease-out) both;
+}
+.recapGains li + li {
+  border-top: 1px solid var(--line);
+}
+.recapGains svg {
+  width: 100%;
+  overflow: visible;
+}
+.recapGains polyline {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: trace 0.9s calc(0.35s + var(--i) * 140ms) var(--ease-out) backwards;
+}
+.recapGains b {
+  min-width: 62px;
+  text-align: right;
+  color: var(--mint);
+  font:
+    600 1.25rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.recapNext {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.sharePreview {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  aspect-ratio: 9/16;
+  align-self: center;
+  margin: 14px 0 4px;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 14px 34px -14px #000c;
+}
+.recapFoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recapFoot .round {
+  flex: none;
+}
+.recapFoot .primary {
+  flex: 1;
+}
+@media (max-height: 740px) {
+  .recapScreen .weekStrip {
+    margin-block: 12px 8px;
+  }
+  .recapMedal {
+    margin-bottom: 8px;
+  }
+  .recapGains {
+    margin: 4px 0;
+  }
+  .recapGains li {
+    grid-template-columns: minmax(0, 1fr) 60px auto;
+    gap: 10px;
+    padding: 9px 0;
+  }
+  .recapScreen .cueHead {
+    margin: 4px 0;
+  }
+}

@@ -27,6 +27,7 @@ const check = (ok, name, info = '') => {
   await open(p, {settleMs: 400});
   check((await p.locator('#place').count()) === 1, 'today has a location switch');
   await p.click('#place');
+  await p.waitForSelector('dialog[open] [data-gym]');
   check((await p.locator('[data-gym=""]').count()) === 1, 'switch offers Other gym');
   await p.click('[data-gym=""]');
   // equipment demos (test/catalog.js checks each machine's demo exercise needs it): one opens at a time, without ticking its box
@@ -181,7 +182,7 @@ const check = (ok, name, info = '') => {
   const shown = await q.evaluate((ex) => T.shortName(ex), first);
   const firstShown = (await rowText()).some((t) => t.includes(shown));
   const needs = await q.evaluate((ex) => T.EX[ex].q.flat(), first);
-  await q.click('#date');
+  await q.click('#tabs [data-view=week]');
   await q.click('#gd');
   await q.click('[data-gid=home]');
   for (const id of needs) await q.uncheck(`#gymForm [name=eq][value=${id}]`);

@@ -1,6 +1,6 @@
 // New accounts. Run: node test/newuser.js (needs Playwright + Chromium).
 // A new account starts with an empty db: it must get the setup screen, never the owner's legacy setup,
-// also after a reload; an account whose writes the server refuses keeps its setup on the device, and Gym setup says so.
+// also after a reload; an account whose writes the server refuses keeps its setup on the device, and Gyms says so.
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 const state = (p) =>
@@ -31,17 +31,21 @@ const check = (ok, name, info) => {
         await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
         await open(p, {settleMs: 600});
         let s = await state(p);
-        check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
+        check(s.screen === 'setup' && !s.legacy, who + ': first visit goes straight to setup', s);
         await p.reload();
         await p.waitForTimeout(600);
         s = await state(p);
         check(
-          s.screen === 'welcome' && !s.gyms.length && !s.legacy && !Object.keys(s.db).length,
-          who + ': a reload before setup still shows it, and saves nothing',
+          s.screen === 'setup' && !s.legacy && !Object.keys(s.db).length,
+          who + ': a reload before going on starts it again, and saves nothing',
           s,
         );
-        await p.click('#go');
+        await p.click('#setupDone');
         await p.waitForTimeout(200);
+        await p.reload();
+        await p.waitForTimeout(600);
+        s = await state(p);
+        check(s.screen === 'setup' && s.gyms.join() === 'My gym', who + ': closed halfway, setup carries on', s);
         await p.click('#setupDone');
         await p.waitForTimeout(200);
         // three Usual week edits, each a save
@@ -70,7 +74,7 @@ const check = (ok, name, info) => {
           await p.waitForTimeout(200);
           check(
             (await p.locator('#syncNote').innerText()) === 'Saving on this device only',
-            'refused: Gym setup shows it by the account',
+            'refused: Gyms shows it by the account',
             await p.locator('main').innerText(),
           );
         }
@@ -90,6 +94,16 @@ const check = (ok, name, info) => {
         check(!errors.length, who + ': no page errors', errors);
       }),
     );
+    // the Gyms screen's code can't load on the first run: it says so, and Try again opens it
+    const offline = await b.newPage();
+    await offline.route('**/Setup-*.js', (route) => route.abort());
+    await open(offline, {settleMs: 0});
+    await offline.click('#go');
+    await offline.waitForSelector('#setupProblem');
+    await offline.unroute('**/Setup-*.js');
+    await offline.click('#setupProblem button');
+    await offline.waitForSelector('#setupDone');
+    check(true, 'first run: Gyms opens on Try again once its code can load');
     // the owner's pre-gyms setup still converts to the original two gyms
     const p = await b.newPage();
     await p.addInitScript(() =>

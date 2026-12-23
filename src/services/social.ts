@@ -7,8 +7,10 @@
    handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed; name repeats
                                    the username (older ones hold the name their owner chose before)
    handleOf/<uid>                  {handle}: the one username an account holds, only it reads it */
-import {errorCode, reportUnlessConnectionError, ServerTimeout} from '../lib/errors.ts';
-import {levelOf, multiplierFor, POINTS, STREAK_MAX_WEEKS, WEEK_TARGET} from '../model/points.svelte.ts';
+import {isDateKey} from '../lib/dates.ts';
+import {errorCode, reportUnlessConnectionError, within} from '../lib/errors.ts';
+import {badges, levelOf, multiplierFor, POINTS, STREAK_MAX_WEEKS, WEEK_TARGET} from '../model/points.svelte.ts';
+import type {Config} from '../model/types.ts';
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
 
@@ -20,8 +22,11 @@ export interface SharedProfile {
   streak: number;
   best: number;
   week: {monday: string; done: number; target: number};
-  /** XP earned in `week`, for the weekly board */
+  /** XP earned in `week`: older builds rank their board by it */
   weekXp: number;
+  /** the finished weeks since the last missed one, before `week`, newest last: h = on target, k = kept
+      (app/friendsWeek.ts; profiles from older builds have none) */
+  weeks?: string;
   recent: {id: string; date: string; label: string; sets: number; minutes: number | null}[];
   badges: string[];
   /** the username, also in name (profiles shared before usernames have none) */
@@ -54,6 +59,8 @@ export const HANDLE_MAX = 20;
 const HANDLE_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
 /** usernames that would pass for the app itself: nobody may take them */
 const RESERVED_HANDLES = ['forma', 'liftforma', 'admin', 'support', 'official'];
+/** a freely chosen name (older friends, cheers) holding one of them; firestore.rules has the same check */
+export const passesForTheApp = (name: string) => /forma|admin|support|official/i.test(name);
 export const reservedHandle = (handle: string) => RESERVED_HANDLES.includes(handle);
 export const validHandle = (handle: string) => HANDLE_PATTERN.test(handle) && !reservedHandle(handle);
 /** what was typed as a username: lower case, no @, only letters, digits and _ */
@@ -63,12 +70,11 @@ export const normalizeHandle = (typed: string) =>
     .replace(/[^a-z0-9_]/g, '')
     .slice(0, HANDLE_MAX);
 
-type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument' | 'writeBatch'>;
-const WAIT_MS = 15000;
+type Documents = Pick<
+  SyncBackend,
+  'setDocument' | 'rewriteDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument' | 'writeBatch'
+>;
 const DAY_MS = 864e5;
-// with no connection a write waits for the server forever: give up instead, so the screen never hangs
-const within = <T>(work: Promise<T>): Promise<T> =>
-  Promise.race([work, new Promise<T>((_, fail) => setTimeout(() => fail(new ServerTimeout()), WAIT_MS))]);
 /** a document the rules refuse to show reads as missing; any other failure (no connection) rejects */
 const nullWhenRefused = (error: unknown) => {
   if (errorCode(error) === 'permission-denied') return null;
@@ -82,6 +88,7 @@ function signedIn(): {backend: Documents; uid: string} {
     uid,
     backend: {
       setDocument: (path, value) => within(sync.setDocument(path, value)),
+      rewriteDocument: (path, sourcePath, rewrite) => within(sync.rewriteDocument(path, sourcePath, rewrite)),
       getDocument: (path) => within(sync.getDocument(path)),
       listDocuments: (path, newestFirst) => within(sync.listDocuments(path, newestFirst)),
       deleteDocument: (path) => within(sync.deleteDocument(path)),
@@ -89,9 +96,17 @@ function signedIn(): {backend: Documents; uid: string} {
     },
   };
 }
-export async function publishProfile(profile: SharedProfile) {
+/** Publishes your profile, unless the account's settings say sharing is off (another device turned it off): then only
+    with `sharingTurnedOnHere`. */
+export async function publishProfile(profile: SharedProfile, sharingTurnedOnHere: () => boolean) {
   const {backend, uid} = signedIn();
-  await backend.setDocument('share/' + uid, {j: JSON.stringify(profile)});
+  await backend.rewriteDocument('share/' + uid, `data/users/${uid}/cfg`, (settings) =>
+    sharingTurnedOnHere() || accountShares(settings) ? {set: {j: JSON.stringify(profile)}} : 'keep',
+  );
+}
+function accountShares(settings: unknown): boolean {
+  const json = (settings as {j?: unknown} | null)?.j;
+  return isText(json) && !!(JSON.parse(json) as Partial<Config> | null)?.share?.on;
 }
 export async function unpublishProfile() {
   const {backend, uid} = signedIn();
@@ -103,12 +118,18 @@ const isText = (x: unknown): x is string => typeof x === 'string';
 const clampWhole = (x: number, lowest: number, highest: number) => Math.min(highest, Math.max(lowest, Math.round(x)));
 /** far more than any planned workout holds: a shared count past it is made up */
 const MAX_SETS_PER_WORKOUT = 100;
+/** a year of weeks at most (app/friendsWeek.ts MAX_SHARED_WEEKS) */
+const SHARED_WEEKS = /^[hk]{0,52}$/;
+/** far past any real XP (a workout earns a few hundred), best streak (weeks) and workout name */
+const MAX_SHARED_XP = 10_000_000;
+const MAX_SHARED_STREAK = 2000;
+const MAX_LABEL_LENGTH = 40;
 /** workouts a friend's profile lists (the app shares its last 5) */
 const MAX_RECENT_SHARED = 5;
-/** the most XP one day's workout can earn: every set, finishing, every set done, the week's target and a block's end,
+/** the most XP one day's workout can earn: every set, finishing, every set done, the week's target, a block's end and a comeback,
     at the top streak bonus (one workout a day) */
 const MAX_XP_PER_WORKOUT = Math.round(
-  (MAX_SETS_PER_WORKOUT * POINTS.set + POINTS.finish + POINTS.allSets + POINTS.week + POINTS.block) *
+  (MAX_SETS_PER_WORKOUT * POINTS.set + POINTS.finish + POINTS.allSets + POINTS.week + POINTS.block + POINTS.comeback) *
     multiplierFor(STREAK_MAX_WEEKS),
 );
 /** A shared profile as another account wrote it: null unless every field has the shape the screens read. The rules
@@ -127,7 +148,7 @@ export function parseProfile(json: string): SharedProfile | null {
     isText(p.name) &&
     [p.level, p.xp, p.streak, p.best, p.weekXp].every(isNumber) &&
     !!p.week &&
-    isText(p.week.monday) &&
+    isDateKey(p.week.monday) &&
     isNumber(p.week.done) &&
     isNumber(p.week.target) &&
     Array.isArray(p.recent) &&
@@ -135,7 +156,7 @@ export function parseProfile(json: string): SharedProfile | null {
       (w) =>
         !!w &&
         isText(w.id) &&
-        isText(w.date) &&
+        isDateKey(w.date) &&
         isText(w.label) &&
         isNumber(w.sets) &&
         (w.minutes === null || isNumber(w.minutes)),
@@ -145,8 +166,8 @@ export function parseProfile(json: string): SharedProfile | null {
     (p.handle === undefined || isText(p.handle));
   if (!fine) return null;
   const shared = p as SharedProfile,
-    xp = Math.max(0, Math.round(shared.xp)),
-    best = Math.max(0, Math.round(shared.best)),
+    xp = clampWhole(shared.xp, 0, MAX_SHARED_XP),
+    best = clampWhole(shared.best, 0, MAX_SHARED_STREAK),
     workoutsThisWeek = clampWhole(shared.week.done, 0, 7);
   return {
     ...shared,
@@ -159,16 +180,20 @@ export function parseProfile(json: string): SharedProfile | null {
       done: workoutsThisWeek,
       target: clampWhole(shared.week.target, 0, WEEK_TARGET),
     },
+    weeks: isText(shared.weeks) && SHARED_WEEKS.test(shared.weeks) ? shared.weeks : undefined,
     weekXp: clampWhole(shared.weekXp, 0, Math.min(xp, workoutsThisWeek * MAX_XP_PER_WORKOUT)),
     recent: shared.recent
       .filter((w, i) => shared.recent.findIndex((other) => other.id === w.id) === i)
       .slice(0, MAX_RECENT_SHARED)
       .map((w) => ({
         ...w,
+        label: w.label.slice(0, MAX_LABEL_LENGTH),
         sets: clampWhole(w.sets, 0, MAX_SETS_PER_WORKOUT),
         minutes: w.minutes === null ? null : clampWhole(w.minutes, 1, 24 * 60),
       })),
-    badges: [...new Set(shared.badges)],
+    badges: badges()
+      .map((b) => b.id)
+      .filter((id) => shared.badges.includes(id)),
   };
 }
 /** A friend's profile; null while they don't share (or the rules refuse it, or it is malformed). Rejects when the
@@ -307,26 +332,33 @@ export async function listFriends(): Promise<Friend[]> {
     name: String((d.data() as {name?: unknown}).name ?? ''),
   }));
 }
-/** Both sides go, and any request between you, in one batch: coming back takes a new request. */
-export async function removeFriend(friendUid: string) {
+/** Both sides go, any request between you and their cheers (on these workouts), in one batch: coming back takes a new
+    request. */
+export async function removeFriend(friendUid: string, cheeredSessions: string[]) {
   const {backend, uid} = signedIn();
   await backend.writeBatch([
     {path: `share/${uid}/friends/${friendUid}`, delete: true},
     {path: `share/${friendUid}/friends/${uid}`, delete: true},
     {path: `share/${uid}/requests/${friendUid}`, delete: true},
     {path: `share/${friendUid}/requests/${uid}`, delete: true},
+    ...cheeredSessions.map((session) => ({path: cheerPath(uid, friendUid, session), delete: true as const})),
   ]);
 }
 
-export async function sendCheer(friendUid: string, session: string, label: string, myName: string) {
+const cheerPath = (to: string, from: string, session: string) => `share/${to}/cheers/${from}_${session}`;
+export async function removeCheer(cheer: Cheer) {
   const {backend, uid} = signedIn();
-  await backend.setDocument(`share/${friendUid}/cheers/${uid}_${session}`, {
+  await backend.deleteDocument(cheerPath(uid, cheer.from, cheer.session));
+}
+export async function sendCheer(friendUid: string, session: string, label: string, myName: string, at: number) {
+  const {backend, uid} = signedIn();
+  await backend.setDocument(cheerPath(friendUid, uid, session), {
     from: uid,
     name: myName,
     session,
     // the rules' limit; workout names are far shorter
-    label: label.slice(0, 40),
-    at: Date.now(),
+    label: label.slice(0, MAX_LABEL_LENGTH),
+    at,
   });
 }
 /** Whether you are still in the friend's list (the rules let a friend read their own entry there, so a refusal is

@@ -1,0 +1,389 @@
+/* Unbounded + Manrope: SIL Open Font License 1.1, see public/fonts/OFL.txt */
+@font-face {
+  font-family: Unbounded;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url(/fonts/unbounded.woff2) format('woff2');
+}
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url(/fonts/manrope.woff2) format('woff2');
+}
+:root {
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* color */
+  --bg: #0d0d15;
+  --surface: #191922;
+  --surface-deep: #101017;
+  --raised: #292938;
+  --line: #333343;
+  /* the only edge of a field or an empty mark: 3:1 on night and surface */
+  --line-strong: #6d6b88;
+  --text: #f7f6fc;
+  --muted: #b3b2c6;
+  --violet: #beaaff;
+  --violet-soft: #beaaff26;
+  --on-violet: #1c1233;
+  --mint: #85efd1;
+  --on-mint: #0d2a22;
+  --focus: #dacfff;
+  --danger: #ffb4a8;
+  --warn: #ffd08c;
+  /* the muscle an exercise trains, nothing else */
+  --muscle: #ff6749;
+  /* a faint lift on any dark surface: pressed rows, quiet fills */
+  --tint: #ffffff0d;
+  --scrim: #05050ccc;
+  /* elevation */
+  --elev-1: inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c;
+  --elev-hero: 0 28px 60px -24px #7b5cf0aa;
+  /* motion (--curve is the original name of --ease-out) */
+  --ease-out: cubic-bezier(0.18, 0.82, 0.26, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.8, 0.25);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --curve: var(--ease-out);
+  --dur-fast: 0.18s;
+  --dur-base: 0.32s;
+  /* screens, sheets and entrances */
+  --dur-move: 0.42s;
+  --dur-slow: 0.7s;
+  /* type */
+  --t-display: clamp(1.75rem, 3.4vw, 2.5rem);
+  --t-title: 1.1875rem;
+  --t-body: 1rem;
+  --t-compact: 0.9375rem;
+  --t-note: 0.875rem;
+  --t-label: 0.8125rem;
+  --t-micro: 0.75rem;
+  /* layout */
+  --pad: clamp(16px, 4vw, 42px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  /* the screen's height: svh in Safari (its toolbars come and go); lvh on the Home Screen, see below */
+  --screen: 100svh;
+  caret-color: var(--violet);
+  accent-color: var(--violet);
+  scrollbar-color: #535166 var(--bg);
+  scroll-padding-block: 16px calc(88px + var(--bottom));
+  font:
+    100%/1.4 Manrope,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (display-mode: standalone) {
+  /* iOS 26+ Home Screen app (viewport-fit=cover, black-translucent): after a launch or reload WebKit can make the
+   layout viewport env(safe-area-inset-top) shorter than the screen, leaving a blank strip under fixed bars at the
+   foot (WebKit bug 301108). A root at least that much taller gets the whole screen back, capped at 100lvh so it
+   never scrolls. svh and dvh keep the short height there, so screen-tall boxes use --screen. */
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+  :root {
+    --screen: 100lvh;
+  }
+}
+body,
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+/* lists are plain (a visually hidden one keeps its numbers, so VoiceOver reads it as a list) */
+:where(ul, ol:not(.visuallyHidden)) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* the page is at least one screen tall (border-box: the top inset included), so a short screen
+   (a workout) can dock its controls at the bottom instead of leaving blank space below them */
+body {
+  /* not in :root: the minifier moves its font shorthand last, which would reset this */
+  font-variant-numeric: tabular-nums;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  min-height: var(--screen);
+  display: flex;
+  flex-direction: column;
+  /* a screen sliding in from the side never widens the page */
+  overflow-x: clip;
+}
+/* the status bar sits over the page (black-translucent): content scrolling up fades out under it */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: linear-gradient(var(--bg) 55%, #0d0d1500);
+  z-index: 6;
+  pointer-events: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+/* a long press on a control or picture opens no callout or text selection (iOS) */
+button,
+label,
+img,
+canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 44px;
+  font-weight: 600;
+  transition:
+    transform 0.19s var(--ease-out),
+    background-color 0.18s,
+    color 0.18s,
+    box-shadow 0.2s,
+    opacity 0.2s;
+}
+button:active {
+  transform: scale(0.955);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+main:focus {
+  outline: none;
+}
+::selection {
+  background: #beaaff66;
+  color: #fff;
+}
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  flex: none;
+  display: block;
+}
+small,
+.note,
+.empty {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+#header,
+main {
+  margin-inline: auto;
+  width: min(100%, 1176px);
+  padding-inline: var(--pad);
+}
+main {
+  flex-grow: 1;
+  padding-top: 22px;
+  padding-bottom: 64px;
+}
+h1,
+h2,
+.name {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+h1,
+h2 {
+  line-height: 1.14;
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 1.4375rem;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+[role='switch'] {
+  flex: none;
+  width: 50px;
+  position: relative;
+}
+[role='switch']:before {
+  content: '';
+  background: var(--line-strong);
+  border-radius: 18px;
+  width: 50px;
+  height: 30px;
+  transition: background-color var(--dur-base);
+}
+[role='switch'] i {
+  position: absolute;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 6px #0004;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+[role='switch'][aria-checked='true']:before {
+  background: var(--violet);
+}
+[role='switch'][aria-checked='true'] i {
+  transform: translateX(20px);
+}
+input,
+textarea {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  font-size: 1rem;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+.current,
+[aria-current='true'] {
+  color: var(--violet);
+}
+form label {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+textarea {
+  display: block;
+  resize: none;
+}
+form input,
+form textarea {
+  margin-top: 5px;
+  color: white;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+th,
+td {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+/* Mobile first: press feedback instead of hover */
+button:active {
+  filter: brightness(1.13);
+}
+@media (max-width: 800px) {
+  :root {
+    --pad: clamp(14px, 4.5vw, 26px);
+  }
+  #header,
+  main {
+    max-width: 590px;
+  }
+  /* clear of the tab bar (60px over the home indicator), with room to breathe */
+  main {
+    padding-top: 5px;
+    padding-bottom: calc(84px + var(--bottom));
+  }
+  h2 {
+    font-size: 1.3125rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  button:active {
+    transform: none;
+  }
+}
+select {
+  appearance: none;
+  background: var(--raised)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b3b2c6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  border: none;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--text);
+  padding: 10px 26px 10px 12px;
+  min-height: 44px;
+  width: 100%;
+}
+form input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--violet);
+  flex: none;
+}
+form label[for='gName'] {
+  margin-bottom: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  select,
+  input,
+  label,
+  a {
+    transition:
+      color 0.18s,
+      background-color 0.18s,
+      border-color 0.18s,
+      box-shadow 0.2s,
+      opacity 0.2s,
+      transform 0.19s var(--ease-out);
+  }
+  select:active {
+    transform: scale(0.98);
+  }
+}

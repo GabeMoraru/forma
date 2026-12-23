@@ -1,6 +1,6 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
-  import {loggedSets} from '../../model/store.svelte.ts';
+  import {pageHasSetsLeft, setsFinished, setsPerSide} from '../../model/sets.ts';
   import type {Session, SlotView} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
@@ -19,10 +19,11 @@
 
 {#each pages as q, n (n)}
   {#if n === firstOptional}<OptionalHead />{/if}
-  {@const logged = q.reduce((t, x) => t + loggedSets(session, x.i), 0)}
-  {@const planned = q.reduce((t, x) => t + x.sl.sets, 0)}
+  {@const logged = q.reduce((t, x) => t + setsFinished(session, x), 0)}
+  {@const planned = q.reduce((t, x) => t + setsPerSide(x.sl), 0)}
+  {@const done = !pageHasSetsLeft(session, q)}
   <button
-    class={['row', 'jumpRow', q.length > 1 && 'ssRow', logged >= planned && 'done']}
+    class={['row', 'jumpRow', q.length > 1 && 'ssRow', done && 'done']}
     data-jump={n}
     aria-current={n === current}
     onclick={() => {
@@ -38,7 +39,7 @@
           <em>Superset</em>no rest between
         </small>{/if}
     </span>
-    {#if logged >= planned}<span class="jumpDone">
+    {#if done}<span class="jumpDone">
         <Icon name="check" size={16} /><span class="visuallyHidden">Done</span>
       </span>{:else}<small>
         {logged}/{planned}

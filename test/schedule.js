@@ -36,7 +36,40 @@ function history(n, last, weekdays) {
     }),
   );
 }
+const ahead = (more) => ({
+  id: 's_2026-12-22_UA',
+  tpl: 'UA',
+  date: '2026-12-22',
+  gym: 'home',
+  log: {'UA:0': [{load: 50, reps: 5, rir: 1}]},
+  started: 1,
+  blk: 'a1',
+  micro: 1,
+  ...more,
+});
+// one Upper A more, on this date
+const oneMore = (date) => {
+  const id = sessionId(date, 'UA');
+  return {[id]: {id, tpl: 'UA', date, gym: 'home', log: {}, done: true, finished: 99, blk: 'a2', micro: 1}};
+};
 const CASES = [
+  {
+    name: 'flown west: the workout finished today follows the one dated tomorrow',
+    now: '2026-12-21T19:00:00',
+    cfg: fresh({days: week([1, 2, 4, 6])}),
+    sess: {
+      's_2026-12-21_LA': ahead({id: 's_2026-12-21_LA', tpl: 'LA', date: '2026-12-21', done: true, finished: 9}),
+      's_2026-12-22_UA': ahead({done: true, finished: 5}),
+    },
+    want: ['2026-12-24 UB'],
+  },
+  {
+    name: 'flown west: an open workout dated tomorrow is still the open one',
+    now: '2026-12-21T19:00:00',
+    cfg: fresh({days: week([1, 2, 4, 6])}),
+    sess: {'s_2026-12-22_UA': ahead()},
+    want: ['2026-12-22 UA', '2026-12-24 LA'],
+  },
   {
     name: 'two workouts on Monday count as one day: the week still holds Tue, Thu and Fri',
     now: '2027-01-18T12:00:00',
@@ -287,7 +320,7 @@ CASES.push(
     want: ['2026-12-19 UB', '2026-12-22 LB', '2026-12-23 UA', '2026-12-26 LA'],
   },
   {
-    name: 'one lift day a week and that Monday is No lift: the plan carries on from the Monday after',
+    name: 'one lift day a week and that Monday is Rest: the plan carries on from the Monday after',
     now: '2026-12-17T12:00:00',
     cfg: fresh({days: week([1]), skip: {'2026-12-21': 1}}),
     sess: {},
@@ -306,6 +339,24 @@ CASES.push(
     cfg: fresh({days: week([1, 2, 4, 5]), on: {'2026-12-22': 1, '2026-12-23': 1}}),
     sess: history(47, '2026-12-18', [1, 2, 4, 5]),
     want: ['2026-12-21 LB', '2026-12-29 UA', '2026-12-31 LA', '2027-01-01 UB', '2027-01-04 LB'],
+  },
+  {
+    name: 'a workout done in the off week leaves the rest of it off',
+    now: '2026-12-23T12:00:00',
+    cfg: fresh({days: week([1, 2, 4, 5])}),
+    sess: {...history(48, '2026-12-21', [1, 2, 4, 5]), ...oneMore('2026-12-23')},
+    want: ['2026-12-29 LA', '2026-12-31 UB', '2027-01-01 LB'],
+  },
+  {
+    name: 'time off: the plan carries on the day after, a forced day inside it is ignored',
+    now: '2026-12-21T12:00:00',
+    cfg: fresh({
+      days: week([1, 2, 4, 5]),
+      on: {'2026-12-26': 1},
+      breaks: [{from: '2026-12-22', to: '2026-12-31'}],
+    }),
+    sess: {},
+    want: ['2026-12-21 UA', '2027-01-01 LA', '2027-01-04 UB'],
   },
   {
     name: 'a workout with no exercises at the gym is passed over (dumbbells only: Lower A and B), the queue moves on',
