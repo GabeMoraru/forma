@@ -1,20 +1,17 @@
 <script lang="ts">
   import {flushSync, tick} from 'svelte';
-  import type {Action} from 'svelte/action';
-  import {cubicOut} from 'svelte/easing';
-  import {fade, slide} from 'svelte/transition';
+  import {fade} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, logSet, setDraftKey, skipRest, startRest} from '../../app/session.ts';
+  import {endRest, logSet, setDraftKey, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, plural} from '../../lib/format.ts';
-  import {animate, arrive, EASE, glide, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
+  import {animate, arrive, EASE, glide, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {logKey, stationKey} from '../../model/keys.ts';
   import {workoutName} from '../../model/plan.svelte.ts';
-  import {POINTS} from '../../model/points.svelte.ts';
   import {exHistory, prescribe, stepOf} from '../../model/progression.svelte.ts';
   import {countLoggedSets, countSets, pagesOf, setSeq, warmupSets} from '../../model/select.svelte.ts';
   import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
@@ -26,8 +23,10 @@
   import Icon from '../Icon.svelte';
   import ShortName from '../ShortName.svelte';
   import {nameParts} from '../names.ts';
-  import {flySpark, grow, pill, popIn, pulse, rise, shake} from '../motion.ts';
+  import {flySpark, grow, holdToRepeat, pill, popIn, pulse, rise, shake} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
+  import RestBar from '../parts/RestBar.svelte';
+  import RestRing from '../parts/RestRing.svelte';
   import RollingDigits from '../parts/RollingDigits.svelte';
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
@@ -49,13 +48,6 @@
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
 
   const warmupLabel = (n: number) => (n ? plural(n, 'warm-up') : '');
-  // the share of a set's XP a skipped rest keeps (POINTS), for the Skip button: "½ XP"
-  const skippedRestXpShare = POINTS.setRestSkipped / POINTS.set;
-  const skippedRestXp =
-    skippedRestXpShare === 0.5
-      ? {short: '½', words: 'half'}
-      : {short: Math.round(skippedRestXpShare * 100) + '%', words: Math.round(skippedRestXpShare * 100) + '%'};
-
   // the set the logger shows: the one picked (ui.session.set), else the screen's first set not logged yet
   const order = $derived(pg ? setSeq(pg) : []);
   const isLogged = ({e, k}: SetPosition) => !!s && !!pg && isSetLogged(s, pg[e].i, k);
@@ -67,7 +59,7 @@
   const tabName = ({e, k}: SetPosition) =>
     pg && pg.length > 1 ? pairSetName('AB'[e], pg[e].sl, k) : setName((pg as SlotView[])[e].sl, k);
 
-  // the rest digits update four times a second while it runs; the ring drains as one CSS animation (session.css)
+  // the rest digits update four times a second while it runs; the ring drains as one CSS animation (RestRing.svelte)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
   let now = $state(Date.now());
   $effect(() => {
@@ -78,14 +70,6 @@
   });
   // a running rest gates the next set: its numbers show (to set up the machine) but it logs only once rest ends
   const resting = $derived(!!rest?.ends_at && !rest.finished);
-  // the ring's animation clock can stop while the phone sleeps: back in front, it starts again from the deadline
-  let ringSync = $state(0);
-  $effect(() => {
-    if (!resting) return;
-    const sync = () => document.visibilityState === 'visible' && ringSync++;
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
-  });
   // the screen stays on while a rest runs, so the countdown is there at a glance (iOS drops the lock when hidden)
   $effect(() => {
     if (!resting || !navigator.wakeLock) return;
@@ -112,25 +96,6 @@
       lock?.release().catch(() => {});
     };
   });
-  // the rest bar fades and rises into place (no layout each frame); Log set below it glides down to make room
-  const REST_BAR_MS = 260;
-  const restIn = (node: HTMLElement) => {
-    if (reducedMotion.matches) return fade(node, {duration: REDUCED_FADE_MS});
-    const look = getComputedStyle(node),
-      room = node.offsetHeight + parseFloat(look.marginTop) + parseFloat(look.marginBottom);
-    animate(document.getElementById('log'), [{transform: `translateY(${-room}px)`}, {transform: 'none'}], {
-      duration: REST_BAR_MS,
-      easing: EASE.out,
-    });
-    return {
-      duration: REST_BAR_MS,
-      easing: cubicOut,
-      css: (t: number) => `opacity:${t};transform:translateY(${(t - 1) * 10}px)`,
-    };
-  };
-  // leaving, it folds away so what is below closes the gap
-  const restOut = (node: Element) =>
-    reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: REST_BAR_MS});
   // rest over (run out or skipped) on the screen it gates: Log set unlocks with a sweep of light and a lift, and a
   // ring that ran out pops
   let gatedPage: number | null = null;
@@ -159,48 +124,6 @@
       {duration: 520, easing: EASE.spring},
     );
   });
-
-  // a stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms)
-  const holdToRepeat: Action<HTMLButtonElement, () => void> = (button, initialStep) => {
-    let stepOnce = initialStep,
-      timer: ReturnType<typeof setTimeout> | undefined,
-      delay = 400,
-      repeated = false;
-    const stop = () => clearTimeout(timer);
-    const repeat = () => {
-      repeated = true;
-      stepOnce();
-      delay = Math.max(90, delay * 0.72);
-      timer = setTimeout(repeat, delay);
-    };
-    const start = (ev: PointerEvent) => {
-      if (ev.button) return;
-      stop();
-      repeated = false;
-      delay = 400;
-      timer = setTimeout(repeat, delay);
-    };
-    // the click after a hold is not one more step
-    const click = () => {
-      if (!repeated) stepOnce();
-      repeated = false;
-    };
-    const noMenu = (ev: Event) => ev.preventDefault();
-    button.addEventListener('pointerdown', start);
-    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
-    button.addEventListener('click', click);
-    button.addEventListener('contextmenu', noMenu);
-    return {
-      update: (next) => (stepOnce = next),
-      destroy() {
-        stop();
-        button.removeEventListener('pointerdown', start);
-        for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.removeEventListener(type, stop);
-        button.removeEventListener('click', click);
-        button.removeEventListener('contextmenu', noMenu);
-      },
-    };
-  };
 
   // swipe between screens: the card follows the finger, rubber-bands at the ends
   let swipe: {x: number; y: number; time: number; axis: 'x' | 'y' | null; dx: number} | null = null;
@@ -375,7 +298,7 @@
   {@const rv = ui.draft[id + 'I'] ?? done?.rir}
   {@const restHere = !!rest && rest.page === pageIndex}
   {@const gated = resting && restHere && !done}
-  {@const restLeft = rest?.ends_at && !rest.finished ? Math.max(0, rest.ends_at - now) : 0}
+  {@const secondsLeft = rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil((rest.ends_at - now) / 1000)) : 0}
   {@const count = countLoggedSets(s)}
   {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
@@ -400,8 +323,8 @@
         >
           {#if rest.finished}<span class="restDoneMark" in:popIn><Icon name="check" size={16} /></span><b>
               Rest done
-            </b>{:else}{@render restRing(rest.ends_at, rest.total_ms)}<b>
-              <RollingDigits value={timeLabel(Math.ceil(restLeft / 1000))} />
+            </b>{:else}<RestRing ends_at={rest.ends_at} total_ms={rest.total_ms} /><b>
+              <RollingDigits value={timeLabel(secondsLeft)} />
             </b>{/if}<span class="visuallyHidden"> rest: back to the next set </span>
         </button>
       {:else}
@@ -563,39 +486,7 @@
             </div>
           </div>
           {#if rest && restHere}
-            <div
-              id="rest"
-              class={['restBar', rest.finished && 'done', !rest.ends_at && 'go']}
-              in:restIn
-              out:restOut
-              onintroend={() =>
-                // once grown, the bar and its Skip may sit below the fold on a small phone (logging scrolls to the top)
-                document
-                  .getElementById('log')
-                  ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
-            >
-              {#if rest.ends_at}
-                {@render restRing(rest.ends_at, rest.total_ms)}
-              {:else}
-                <span class="restGo" aria-hidden="true">
-                  <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
-                </span>
-              {/if}
-              <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
-                <b use:pulse={rest.ends_at}>
-                  {#if rest.ends_at}<RollingDigits
-                      value={timeLabel(Math.ceil(restLeft / 1000))}
-                    />{:else}{rest.headline}{/if}
-                </b>
-              </div>
-              {#if resting}<button
-                  id="restSkip"
-                  aria-label="Skip rest: the set earns {skippedRestXp.words} XP"
-                  onclick={skipRest}
-                >
-                  Skip<small>{skippedRestXp.short} XP</small>
-                </button>{/if}
-            </div>
+            <RestBar {rest} {secondsLeft} />
           {/if}
           {#if entryProblem?.set === id}
             <p class="note refusal entryProblem" id="entryProblem" role="alert" transition:grow={{duration: 220}}>
@@ -654,23 +545,6 @@
       </button>
     </div>
   </article>
-
-  {#snippet restRing(ends_at: number, total_ms: number)}
-    <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="19" />
-      {#key ringSync}
-        <circle
-          class="drain"
-          cx="22"
-          cy="22"
-          r="19"
-          pathLength="1"
-          style:animation-duration="{total_ms}ms"
-          style:animation-delay="{ends_at - total_ms - Date.now()}ms"
-        />
-      {/key}
-    </svg>
-  {/snippet}
 
   {#snippet stepper(t: 'L' | 'R', label: string, value: string | number, target: number | null | undefined)}
     {@const shown = String(value).trim()}

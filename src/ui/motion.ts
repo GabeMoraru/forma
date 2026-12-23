@@ -1,4 +1,4 @@
-/* Interaction motion as Svelte actions. Every one is a no-op with reduced motion. */
+/* Interaction motion as Svelte actions. The animating ones are a no-op with reduced motion. */
 import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../lib/motion.ts';
 import type {Action} from 'svelte/action';
 import {backOut, cubicOut} from 'svelte/easing';
@@ -172,6 +172,48 @@ export function flySpark(from: DOMRect, target: Element | null | undefined): num
 /** A field that refused what was typed shakes. */
 export const shake = (element: Element | null | undefined) =>
   animate(element, [{transform: 'translateX(-6px)'}, {transform: 'translateX(6px)'}, {transform: 'none'}], 260);
+
+/** A stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms). */
+export const holdToRepeat: Action<HTMLButtonElement, () => void> = (button, initialStep) => {
+  let stepOnce = initialStep,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    delay = 400,
+    repeated = false;
+  const stop = () => clearTimeout(timer);
+  const repeat = () => {
+    repeated = true;
+    stepOnce();
+    delay = Math.max(90, delay * 0.72);
+    timer = setTimeout(repeat, delay);
+  };
+  const start = (ev: PointerEvent) => {
+    if (ev.button) return;
+    stop();
+    repeated = false;
+    delay = 400;
+    timer = setTimeout(repeat, delay);
+  };
+  // the click after a hold is not one more step
+  const click = () => {
+    if (!repeated) stepOnce();
+    repeated = false;
+  };
+  const noMenu = (ev: Event) => ev.preventDefault();
+  button.addEventListener('pointerdown', start);
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
+  button.addEventListener('click', click);
+  button.addEventListener('contextmenu', noMenu);
+  return {
+    update: (next) => (stepOnce = next),
+    destroy() {
+      stop();
+      button.removeEventListener('pointerdown', start);
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.removeEventListener(type, stop);
+      button.removeEventListener('click', click);
+      button.removeEventListener('contextmenu', noMenu);
+    },
+  };
+};
 
 /** Press feedback for every button, also for keyboard activation and taps too quick to paint :active. */
 export function installPressFeedback() {

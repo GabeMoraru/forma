@@ -8,6 +8,7 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 - `program.ts` (pure): every training rule as a named constant: week (`ORDER`, `TEMPLATE_DAYS`, schedule limits), blocks, sets, RIR, reps, rest, warm-ups, progression, selection tables. Change the program there; the Guide reads it.
 - `legacy.ts`: the first user's carry-over (`cfg.legacy`): Meso 4 `TPL`/`M4`, `SEED`, `BASE`, `MYGYMS`/`MYDAYS`. `TPL` slot order is frozen (log keys index into it; a new slot goes at the end).
 - `keys.ts`: saved id formats (station, log key, visit gym, gym, session, generated block). Build ids with it, never by hand.
+- `select.svelte.ts`: which exercises a workout holds at a gym, and in what order. `progression.svelte.ts`: each station's history, the next target (`prescribe`), comparison with last time (`sessionComparison`).
 - `sets.ts`: the logger's rules: per-side numbering (`setsPerSide`, `sideOfSet`, `roundOfSet`), `readSetEntry`, `nextSetAfter`, `restAfterSet`. `app/session.ts` `logSet` applies them. Test: `superset.js`.
 - `how.ts`: form notes, one per exercise (compile error if missing).
 
