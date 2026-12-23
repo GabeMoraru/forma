@@ -357,6 +357,9 @@ li.note {
   border-top: 1px solid var(--line);
   font-size: 0.9375rem;
 }
+.noteField {
+  grid-column: 1 / -1;
+}
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -714,31 +717,19 @@ form .checks label {
   color: var(--muted);
   text-wrap: pretty;
 }
-.histBox summary {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 0;
-  color: var(--violet);
-  font-size: 0.875rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
+#histAll svg {
+  transition: transform var(--dur-base) var(--ease-out);
 }
-.histBox summary::-webkit-details-marker {
-  display: none;
-}
-.histBox summary svg {
-  transition: transform 0.22s var(--curve);
-}
-.histBox details[open] summary svg {
+#histAll[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
-.histBox details[open] table {
-  animation: enter 0.3s var(--curve);
+/* the folded workouts are a table of their own: the same columns */
+.histBox table {
+  table-layout: fixed;
 }
-.histBox details table {
-  margin-bottom: 12px;
+.setupNote {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .setupVals {
   display: flex;

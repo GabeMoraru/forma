@@ -4,4 +4,5 @@ export const SETUP_LABELS: Record<string, string> = {
   Cable: 'Cable height',
   Back: 'Back pad',
   Pad: 'Leg or arm pad',
+  Other: 'Note',
 };

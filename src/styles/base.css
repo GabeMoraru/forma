@@ -253,7 +253,8 @@ canvas {
 [role='switch'][aria-checked='true'] i {
   transform: translateX(20px);
 }
-input {
+input,
+textarea {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -262,7 +263,8 @@ input {
   min-width: 0;
   padding: 12px;
 }
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--muted);
 }
 .target b,
@@ -276,7 +278,12 @@ form label {
   color: #cbcbd8;
   margin-bottom: 12px;
 }
-form input {
+textarea {
+  display: block;
+  resize: none;
+}
+form input,
+form textarea {
   margin-top: 5px;
   color: white;
 }

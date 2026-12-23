@@ -255,7 +255,7 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
           : bridge && p.reps > hi
             ? was +
               repsAdded(p.reps - last.reps) +
-              (last.load > 0 ? 'weight step too big (Machine setup sets it)' : 'reps first')
+              (last.load > 0 ? 'weight step too big (Setup and notes sets it)' : 'reps first')
             : was + 'beat it';
     if (t < last.rir && p.load === last.load && p.reps <= hi) why = was + 'harder RIR target this week';
     return {...p, why, last};

@@ -1,10 +1,12 @@
 /* Opening each sheet. Components call these instead of importing each other's sheets. */
+import type {ComponentProps} from 'svelte';
 import {closeSheet, openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
 import {finish} from '../../app/session.ts';
 import {timeLabel} from '../../lib/dates.ts';
 import {EX} from '../../model/catalog.ts';
 import {exerciseOfStation} from '../../model/keys.ts';
 import {DEMO} from '../demo/form.ts';
+import {shortName} from '../names.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
@@ -14,13 +16,19 @@ import DemoSheet from './DemoSheet.svelte';
 import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
+import SwapSheet from './SwapSheet.svelte';
 import UnavailableSheet from './UnavailableSheet.svelte';
 import {slotAt} from '../../model/plan.svelte.ts';
 import {exAt, pagesOf} from '../../model/select.svelte.ts';
 
-/** a station's machine settings and weight step; Back returns to the sheet it came from (`back`), else closes */
+type SwapActions = Pick<ComponentProps<typeof SwapSheet>, 'onswap' | 'onlater'>;
+/** a station's machine settings, note and weight step; Back returns to the sheet it came from (`back`), else closes */
 export function openMachineSetup(station: string, back?: () => void) {
   openSheet(EX[exerciseOfStation(station)].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
+}
+/** what can take a slot's exercise today; a tap swaps at once (`onswap`) or leaves it for later */
+export function openSwapSheet(session: Session, slotIndex: number, actions: SwapActions) {
+  openSheet('Swap ' + shortName(exAt(session, slotIndex)), SwapSheet, {session, slotIndex, ...actions});
 }
 /** Finishes a workout and shows how it went (how its sets compare with last time, XP, the next workout). */
 export function finishWorkout(s: Session) {

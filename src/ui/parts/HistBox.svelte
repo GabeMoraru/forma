@@ -1,25 +1,31 @@
+<!-- An exercise's history at one gym, newest first: its strength trend, the latest workouts, the rest folded away -->
 <script lang="ts">
   import type {HistoryEntry} from '../../model/progression.svelte.ts';
   import Icon from '../Icon.svelte';
+  import {grow} from '../motion.ts';
   import HistTable from './HistTable.svelte';
   import Trend from './Trend.svelte';
 
-  // an exercise card's history at one gym (newest first): the latest session, the rest folded away
-  let {history, first_time_hint = 'No sets yet.'}: {history: HistoryEntry[]; first_time_hint?: string} = $props();
+  const WORKOUTS_SHOWN = 3;
+  let {history}: {history: HistoryEntry[]} = $props();
+  let showsAll = $state(false);
 </script>
 
 <section class="histBox">
   <h2 class="fieldLabel">History</h2>
   {#if history.length}
-    <HistTable history={history.slice(0, 1)} />
-    {#if history.length > 1}
-      <details>
-        <summary>{history.length - 1} more <Icon name="down" size={15} /></summary>
-        <HistTable history={history.slice(1)} noHead />
-        <Trend history={history.slice().reverse()} />
-      </details>
+    <Trend history={history.slice().reverse()} />
+    <HistTable history={history.slice(0, WORKOUTS_SHOWN)} />
+    {#if history.length > WORKOUTS_SHOWN}
+      {#if showsAll}
+        <div transition:grow><HistTable history={history.slice(WORKOUTS_SHOWN)} noHead /></div>
+      {/if}
+      <button class="text" id="histAll" aria-expanded={showsAll} onclick={() => (showsAll = !showsAll)}>
+        All {history.length}
+        <Icon name="down" size={15} />
+      </button>
     {/if}
   {:else}
-    <p class="histEmpty">{first_time_hint}</p>
+    <p class="histEmpty">No sets yet.</p>
   {/if}
 </section>

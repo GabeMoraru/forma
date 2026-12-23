@@ -1,4 +1,4 @@
-/* The Exercises tab's exercise card: form demo, and per gym its machine setup and history. */
+/* The Exercises tab's exercise card: history and setup per gym, and form demo. */
 import {openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
 import {EX} from '../../model/catalog.ts';
 import ExerciseSheet from './ExerciseSheet.svelte';

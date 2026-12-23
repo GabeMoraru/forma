@@ -92,7 +92,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .track .on {
-    animation: pillGlow 1.4s ease-in-out infinite alternate;
+    /* a few breaths when an exercise opens, then still: a phone at rest should idle */
+    animation: pillGlow 1.4s ease-in-out 6 alternate;
   }
 }
 @keyframes pillGlow {
@@ -285,7 +286,20 @@
 .exBody > :last-child {
   margin-bottom: 0;
 }
+.playMark {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #0d0d15b3;
+  color: var(--text);
+}
 .exThumb {
+  position: relative;
   flex: none;
   padding: 0;
   border-radius: 18px;
@@ -302,6 +316,10 @@
 /* empty weight (none prescribed yet, first time on a machine): a prompt, not a number */
 #L::placeholder {
   color: var(--muted);
+  font-family:
+    Manrope,
+    -apple-system,
+    sans-serif;
   font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: 0;
@@ -328,55 +346,41 @@
 .rirCaption.goalCaption {
   color: var(--mint);
 }
+/* weight or reps moved off the target: how hard it was is now the lifter's to say */
+.rirCaption.asking {
+  color: var(--warn);
+}
 /* a rep past failure: red, so it reads as something not to repeat */
 .rirCaption.over {
   color: var(--danger);
   font-weight: 650;
 }
-#rir .over {
-  color: var(--danger);
-}
 #rir .over[aria-pressed='true'] {
   background: var(--danger);
   color: #3a0d06;
 }
-/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine).
-   The - and + leave (their row keeps its height) so nothing looks broken, and pop back in once rest ends */
-.setFields #rir button {
-  transition: opacity 0.15s;
-}
-.setFields.gated #rir button:not(.goal) {
-  opacity: 0.3;
-}
-.setFields .step button {
+/* a running rest gates the next set: how hard it was can't be said yet, so the RIR choices dim around the target */
+#rir button {
   transition:
-    opacity var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring),
-    visibility 0s;
+    opacity 0.15s,
+    background-color var(--dur-fast);
 }
-.setFields:not(.gated) .step button + label + button {
-  transition-delay: 0.05s;
+.effort.gated #rir button:not(.goal) {
+  opacity: 0.45;
 }
-.setFields.gated .step button {
-  opacity: 0;
-  transform: scale(0.6);
-  visibility: hidden;
-  transition:
-    opacity var(--dur-fast) var(--ease-in),
-    transform var(--dur-fast) var(--ease-in),
-    visibility 0s var(--dur-fast);
+/* last time's set, under the steppers it is compared with */
+.lastTime {
+  margin: 8px 2px 0;
+  color: var(--muted);
+  font-size: var(--t-label);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: pretty;
 }
-@media (prefers-reduced-motion: reduce) {
-  .setFields .step button,
-  .setFields.gated .step button {
-    transform: none;
-    transition:
-      opacity 0.15s,
-      visibility 0s;
-  }
-  .setFields.gated .step button {
-    transition-delay: 0s, 0.15s;
-  }
+.lastTime b {
+  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 /* rest after a logged set: a mint ring drains over the rest, then glows */
 .restBar {
@@ -447,6 +451,25 @@
   flex-direction: column;
   gap: 2px;
 }
+/* a personal best, for the whole rest: beside a 46px ring it needs no room of its own */
+.restBest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--mint);
+  font-size: var(--t-label);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.restBest svg,
+.bestMark svg {
+  fill: currentColor;
+}
+.bestMark {
+  display: grid;
+}
 .restText b {
   font:
     600 1.625rem/1.05 Unbounded,
@@ -473,6 +496,23 @@
   border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fff, var(--mint) 55%);
   box-shadow: 0 0 14px 3px #85efd1a6;
+}
+.setSpark.best i {
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  box-shadow: 0 0 26px 7px #85efd1a6;
+}
+/* a personal best lands: one ring from the set's pill (ringOut, ui/motion.ts) */
+.bestRing {
+  position: fixed;
+  z-index: 60;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  pointer-events: none;
 }
 /* rest over: a band of light crosses Log set once (Session.svelte); parked off its left edge until then */
 #log {
@@ -512,16 +552,6 @@
   color: var(--muted);
   font-size: 0.6875rem;
   font-weight: 650;
-}
-.cuePlay {
-  flex: none !important;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--violet-soft);
-  color: var(--violet);
 }
 @media (max-width: 370px) {
   .restText b {
@@ -612,9 +642,6 @@
   .exerciseHead h1 {
     font-size: 1.25rem;
   }
-  .exerciseHead {
-    margin-bottom: 4px;
-  }
   .setTabs {
     margin-bottom: 6px;
   }
@@ -629,57 +656,25 @@
     margin-top: 12px;
   }
 }
-.cueLine {
-  display: flex;
-  width: 100%;
-  margin: 4px 0 15px;
-  gap: 14px;
-  font-size: 0.875rem;
-  color: #d5d3e4;
-  text-align: left;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-.cueLine span {
-  flex: 1;
-}
-.cueLine strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-  color: var(--violet);
-  font-weight: 600;
-}
-.cueLine > svg {
-  color: var(--muted);
-}
-@media (max-width: 440px) {
-  .cueLine {
-    margin: 0 0 12px;
-    font-size: 0.8125rem;
-    gap: 10px;
-  }
-}
-@media (max-height: 740px) {
-  .cueLine {
-    font-size: 0.8125rem;
-    margin: 0 0 8px;
-  }
-}
-/* in a session: Machine setup and Exercise form share one card, a hairline between them (inset past the icons) */
+/* the exercise's reference rows in one card, hairlines between them (inset past the icons) */
 .exTools {
   margin: 18px 0 0;
   border-radius: 18px;
   background: var(--raised);
   overflow: hidden;
 }
-.exTools .setupRow {
+.exTools .row {
+  min-height: 64px;
   margin: 0;
+  padding: 12px 16px;
   border-radius: 0 !important;
   background: none;
 }
-.exTools .setupRow > svg:first-child {
+.exTools .row + .row:before {
+  display: block;
+  inset: 0 0 auto 67px;
+}
+.exTools .row > svg:first-child {
   flex: none;
   box-sizing: border-box;
   width: 40px;
@@ -688,39 +683,15 @@
   border-radius: 50%;
   background: #ffffff0d;
 }
-/* Exercise form reads like Machine setup above it: a title and a muted line */
-.exTools .cueLine {
-  position: relative;
-  align-items: center;
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 0;
-  color: var(--muted);
-  font-size: 0.78125rem;
-  font-weight: 500;
-}
-.exTools .cueLine:before {
-  position: absolute;
-  content: '';
-  inset: 0 0 auto 65px;
-  height: 1px;
-  background: var(--line);
-}
-.exTools .cueLine:active,
-.exTools .setupRow:active {
+.exTools button.row:active {
   background: #ffffff0a;
+}
+.exTools #undoSwap {
+  margin: -6px -8px -6px 0;
 }
 /* the card clips its corners: rings go inside */
 .exTools > :focus-visible {
   outline-offset: -3px;
-}
-.exTools .cueLine strong {
-  color: var(--text);
-  font-size: 0.90625rem;
-  font-weight: 700;
-}
-.exTools .cueLine > svg {
-  color: #9694aa;
 }
 .track i span {
   display: block;
@@ -754,9 +725,6 @@
   color: var(--mint);
   box-shadow: inset 0 0 0 1px var(--mint);
 }
-#rir .over:not([aria-pressed='true']) {
-  box-shadow: inset 0 0 0 1px var(--danger);
-}
 #rir .goal:not([aria-pressed='true']):after {
   content: '';
   position: absolute;
@@ -777,9 +745,9 @@
     animation: pop 0.32s var(--curve);
   }
 }
-/* in a session, History starts a new section below the logger card */
-.logger + .exRef > .histBox {
-  margin-top: 22px;
+.warmup {
+  flex-basis: 100%;
+  font-variant-numeric: tabular-nums;
 }
 .exerciseHead .meta {
   justify-content: flex-start;

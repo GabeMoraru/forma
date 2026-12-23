@@ -2,7 +2,7 @@
    today's gym. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
-import {EX, type EquipmentId} from '../model/catalog.ts';
+import type {EquipmentId} from '../model/catalog.ts';
 import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
@@ -85,12 +85,12 @@ export interface SetLogOutcome {
   next: NextSet | null;
   /** a new set: the rest to start once the logger has moved on (`startRest`); null for an update */
   rest: Parameters<typeof startRest>[0] | null;
-  /** what the rest bar says without a countdown: "Go: <superset partner>", "Next set" or "All sets logged" */
+  /** what the rest bar says without a countdown: "No rest. Go" (to the superset partner), "Next set" or "All sets logged" */
   headline: string;
 }
 /** Saves a set (a new entry, or an update of one already logged) and pins the slot's exercise for the session. Says
     where the logger goes next and the rest before it; the caller moves the logger, then starts that rest (leaving a
-    screen ends its "Go: B" rest, so the new rest must start after the move). */
+    screen ends its "No rest. Go", so the new rest must start after the move). */
 export function logSet(
   sessionId: string,
   {
@@ -127,7 +127,7 @@ export function logSet(
   }
   const next = nextSetAfter(s, pagesOf(s), pageIndex, position),
     seconds = next ? restAfterSet(page, logged, next.set) : null,
-    headline = !next ? 'All sets logged' : seconds === null ? 'Go: ' + EX[page[1 - logged.e].ex].n : 'Next set';
+    headline = !next ? 'All sets logged' : seconds === null ? 'No rest. Go' : 'Next set';
   return {
     updated: false,
     next,
