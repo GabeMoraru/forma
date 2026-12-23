@@ -98,7 +98,7 @@ type Solid = Parameters<Parameters<typeof athlete>[1]['mesh']>;
 
 const SAMPLES = 24,
   GLUTES = ZONES.indexOf('glutes');
-const INK = 0x29334d;
+export const SHORTS_COLOR = 0x29334d;
 const isSkin = (color: number) => color === 0x7f86a6 || color === 0x737a99;
 
 /** Radii at t, on a curve through the profile's rings that never overshoots them (monotone cubic). */
@@ -149,7 +149,7 @@ function recordParts() {
       f: cross(r, n),
       length,
       rings: stops.map((t) => [t, across(t), deep(t)]),
-      color: zone < 0 ? color : zone === GLUTES ? INK : 0x7f86a6,
+      color: zone < 0 ? color : zone === GLUTES ? SHORTS_COLOR : 0x7f86a6,
       zone,
       box,
       widths,
@@ -286,7 +286,7 @@ function* buildSteps(): Generator<void, BodyMesh> {
               !other.box &&
               (other.zone < 0
                 ? zone === GLUTES
-                  ? other.color === INK
+                  ? other.color === SHORTS_COLOR
                   : isSkin(other.color)
                 : other.zone !== GLUTES) &&
               len(sub(other.center, part.center)) < other.radius + part.radius,
@@ -347,7 +347,7 @@ function* buildSteps(): Generator<void, BodyMesh> {
           rise,
           t,
           angle,
-          color === cloth || color === INK ? 0.35 : 0,
+          color === cloth || color === SHORTS_COLOR ? 0.35 : 0,
         );
       }
       if (i) band(previous, start, sides);

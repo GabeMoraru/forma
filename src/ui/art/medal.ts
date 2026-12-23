@@ -68,7 +68,7 @@ void main(){
     // the field is brushed round the centre, the raised parts polished
     float grain=fract(sin(floor(length(q)*120.)*12.9898)*43758.5453)-.5;
     n=normalize(n+vec3(normalize(q+1e-4)*grain*.036*(1.-c)*(.4+rough),0.));
-    raised=smoothstep(.55,.95,c)*relief*step(length(q),.74);
+    raised=smoothstep(.55,.95,c)*relief*step(length(q),.65);
     open=.62+.38*smoothstep(0.,.5,c);
   }
   vec3 r=reflect(d,n)*turn,toward=n*turn;
@@ -137,7 +137,7 @@ function drawFace(shape: MedalShape, mark: string, size: number) {
 }
 
 /** a grid's small medals need less relief */
-const faceSize = (pixels: number) => (pixels > 480 ? 384 : 256);
+const faceSize = (pixels: number) => (pixels > 300 ? 384 : 256);
 const press = perSurface(async ({gl, link, begin}: ArtSurface) => {
   const [program] = await Promise.all([
     link(vertexShader, fragmentShader, ['corner']),
@@ -176,8 +176,8 @@ const press = perSurface(async ({gl, link, begin}: ArtSurface) => {
   return {
     /** draws the relief ahead of the first frame, which would otherwise drop */
     prepare: (look: MedalLook, pixels: number) => faceOf(look, faceSize(pixels)),
-    draw(look: MedalLook, pose: MedalPose, pixels: number) {
-      begin(pixels, pixels);
+    draw(look: MedalLook, pose: MedalPose, pixels: number, scale: number) {
+      begin(Math.round(pixels * scale), Math.round(pixels * scale));
       gl.disable(gl.DEPTH_TEST);
       gl.useProgram(program);
       gl.bindBuffer(gl.ARRAY_BUFFER, corners);
@@ -315,17 +315,16 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
   }
 
   // the press of the context now in use: a restored context has a new one
-  let print: ((pose: MedalPose) => void) | undefined;
+  let print: ((pose: MedalPose, scale?: number) => void) | undefined;
   async function connect() {
     const surface = artSurface(),
       pressing = surface && (await press(surface));
     if (!surface || !pressing) return;
-    const drawnPixels = Math.round(pixels * (mode === 'still' ? STILL_SCALE : MOVING_SCALE));
-    if (mode !== 'still') pressing.prepare(look, drawnPixels);
-    print = (pose) => {
+    if (mode !== 'still') pressing.prepare(look, pixels);
+    print = (pose, scale = STILL_SCALE) => {
       // a lost context keeps the last picture until it is back
       if (surface.gl.isContextLost()) return;
-      pressing.draw(look, look.earned ? pose : {...pose, relief: 0}, drawnPixels);
+      pressing.draw(look, look.earned ? pose : {...pose, relief: 0}, pixels, scale);
       ctx.clearRect(0, 0, pixels, pixels);
       surface.copyTo(ctx);
     };
@@ -352,7 +351,7 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
       }
       return;
     }
-    run((pose) => print?.(pose));
+    run((pose, scale) => print?.(pose, scale));
   }
   function stampSvg() {
     const timer = setTimeout(() => {
@@ -390,7 +389,7 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
     else wave.remove();
   }
   /** the large medal: struck if asked, then turned by the finger, springing back to rest */
-  function run(draw: (pose: MedalPose) => void) {
+  function run(draw: (pose: MedalPose, scale?: number) => void) {
     let pose = REST,
       strikeMs = mode === 'strike' && !reducedMotion.matches ? -delay : Infinity,
       hit = false,
@@ -416,7 +415,8 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
           }
         } else if (!drag) spring(elapsed);
         if (strikeMs >= 0) {
-          draw(pose);
+          // the last frame is drawn as fine as a still
+          draw(pose, strikeMs < STRUCK_MS || drag || moving() ? MOVING_SCALE : STILL_SCALE);
           show();
         }
       }

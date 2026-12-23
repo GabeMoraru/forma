@@ -34,7 +34,8 @@
   justify-content: start;
   gap: 1px;
   min-height: 48px;
-  padding: 6px 10px 8px;
+  --side: 10px;
+  padding: 6px var(--side) 8px;
   text-align: left;
   border-radius: 12px;
   background: var(--surface-deep);
@@ -51,9 +52,9 @@
   background: #322950;
 }
 /* how lit the muscle is, in the figure's orange */
-.bodyMuscles i:not(.pill) {
+.bodyMuscles i {
   position: absolute;
-  inset: auto 10px 4px;
+  inset: auto var(--side) 4px;
   height: 2px;
   border-radius: 1px;
   background: linear-gradient(90deg, #a8332a, #ff6749);
@@ -62,12 +63,12 @@
   transition: transform var(--dur-base) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bodyMuscles i:not(.pill) {
+  .bodyMuscles i {
     transition: none;
   }
 }
 @media (max-width: 340px) {
   .bodyMuscles button {
-    padding-inline: 7px;
+    --side: 7px;
   }
 }

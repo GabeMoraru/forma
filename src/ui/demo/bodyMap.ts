@@ -4,7 +4,7 @@
 import type {MuscleGroup} from '../../model/types.ts';
 import {animate, reducedMotion, REDUCED_FADE_MS, screenOrSheetMoving} from '../../lib/motion.ts';
 import {artSurface, holdArtSurface, perSurface, stillFrame, type ArtSurface} from '../art/surface.ts';
-import {bodyMesh, standingAthlete, STRIDE, ZONES, type Zone} from './bodyMesh.ts';
+import {bodyMesh, SHORTS_COLOR, standingAthlete, STRIDE, ZONES, type Zone} from './bodyMesh.ts';
 import {formStudio, type Vec3} from './studio.ts';
 const {X, Y, Z, arc, cross, dot, renderer, athlete} = formStudio;
 
@@ -271,10 +271,10 @@ const figureOnGpu = perSurface(async ({gl, link, begin}: ArtSurface) => {
 
 /* ---------- one picture ---------- */
 /** the software renderer's color for a muscle lit to `heat` */
-function emberColor(heat: number) {
+function emberColor(heat: number, unlit = 0x7f86a6) {
   const warmth = heat ** 0.8,
     channel = (shift: number) => {
-      const cold = (0x7f86a6 >> shift) & 255,
+      const cold = (unlit >> shift) & 255,
         hot = (0xff6749 >> shift) & 255;
       return Math.round(cold + (hot - cold) * warmth) << shift;
     };
@@ -349,7 +349,9 @@ const paintInSoftware: PaintFigure = (canvas, angle, light) => {
   );
   athlete(
     standingAthlete(
-      Object.fromEntries(ZONES.map((zone, i) => [zone, emberColor(light[3 * i] * Math.min(1, light[3 * i + 1]))])),
+      Object.fromEntries(
+        ZONES.map((zone, i) => [zone, emberColor(light[3 * i], zone === 'glutes' ? SHORTS_COLOR : undefined)]),
+      ),
     ),
     draw,
   );
@@ -406,7 +408,7 @@ const FLIGHT_MS = 620,
   REACH = 14;
 const easeOut = (t: number) => 1 - (1 - t) ** 4,
   // gathers pace, then settles long: a turntable, not a spin
-  easeTurn = (t: number) => 1 - (1 - t ** 1.9) ** 3;
+  easeTurn = (t: number) => 1 - (1 - t ** 1.6) ** 3;
 const onBackAt = (yaw: number) => yaw > 90,
   onBack = (muscle: MuscleGroup) => onBackAt(BEST_YAW[muscle]);
 interface Track {
@@ -561,12 +563,12 @@ export function mountBodyMap(canvas: HTMLCanvasElement, options: BodyMapOptions)
           IGNITE_MS,
           (t) => {
             for (const zone of zonesOf(muscle)) {
-              light[3 * zone + 1] = t;
+              light[3 * zone + 1] = 1 - (1 - t) ** 1.7;
               // it flares as it catches, then settles to its own heat
               light[3 * zone] = target[3 * zone] * (1 + 0.5 * Math.sin(Math.PI * t) * (1 - t));
             }
           },
-          40 + i * gap,
+          i * gap,
         );
     } else {
       if (!still()) angle = [rest - OPENING_TURN, REST_PITCH];
@@ -667,6 +669,8 @@ export function mountBodyMap(canvas: HTMLCanvasElement, options: BodyMapOptions)
         picked = next.picked;
         showPicked(picked);
         if (picked) flyToMuscle(picked);
+        // no flight: the new view fades in
+        if (reducedMotion.matches) canvas.animate([{opacity: 0.3}, {opacity: 1}], REDUCED_FADE_MS);
       }
     },
     destroy() {

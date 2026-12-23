@@ -8,7 +8,6 @@
   import {MUSC} from '../../model/catalog.ts';
   import type {MuscleGroup} from '../../model/types.ts';
   import {mountBodyMap, type BodyMapView, type MuscleHeat} from '../demo/bodyMap.ts';
-  import {pill} from '../motion.ts';
 
   let {
     heat,
@@ -46,7 +45,7 @@
   <canvas aria-hidden="true" {@attach map}></canvas>
   {#if shown}
     {@render details?.(shown)}
-    <div class="bodyMuscles" role="group" aria-label="Muscles" use:pill>
+    <div class="bodyMuscles" role="group" aria-label="Muscles">
       {#each muscles as muscle (muscle)}
         <button data-muscle={muscle} aria-pressed={muscle === shown} onclick={() => (picked = muscle)}>
           <span>{MUSC[muscle]}</span>
