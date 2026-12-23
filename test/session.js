@@ -28,7 +28,7 @@ import open, {launch} from './support/app.js';
     await tap('#skipT');
     assert.match(await text('#heroNote'), /moved to \w{3} \d+/, 'the note names the new day');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), 1);
-    await tap('#undoSkip');
+    await tap('#undoChange');
     // and folds away
     await p.locator('#heroNote').waitFor({state: 'detached'});
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
@@ -313,7 +313,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
     assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
     assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
-    await tapQ('#undoSkip');
+    await tapQ('#undoChange');
     await q.waitForTimeout(300);
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
     assert.match(await q.locator('#start').innerText(), /Resume session/);

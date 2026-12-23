@@ -162,8 +162,13 @@ export type Versions = Record<string, Record<string, Partial<Record<TemplateId, 
 export interface Config {
   skip: Record<DateKey, 1>;
   on: Record<DateKey, 1>;
-  /** today's location override, per date */
+  /** location override, per date */
   gym: Record<DateKey, string>;
+  /** time off, first and last day: no workouts and no weekly target. Past ones stay: they explain past weeks */
+  breaks?: {from: DateKey; to: DateKey}[];
+  /** the next planned workout as last seen, and how many were finished then (n): once its date has passed with no
+      workout finished since, it was missed */
+  due?: {date: DateKey; tpl: TemplateId; n: number};
   keep: Record<string, 'keep' | 'drop'>;
   /** station ("<exercise>@<gym>") -> weight step */
   steps: Record<string, number>;
@@ -206,6 +211,9 @@ export interface Config {
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;
 }
+
+/** what the user marked on dates: skipped days, extra days, time off. The planner can also run on marks not saved yet */
+export type PlanMarks = Pick<Config, 'skip' | 'on' | 'breaks'>;
 
 /** a friend request this account sent and that may still wait (requests can't be listed by their sender) */
 export interface SentRequest {

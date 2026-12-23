@@ -76,25 +76,38 @@ export function arrive(
   return animate(element, frames, options);
 }
 
+type GlideOptions = number | KeyframeAnimationOptions;
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
  * lands, instead of jumping there (FLIP). Without movement under reduced motion.
  */
-export function glide(
-  elements: Iterable<Element>,
-  change: () => void,
-  options: number | KeyframeAnimationOptions = 360,
-) {
-  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = 360) {
+  const slide = glideFromHere(elements);
   change();
+  slide(options);
+}
+/** glide() for a change made elsewhere (a screen redrawing): call the returned slide once it is drawn. `options` can
+    depend on the element (a delay each); returns the elements that moved. */
+export function glideFromHere(elements: Iterable<Element>) {
+  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+  return (options: GlideOptions | ((element: Element) => GlideOptions)) => slideFrom(before, options);
+}
+function slideFrom(before: Map<Element, DOMRect>, options: GlideOptions | ((element: Element) => GlideOptions)) {
+  const moved: Element[] = [];
   for (const [element, from] of before) {
     if (!element.isConnected) continue;
     const to = element.getBoundingClientRect(),
       dx = from.left - to.left,
       dy = from.top - to.top;
-    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
-      animate(element, [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], options);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    moved.push(element);
+    animate(
+      element,
+      [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}],
+      typeof options === 'function' ? options(element) : options,
+    );
   }
+  return moved;
 }
 
 let running: ViewTransition | undefined;

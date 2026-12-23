@@ -644,7 +644,7 @@ form .checks label {
   place-items: center;
   border-radius: 6px;
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px #777389;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .checks input:checked {
   background: var(--violet);

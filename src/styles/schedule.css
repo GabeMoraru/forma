@@ -23,7 +23,7 @@
 }
 .timeline .dead .dot {
   background: var(--surface);
-  border: 2px dashed var(--line);
+  border: 1.5px solid var(--line-strong);
 }
 /* Training plan: a rail of blocks and off weeks; the current block shows how far through it is */
 .timeline {
@@ -119,20 +119,17 @@
   flex: 1 1 0;
   min-width: 0;
 }
-.wkBody .choices {
-  flex-grow: 1.15;
-}
 /* with several gyms, Lift/No lift keeps one column width whether or not the day has a gym picker */
 .surface:has(select) .wkBody {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
 }
 .wk select {
   transition:
     opacity var(--dur-base) var(--ease-out),
     transform var(--dur-base) var(--ease-out);
   text-overflow: ellipsis;
-  padding-inline: 10px;
+  padding-inline: 10px 24px;
   font-size: 0.875rem;
 }
 .wk select.away {
@@ -174,9 +171,6 @@
   color: #ece9ff;
   background: #37374b;
 }
-.cal .cd:disabled:not(.done, .now) {
-  opacity: 0.66;
-}
 .calNav {
   display: flex;
   gap: 6px;
@@ -196,129 +190,208 @@
   color: var(--muted);
   padding-bottom: 4px;
 }
+/* a day: its number. What it holds lies behind it: a workout (.dayWorkout) or a band of days off (.dayBand) */
 .cd {
+  z-index: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
   border-radius: 12px;
-  border: 0;
-  background: var(--raised);
-  color: var(--text);
-  display: flex;
+  color: var(--muted);
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 1px;
-  padding: 0;
-  font: inherit;
-  transition:
-    background 0.25s var(--curve),
-    transform 0.2s var(--curve);
+  padding-top: 16%;
 }
 .cd b {
   font-size: 0.9375rem;
   font-weight: 600;
-}
-.cd small {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  color: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  min-height: 12px;
+  line-height: 1.2;
 }
 .cd:active:not(:disabled) {
   transform: scale(0.92);
+  background: #ffffff0d;
 }
-.cd.lift {
-  background: var(--violet-soft);
-  color: var(--violet);
+.cd:disabled {
+  opacity: 0.55;
+}
+.cd.workout {
+  color: var(--text);
 }
 .cd.done {
-  background: var(--mint);
-  color: #0d2a22;
+  color: var(--mint);
 }
-/* Usual week No lift days ahead look like a No lift date, so a weekday's mode shows on the calendar */
-.cd.off,
-.cd.rest:not(:disabled) {
-  background: #532f3f;
-  color: #ffc6ce;
-}
-.cd.dead {
-  background: transparent;
+.cd.skipped svg {
   color: var(--muted);
-  position: relative;
-  overflow: visible;
 }
-.cd.dead::after {
-  content: '';
-  position: absolute;
-  left: -3px;
-  right: -3px;
-  top: 42%;
-  height: 2px;
-  background: var(--muted);
-  opacity: 0.7;
-}
-.cd.free:not(:disabled) small {
-  color: var(--muted);
+.cd.missed {
+  outline: 1.5px dashed var(--line-strong);
+  outline-offset: -1.5px;
 }
 .cd.now {
   box-shadow: inset 0 0 0 2px var(--violet);
 }
-.cd:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.cd.done:disabled,
 .cd.now:disabled {
   opacity: 1;
 }
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin: 12px 0 0;
+/* a gym other than that weekday's */
+.otherGym {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  color: var(--violet);
+  line-height: 0;
 }
-.legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.dayWorkout,
+.dayBand {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: 17%;
+  border-radius: 12px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
   white-space: nowrap;
 }
-@media (max-width: 400px) {
-  .legend {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    justify-content: start;
-    column-gap: 14px;
-  }
+.dayWorkout {
+  /* violet-soft on the card, solid: one sliding over another covers it */
+  background: #322f43;
+  color: var(--violet);
+}
+.dayWorkout[data-kind='done'] {
+  background: #273539;
+  color: var(--mint);
+}
+.dayBand {
+  /* percentages follow the band's own width: this is a day's 17% */
+  padding-bottom: 7px;
+  background: #ffffff0a;
+  color: var(--muted);
+  font-weight: 600;
+}
+.calFoot {
+  margin-top: 8px;
 }
 .calHint {
-  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 4px;
   font-size: var(--t-label);
   color: var(--muted);
 }
-.legend .k {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+.calHint .text {
+  font-size: var(--t-label);
+}
+/* what the last change to the plan did, with Undo */
+.planChange {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--text);
+}
+.calFoot .planChange.note {
+  margin: 0;
+  padding: 2px 4px;
+}
+/* a day's sheet: what can change there, then the workout */
+.dayActions {
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.dayActions .row {
+  min-height: 60px;
+}
+/* the days to move to open between two rows: the lines belong to the rows, not to what is next to them */
+.dayActions > * + * {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.dayActions .row:before {
+  content: none;
+}
+#moveDay > svg:last-child {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+#moveDay[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+.dayChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  padding: 2px 0 14px;
+}
+.dayChoices button {
   background: var(--raised);
+  border-radius: 14px;
+  font-size: 0.9375rem;
 }
-.legend .k.lift {
-  background: var(--violet);
+.dayChoices .note {
+  grid-column: 1/-1;
+  margin: 0;
 }
-.legend .k.done {
-  background: var(--mint);
+.skipWarning {
+  display: block;
+  font-style: normal;
+  color: var(--warn);
 }
-.legend .k.off {
-  background: #bc7383;
+.dateFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 4px;
 }
-.legend .k.dead {
-  background: linear-gradient(var(--muted), var(--muted)) center/100% 2px no-repeat;
+.dateFields input {
+  appearance: none;
+  min-width: 0;
+}
+/* a finished workout: each exercise with its sets */
+.setKey {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: var(--t-micro, 0.75rem);
+  color: var(--muted);
+}
+.workoutLog .row {
+  align-items: flex-start;
+}
+.loggedSets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.loggedSets.perSide {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+}
+.loggedSets li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.loggedSets small,
+.loggedSets i {
+  display: inline;
+  margin: 0;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
 }
 .calendarLayout {
   display: grid;
@@ -350,25 +423,29 @@
     gap: 4px;
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .cd {
-    width: 100%;
+  .cd,
+  .dayWorkout,
+  .dayBand {
     border-radius: 9px;
-  }
-  .cd small {
-    letter-spacing: 0;
   }
 }
 @media (max-width: 370px) {
-  /* seven days across a 320 px screen: thinner frame and gaps, so a day and its "No lift" fit */
+  /* seven days across a 320 px screen: thinner frame and gaps, so "Upper" fits its day, clear of the number */
+  .cd {
+    padding-top: 8%;
+  }
+  .dayWorkout {
+    padding-bottom: 9%;
+  }
+  .dayBand {
+    padding-bottom: 3px;
+  }
   .cal .surface {
     padding: 6px;
   }
   .calGrid,
   .calHead {
     gap: 3px;
-  }
-  .cd small {
-    font-size: 0.6875rem;
   }
   .wk.row {
     gap: 6px;
@@ -377,23 +454,16 @@
   .surface .row.wk:before {
     left: 8px;
   }
-  /* "No lift" fills a 320 px day: today's ring goes outside it */
-  .cd.now {
-    box-shadow: 0 0 0 2px var(--violet);
-  }
   .wkDay {
     width: 2.1rem;
     font-size: 0.875rem;
-  }
-  .cd small svg {
-    display: none;
   }
 }
 /* the month name slides with the grid (Calendar.svelte shift) */
 #calTitle {
   display: inline-block;
 }
-/* Schedule, in Safari: the Add to Home Screen guide again */
+/* Gym setup: the Home Screen guide again */
 .homeScreenOffer {
   margin-top: 26px;
 }
