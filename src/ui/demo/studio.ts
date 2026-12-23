@@ -1,4 +1,4 @@
-import {FINISH, studioGPU, type ShadedPoint, type StudioSurface} from './gpu.ts';
+import {FINISH, HEAT_RANGE, studioGPU, type ShadedPoint, type StudioSurface} from './gpu.ts';
 /** A point or direction in studio space (cm): +x lateral, +y up, +z forward. */
 export type Vec3 = [number, number, number];
 /** Projects a point (or, with direction=true, a direction) to screen x, y and depth. */
@@ -41,6 +41,8 @@ export interface AthleteModel {
   muscle: string;
   effort: number;
   delt?: string | null;
+  /** body map: how lit each zone is, 0-1 (replaces muscle/delt/effort) */
+  lit?: Readonly<Record<string, number>>;
 }
 /* Offline 3D studio. Coordinates in cm, with +x lateral, +y up and +z forward.
    The exercise presets and movement guides live in form.js. */
@@ -119,7 +121,8 @@ export const formStudio = (() => {
     let project!: Projection,
       zoom!: number,
       hotColor!: number,
-      effort = 0;
+      effort = 0,
+      heatByLitColor: ReadonlyMap<number, number> | undefined;
     let gpu: StudioSurface | null | false = false,
       img!: ImageData,
       data!: Uint8ClampedArray,
@@ -286,8 +289,15 @@ export const formStudio = (() => {
         return;
       const metal = color === steel || color === frame,
         matte = color === cloth || color === pad || color === rubber,
-        hot = color === hotColor || color === secondHot,
-        finish = metal ? FINISH.metal : hot ? FINISH.hot : matte ? FINISH.matte : FINISH.clay;
+        heat = heatByLitColor?.get(color),
+        hot = color === hotColor || color === secondHot || heat !== undefined,
+        finish = metal
+          ? FINISH.metal
+          : hot
+            ? FINISH.hot + (heat ?? 0) * HEAT_RANGE
+            : matte
+              ? FINISH.matte
+              : FINISH.clay;
       const N = project(n, true),
         R = project(r, true),
         F = project(f, true),
@@ -406,7 +416,8 @@ export const formStudio = (() => {
       }
       ctx.putImageData(img, 0, 0);
     }
-    function clear(projection: Projection, scale: number, u: number) {
+    function clear(projection: Projection, scale: number, u: number, heatByColor?: ReadonlyMap<number, number>) {
+      heatByLitColor = heatByColor;
       hotColor = accent(u);
       effort = u;
       project = projection;
@@ -428,15 +439,31 @@ export const formStudio = (() => {
   // Matte study model. The same local coordinate frames drive the full
   // figure and the macro camera. Dimensions are radii in centimetres.
   const accent = (u: number) => 0xff794e - Math.round(32 * u) * 256;
+  /** The body map's color for a muscle lit to `heat` (0-1): clay warming to the target orange. The renderer looks it up
+      in the map given to clear(), color to heat. */
+  function litColor(heat: number) {
+    const cold = 0x7d6275,
+      hot = 0xff6440,
+      warmth = heat ** 0.8;
+    const channel = (shift: number) => {
+      const from = (cold >> shift) & 255,
+        to = (hot >> shift) & 255;
+      return Math.round(from + (to - from) * warmth) << shift;
+    };
+    return channel(16) | channel(8) | channel(0);
+  }
   function athlete(m: AthleteModel, g: Renderer, grip = false) {
     const {loft, oval, tube} = g,
-      {H, B, C, U, F, N, D, face, limbs, muscle, effort, delt} = m;
-    const clay = 0xdce4ee,
-      skin = 0xced9e6,
+      {H, B, C, U, F, N, D, face, limbs, muscle, effort, delt, lit} = m;
+    // the body map's figure stands in the dark, so the trained muscles are what glows
+    const clay = lit ? 0x7f86a6 : 0xdce4ee,
+      skin = lit ? 0x737a99 : 0xced9e6,
       ink = 0x29334d,
       hot = accent(effort);
     const sphere = (p: Vec3, r: number, c: number) => oval(at(p, Y, -r), at(p, Y, r), r, c);
-    const target = (zone: string, base = clay) => (muscle === zone ? hot : base);
+    const target = (zone: string, base = clay) =>
+      lit ? (lit[zone] ? litColor(lit[zone]) : base) : muscle === zone ? hot : base;
+    const standsOut = (zone: string) => (lit ? !!lit[zone] : muscle === zone);
     for (const {s, S, E, W, G, th, off} of limbs) {
       if (grip && s !== m.s) continue;
       const paint = (zone: string, base = clay) => (off ? base : target(zone, base));
@@ -483,8 +510,15 @@ export const formStudio = (() => {
           ['rear', mul(F, -1)],
           ['side', lateral],
         ] as const) {
-          if (off || delt !== part) continue;
-          oval(at(at(shoulder, U, 3), v, 4.3), at(cap, v, 3), 6.45, hot, 5.9, part === 'side' ? F : X);
+          if (off || (lit ? !lit['delt-' + part] : delt !== part)) continue;
+          oval(
+            at(at(shoulder, U, 3), v, 4.3),
+            at(cap, v, 3),
+            6.45,
+            lit ? litColor(lit['delt-' + part]) : hot,
+            5.9,
+            part === 'side' ? F : X,
+          );
         }
       }
       loft(
@@ -581,7 +615,7 @@ export const formStudio = (() => {
         at(S, F, 4.5),
         5.4,
         delt === 'front' && muscle === 'chestU' ? secondHot : zone('chestU'),
-        muscle === 'chestU' ? 6 : 3.7,
+        standsOut('chestU') ? 6 : 3.7,
         U,
       );
       oval(p(5, 1, -5), p(15, 28, -4), 7, zone('lats', skin), 6.5);
@@ -590,7 +624,7 @@ export const formStudio = (() => {
       oval(p(1, 6, -8), p(5, 35, -5), 4.7, zone('traps', skin), 4);
       for (let i = 0; i < 3; i++) {
         const y = i * 6 - 4;
-        const z = (muscle === 'abs' ? 7.7 : 6.7) + i * 0.5;
+        const z = (standsOut('abs') ? 7.7 : 6.7) + i * 0.5;
         loft(
           p(4.4, y, z),
           p(4.4, y + 6.4, z),
@@ -726,7 +760,16 @@ export const formStudio = (() => {
         ],
         ink,
       );
-      if (muscle === 'glutes')
+      // the map's glutes are always there, slightly smaller, in the shorts' ink until trained
+      if (lit)
+        oval(
+          at(at(at(J, waist, 10), F, -5), side, -0.6),
+          at(leg(0.38, -5.4), side, -0.6),
+          9.2,
+          target('glutes', ink),
+          9.6,
+        );
+      else if (muscle === 'glutes')
         oval(at(at(at(J, waist, 10), F, -7), side, 1.5), at(leg(0.38, -7), side, 1.5), 10.4, paint('glutes'), 9.6);
       sphere(K, 5.9, clay);
       loft(
@@ -749,12 +792,14 @@ export const formStudio = (() => {
         foot(-6, 1),
         foot(19, 4),
         [
-          [0, 3.6, 4],
+          [0, 0.001, 0.001],
+          [0.01, 3.6, 4],
           [0.15, 5, 7],
           [0.38, 5, 6],
           [0.75, 5.7, 4],
           [0.94, 5, 3],
-          [1, 3, 2],
+          [0.99, 3, 2],
+          [1, 0.001, 0.001],
         ],
         ink,
       );
@@ -794,5 +839,6 @@ export const formStudio = (() => {
     seam,
     renderer,
     athlete,
+    litColor,
   };
 })();
