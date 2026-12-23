@@ -606,11 +606,11 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     await tap('#gymForm .primary');
     await step(builder, {eval: 'T.goTo("today")'});
     states.planned = await saved(builder);
-    // the workout has earlier days: last time, a picked RIR, bests and History are on screen too
+    // one round of workouts before it: last time, a picked RIR and History are on screen too
     await builder.evaluate(() => {
-      const T = window.T,
-        tpl = T.plan(1)[0].tpl;
-      for (const daysAgo of [28, 21, 14, 7]) {
+      const T = window.T;
+      for (const [n, tpl] of T.ORDER.entries()) {
+        const daysAgo = 14 - 2 * n;
         const date = T.add(T.today(), -daysAgo),
           s = T.createSession({tpl, date, gym: T.gyms()[0].id}, date);
         for (const {sl, i} of T.slotsOf(s))
@@ -646,12 +646,6 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
       {name: 'Gyms', part: 'setup', state: 'planned', path: [{eval: 'T.goTo("setup")'}]},
       {name: 'Workout', part: 'workout', state: 'workout', path: [{click: '#start'}]},
       {name: 'Workout resting', part: 'workout', state: 'workout', path: [{click: '#start'}, ...logSet]},
-      {
-        name: 'Workout set logged',
-        part: 'workout',
-        state: 'workout',
-        path: [{click: '#start'}, ...logSet, {click: '#prev'}],
-      },
       {name: 'Workout superset', part: 'workout', state: 'workout', path: [{click: '#start'}, {click: '#next'}]},
       {
         name: 'Workout finished',

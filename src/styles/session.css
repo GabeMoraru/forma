@@ -744,6 +744,8 @@
     max-height: calc(var(--screen) - env(safe-area-inset-top));
     overflow-y: auto;
     scroll-padding-block: 12px;
+    /* as on iOS, which has none: a header that changes height moves what is below it, and that glides (Session.svelte) */
+    overflow-anchor: none;
   }
 }
 #rir [aria-pressed='true'],

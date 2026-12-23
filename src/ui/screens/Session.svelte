@@ -156,10 +156,18 @@
   // swipe between screens: the card follows the finger, rubber-bands at the ends
   let swipe: {x: number; y: number; time: number; axis: 'x' | 'y' | null; dx: number} | null = null;
 
-  const BELOW_HEADER = '#exercise .logger,#exercise .exRef,#exercise .nextBar';
+  // a change on the open screen, drawn at once. The workout stays scrolled where it was: laid out half changed, the page
+  // can be too short for that for a moment
+  function changeInPlace(change: () => void) {
+    const main = document.querySelector('main'),
+      scrolledTo = main?.scrollTop ?? 0;
+    flushSync(change);
+    main?.scrollTo({top: scrolledTo, behavior: 'instant'});
+  }
+  const BELOW_HEADER = '#exercise .logger,#log,#exercise .exRef,#exercise .nextBar';
   // to screen n (and its set j): the card turns toward it; on the same screen, the set's fields rise in, and the
   // header with them when the set belongs to the superset's other exercise
-  function move(n: number, j?: number, fromExercise = order[position]?.e) {
+  function move(n: number, j?: number, fromExercise = order[position]?.e, alsoChange?: () => void) {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
       swap = !dir && j != null && order[j]?.e !== fromExercise;
@@ -168,14 +176,15 @@
     const show = () => {
       ui.session.page = n;
       ui.session.set = j;
+      alsoChange?.();
     };
-    // on the same screen the header can get taller or shorter (the superset's other half, a warm-up line done with):
-    // what that moves slides to its new place
+    // on the same screen the header can get taller or shorter (the superset's other half, a warm-up line done with) and
+    // a rest bar opens (`alsoChange`): what that moves slides to its new place
     if (dir) show();
     else
       glide(
         document.querySelectorAll(swap ? BELOW_HEADER : BELOW_HEADER + ',#exHead h1,#exHead .meta,#exHead .exThumb'),
-        () => flushSync(show),
+        () => changeInPlace(show),
       );
     // on a phone the workout scrolls inside main, not the window
     if (dir) document.querySelector('main')?.scrollTo(0, 0);
@@ -254,17 +263,16 @@
     const tappedAt = document.getElementById('log')!.getBoundingClientRect();
     const outcome = logSet(s.id, {slotIndex: i, setIndex: k, ...entry});
     const best = outcome.updated ? null : personalBest(s, i, k);
-    if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
+    const {next, rest: nextRest} = outcome;
+    if (nextRest && next && next.page !== pageIndex) {
+      // the rest starts after the move, which ends the rest of the screen it leaves
+      move(next.page, next.position, at.ei);
+      glide(document.querySelectorAll('#log,#exercise .exRef,#exercise .nextBar'), () =>
+        flushSync(() => startRest(nextRest)),
+      );
+    } else if (nextRest) move(pageIndex, next?.position ?? at.pos, at.ei, () => startRest(nextRest));
     // what was logged shows where it went: the set's check draws, a spark flies to its pill, the rest bar opens
     // under Log set ("All sets logged" after the last one); an update pops the numbers just saved
-    const {rest: nextRest} = outcome;
-    if (nextRest)
-      glide(
-        document.querySelectorAll('#log,#exercise .exRef,#exercise .nextBar'),
-        () => flushSync(() => startRest(nextRest)),
-        // on top of the glide and entrance `move` just started
-        {duration: 260, composite: 'add'},
-      );
     tick().then(() => {
       // the set's check draws itself (again, for an update)
       const drawCheck = () =>
@@ -574,7 +582,7 @@
                   <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
                 </span>{e.m ? ' · ' + e.m : ''}
               </span>
-              {#if warmup}<span class="warmup">{warmup}</span>{/if}
+              {#if warmup}<span class="warmup" in:fade={{duration: 150}}>{warmup}</span>{/if}
             </div>
           </div>
         </div>

@@ -78,7 +78,8 @@ export function arrive(
 
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
- * lands, instead of jumping there (FLIP). Without movement under reduced motion.
+ * lands, instead of jumping there (FLIP); one inside another slides by what is left. Without movement under reduced
+ * motion.
  */
 export function glide(
   elements: Iterable<Element>,
@@ -87,13 +88,20 @@ export function glide(
 ) {
   const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
   change();
+  const moved = new Map<Element, {dx: number; dy: number}>();
   for (const [element, from] of before) {
     if (!element.isConnected) continue;
-    const to = element.getBoundingClientRect(),
-      dx = from.left - to.left,
-      dy = from.top - to.top;
-    if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
-      animate(element, [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], options);
+    const to = element.getBoundingClientRect();
+    moved.set(element, {dx: from.left - to.left, dy: from.top - to.top});
+  }
+  for (const [element, {dx, dy}] of moved) {
+    let around = element.parentElement;
+    while (around && !moved.has(around)) around = around.parentElement;
+    const carried = around && moved.get(around),
+      x = dx - (carried?.dx ?? 0),
+      y = dy - (carried?.dy ?? 0);
+    if (Math.abs(x) >= 1 || Math.abs(y) >= 1)
+      animate(element, [{transform: `translate(${x}px,${y}px)`}, {transform: 'none'}], options);
   }
 }
 
