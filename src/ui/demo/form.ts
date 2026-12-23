@@ -1199,7 +1199,9 @@ export function mountDemo(el: HTMLElement): () => void {
     const width = pixelWidth(entry.contentRect.width, entry.devicePixelContentBoxSize?.[0]?.inlineSize);
     if (canvas.width !== width) {
       scene = resize(width);
-      redraw();
+      // at once: a resized canvas is blank until drawn
+      dirty = true;
+      paint();
     }
   });
   try {
@@ -1491,14 +1493,16 @@ let previewObserver: IntersectionObserver | undefined;
 const drawn = new Set<HTMLCanvasElement>(),
   moving = new Set<HTMLCanvasElement>(),
   MOVING_THUMBS = 3;
-// list thumbnails rest a while after the last touch or scroll, like the hero dumbbell, sparing the battery
-const THUMBS_MOVE_MS = 15000;
-let thumbsMoveUntil = 0;
-function wakeThumbs() {
-  thumbsMoveUntil = performance.now() + THUMBS_MOVE_MS;
+// previews rest a while after the last touch or scroll, like the hero dumbbell, sparing the battery: list thumbnails
+// soon, a live one (the workout's own, on screen for an hour) after a set's worth of reps
+const THUMBS_MOVE_MS = 15_000,
+  LIVE_PREVIEW_MOVES_MS = 60_000;
+let previewsWokenAt = 0;
+function wakePreviews() {
+  previewsWokenAt = performance.now();
   runPreviews();
 }
-for (const type of ['pointerdown', 'scroll']) addEventListener(type, wakeThumbs, {capture: true, passive: true});
+for (const type of ['pointerdown', 'scroll']) addEventListener(type, wakePreviews, {capture: true, passive: true});
 let previewFrame = 0,
   previewWait = 0,
   rankedAt = 0;
@@ -1550,8 +1554,9 @@ function previewTick(now: number) {
       settling ||
       canvas.closest('button')?.hasAttribute('data-paused') ||
       (panel && panel.open !== panel.contains(canvas)) ||
-      !(state.live || (moving.has(canvas) && now < thumbsMoveUntil));
-    // live previews at 30 fps (they can run for a whole workout), list thumbnails at 15 fps
+      now - previewsWokenAt > (state.live ? LIVE_PREVIEW_MOVES_MS : THUMBS_MOVE_MS) ||
+      !(state.live || moving.has(canvas));
+    // live previews at 30 fps, list thumbnails at 15 fps
     const step = state.live ? 30 : 62;
     if (held) state.last = now;
     else {
@@ -1649,7 +1654,7 @@ function startPreview(canvas: HTMLCanvasElement, state: PreviewState) {
     state.shown = 0.7;
     drawn.add(canvas);
     rankedAt = 0;
-    wakeThumbs();
+    wakePreviews();
     return true;
   }
   if (state.live) renderPreview();

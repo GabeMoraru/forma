@@ -532,14 +532,18 @@ export const isLiftDay = (d: DateKey, {on, breaks}: PlanMarks = store.cfg) =>
   !inBreak(d, breaks) && (dayMode(d) === 'pref' || !!on[d]);
 
 /* ---------- sessions ---------- */
-const finished = $derived(
-  [...(store.cfg.legacy ? SEED : []), ...Object.values(store.sess)]
+let lastFinished: Session[] = [];
+const finished = $derived.by(() => {
+  const now = [...(store.cfg.legacy ? SEED : []), ...Object.values(store.sess)]
     .filter((s) => s.done)
     // same-day workouts in the order they finished, so every device agrees
     .sort((a, b) =>
       a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.finished ?? 0) - (b.finished ?? 0) || (a.id < b.id ? -1 : 1),
-    ),
-);
+    );
+  // the same workouts: the same array, so starting or dropping an open one doesn't re-read years of history
+  if (now.length !== lastFinished.length || now.some((s, i) => s !== lastFinished[i])) lastFinished = now;
+  return lastFinished;
+});
 /** finished sessions, oldest first */
 export const doneList = (): Session[] => finished;
 /** a workout is already finished on this date: one a day, the next waits for tomorrow */

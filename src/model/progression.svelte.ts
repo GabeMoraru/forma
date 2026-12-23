@@ -44,10 +44,9 @@ export interface HistoryEntry {
   /** a starting load from before the app */
   base?: 1;
 }
-// every logged station, indexed once per change to the sessions rather than per row or keystroke
-const stationIndex = $derived.by(() => {
+function indexStations(sessions: Session[]) {
   const index = new Map<string, HistoryEntry[]>();
-  for (const s of Object.values(store.sess).sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const s of sessions) {
     const templates = templatesOf(s);
     for (const [k, arr] of Object.entries(s.log || {})) {
       const tpl = templateOfLogKey(k),
@@ -69,7 +68,11 @@ const stationIndex = $derived.by(() => {
     }
   }
   return index;
-});
+}
+// Every logged station, indexed once per change to the sessions rather than per row or keystroke. Finished workouts
+// apart from open ones: logging a set re-reads the open one, not years of history.
+const finishedStations = $derived(indexStations(doneList()));
+const openStations = $derived(indexStations(Object.values(store.sess).filter((s) => !s.done)));
 const baseHistory = (key: string): HistoryEntry[] => {
   const ex = exerciseOfStation(key),
     g = gymOfStation(key);
@@ -81,7 +84,9 @@ const baseHistory = (key: string): HistoryEntry[] => {
 };
 /** a station's history, oldest first, leaving out one session (today's, so it compares with earlier days) */
 export function exHistory(key: string, excludedSessionId?: string): HistoryEntry[] {
-  const logged = (stationIndex.get(key) ?? []).filter((e) => e.sid !== excludedSessionId);
+  const logged = [...(finishedStations.get(key) ?? []), ...(openStations.get(key) ?? [])]
+    .filter((e) => e.sid !== excludedSessionId)
+    .sort((a, b) => a.date.localeCompare(b.date));
   return logged.length ? logged : baseHistory(key);
 }
 /** estimated strength change (percent) over a history, first set each day (like the sparkline); null for fewer than

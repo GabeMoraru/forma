@@ -6,7 +6,7 @@ import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
 import {plural} from '../lib/format.ts';
 import {slotIndexOfLogKey} from './keys.ts';
-import {blockEnd, blocks, slotAt} from './plan.svelte.ts';
+import {blockEnd, blocks, doneOncePerSide} from './plan.svelte.ts';
 import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from './program.ts';
 import {countSets} from './select.svelte.ts';
 import {roundOfSet} from './sets.ts';
@@ -322,7 +322,7 @@ function setsForXp(s: Session) {
   let full = 0,
     skipped = 0;
   for (const [key, entries] of Object.entries(s.log)) {
-    const perSide = !!slotAt(s, slotIndexOfLogKey(key))?.sides,
+    const perSide = doneOncePerSide(s, slotIndexOfLogKey(key)),
       sets = new Map<number, boolean>();
     entries.forEach((x, j) => {
       if (!x) return;
@@ -334,13 +334,15 @@ function setsForXp(s: Session) {
   return {full, skipped};
 }
 
+// each finished workout's sets, read once for the XP and the badges
+const finishedSets = $derived(new Map(doneList().map((s) => [s.id, loggedEntries(s)])));
 // what each finished workout earns on its own (sets, finishing, every set): week inputs (usual week, skips, the date)
 // don't touch it, so changing them only re-runs the cheap part below
 const ownLines = $derived.by(() => {
   const out = new Map<string, PointsLine[]>(),
     firstOfDay = new Set<DateKey>();
   doneList().forEach((s) => {
-    const sets = loggedEntries(s);
+    const sets = finishedSets.get(s.id) ?? [];
     // sessions from before the app (no sets) only count toward their week
     if (!sets.length) return;
     const {full, skipped} = setsForXp(s),
@@ -507,14 +509,14 @@ export const loggedEverySet = (s: Session) => loggedEntries(s).length >= (s.plan
 const badgeFamilies = $derived.by((): BadgeFamily[] => {
   const {workouts, best, streak} = progress,
     done = doneList(),
-    real = done.filter((s) => loggedEntries(s).length),
+    real = done.filter((s) => finishedSets.get(s.id)?.length),
     hitWeeks = weeks().filter((w) => w.result === 'hit'),
     counts: Record<BadgeFamilyId, number> = {
       workouts,
       streak,
       weeks: hitWeeks.length,
       blocks: blocks().filter((b) => done.length > blockEnd(b)).length,
-      rest: real.filter((s) => loggedEntries(s).every((x) => !x.restSkipped)).length,
+      rest: real.filter((s) => finishedSets.get(s.id)?.every((x) => !x.restSkipped)).length,
       company: store.cfg.cheered?.length ?? 0,
       everySet: +hitWeeks.some((w) => done.filter((s) => monday(s.date) === w.monday).every(loggedEverySet)),
       comeback: +[...ledger.values()].some(({lines}) => lines.some((x) => x.label === 'Comeback')),
