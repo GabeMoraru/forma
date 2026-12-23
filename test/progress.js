@@ -233,6 +233,47 @@ const check = (ok, name, info = '') => {
     "history without today's session falls back to BASE",
     JSON.stringify(r),
   );
+  // a set skipped or removed leaves the others in their place: Left follows Left, Right follows Right; a removed set
+  // counts nowhere, and logging it again beats its removal
+  r = await p.evaluate(() => {
+    const st = T.store,
+      s = {id: 'gap', tpl: 'UA', date: '2026-12-18', gym: 'home', blk: 'm4', micro: 9, started: 1},
+      i = T.slotsOf({...s, log: {}, unilateralSetsPerSide: 1}).find((x) => x.ex === 'pushdown').i,
+      key = 'UA:' + i,
+      set = (load) => ({load, reps: 5, rir: 1, ts: 5}),
+      loads = () => [0, 1, 2, 3].map((k) => T.prevEntry('pushdown@home', k)?.load);
+    st.sess.gap = {
+      ...s,
+      unilateralSetsPerSide: 1,
+      ex: {[i]: 'pushdown'},
+      log: {[key]: [set(40), null, set(38), set(55)]},
+    };
+    const gap = st.sess.gap,
+      skipped = loads();
+    Object.assign(gap, {done: true, finished: 9, planned: 1});
+    const before = T.sessionPoints('gap').lines[0].label;
+    T.removeLoggedSet(gap, i, 2, 3);
+    T.removeLoggedSet(gap, i, 3);
+    const out = {
+      skipped,
+      removed: loads(),
+      counted: [T.totalLogged(gap), T.sessionPoints('gap').lines[0].label, before],
+      again: T.setLoggedAt(gap, key, 2, 1),
+      removedAt: gap.removed[key][2],
+    };
+    delete st.sess.gap;
+    return out;
+  });
+  check(
+    JSON.stringify([r.skipped, r.removed]) === '[[40,55,38,55],[40,40,40,40]]',
+    'a skipped or removed set never shifts the ones after it',
+    JSON.stringify(r),
+  );
+  check(
+    JSON.stringify(r.counted) === '[1,"1 set","2 sets"]' && r.removedAt === 5 && r.again === 6,
+    'a removed set counts nowhere; logged again, it is newer than its removal',
+    JSON.stringify(r),
+  );
   // A started block keeps its shape (cfg.blockShapes): a save from before shapes were kept loads with the same blocks,
   // and a saved shape that differs from today's rules (as after a rule change) keeps the block as it started.
   r = await p.evaluate(() => {

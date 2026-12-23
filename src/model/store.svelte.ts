@@ -173,7 +173,7 @@ export type RemoteRewriter = (docId: string, rewrite: (current: unknown) => Rewr
 let remote: RemoteRewriter | null = null;
 /* Documents saved here that the account has not confirmed yet: saved before it connected, on their way, held or
    refused. Kept beside the device copy, so an app closed before sign-in arrives (or offline) still sends them later.
-   The account's copy of a document in this set never replaces the one here. For cfg, only the top-level keys
+   The account's copy of a workout in this set merges into the one here. For cfg, only the top-level keys
    changed here count: the account's other keys still come in (it may be newer, from another device). */
 const UNSENT_KEY = 'wp1q';
 const unsent = new Set<string>();
@@ -220,7 +220,7 @@ function restoreUnsent() {
     // unreadable: nothing waiting
   }
 }
-/** this document has changes the account has not confirmed: its synced copy must not replace this one */
+/** this document has changes the account has not confirmed */
 export const hasUnsent = (docId: string) => unsent.has(docId);
 /** documents saved here and not yet in the account, refused ones too: they exist on this device only */
 export const unsentToAccount = () => unsent.size;

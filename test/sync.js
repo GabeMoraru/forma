@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
+import {mergeSessions} from '../src/model/sessions.ts';
 const cfg = {
   days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: 'home', s: [1, 2, 4, 6].includes(d) ? 'pref' : 'rest'})),
   gyms: GYMS,
@@ -19,14 +20,58 @@ const cfg = {
   setup: {},
   eqv: 2,
 };
+// two copies of a workout: the newest log of each set, one removed later stays removed, one logged again since comes back
+{
+  const set = (load, ts) => ({load, reps: 5, rir: 1, ts}),
+    copy = (fields) => ({id: 's_x', tpl: 'UA', date: '2026-12-17', gym: 'home', blk: 'a1', micro: 1, ...fields}),
+    phone = copy({
+      log: {'UA:0': [set(50, 1), null, set(60, 9)], 'UA:1': [set(20, 3)]},
+      removed: {'UA:0': {1: 5, 2: 6}},
+      ex: {0: 'incline'},
+      done: true,
+      finished: 9,
+      planned: 12,
+    }),
+    laptop = copy({
+      log: {'UA:0': [set(55, 2), set(55, 4), set(55, 4)], 'UA:2': [set(30, 3)]},
+      ex: {2: 'pulldown'},
+    }),
+    merged = mergeSessions(phone, laptop);
+  assert.deepEqual(merged.log, {
+    'UA:0': [set(55, 2), null, set(60, 9)],
+    'UA:1': [set(20, 3)],
+    'UA:2': [set(30, 3)],
+  });
+  assert.deepEqual([merged.done, merged.finished, merged.planned], [true, 9, 12]);
+  assert.deepEqual(merged.ex, {0: 'incline', 2: 'pulldown'});
+  assert.deepEqual(mergeSessions(laptop, phone), merged, 'the same whichever device merges');
+  assert.deepEqual(mergeSessions(merged, laptop), merged, 'and settled');
+  // a gym changed before the first set yields to the copy with sets
+  assert.equal(mergeSessions(copy({gym: 'work', log: {}}), laptop).gym, 'home');
+  console.log('ok   two copies of a workout merge set by set');
+}
 (async () => {
   const b = await launch(),
     p = await b.newPage({viewport: {width: 390, height: 844}});
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-17T09:00:00'));
-  await p.addInitScript(fakeFirebase, {uid: 'u1', docs: {'data/users/u1/cfg': {j: JSON.stringify(cfg)}}});
+  await p.addInitScript(fakeFirebase, {
+    uid: 'u1',
+    docs: {
+      'data/users/u1/cfg': {j: JSON.stringify(cfg)},
+      // valid JSON that is no workout: skipped, or the app would never open
+      'data/users/u1/s_2026-12-01_UA': {j: '{"done":true}'},
+    },
+  });
+  await p.addInitScript(() => localStorage.setItem('wp1r', '{}'));
   await open(p, {settleMs: 400});
+  assert.deepEqual(await p.evaluate(() => [T.ui.booting, T.ui.serverData, Object.keys(T.store.sess)]), [
+    false,
+    true,
+    [],
+  ]);
+  console.log('ok   an unreadable workout or resume record never stops the app opening');
   await p.evaluate(() => T.goTo('week'));
   await p.waitForTimeout(300);
   const pick = async (mode) => {
@@ -67,6 +112,10 @@ const cfg = {
       if (key === 'wp1') throw new DOMException('full', 'QuotaExceededError');
       return setItem.call(this, key, value);
     };
+    window.serverUnreachable = true;
+    T.saveSess('s_echo');
+    const whileOffline = T.saveStatus.dataAtRisk;
+    window.serverUnreachable = false;
     window.refuseWrites = true;
     await T.saveSess('s_echo');
     const whileRefused = T.saveStatus.dataAtRisk;
@@ -74,9 +123,13 @@ const cfg = {
     await T.saveSess('s_echo');
     const onceOnAccount = T.saveStatus.dataAtRisk;
     Storage.prototype.setItem = setItem;
-    return [whileRefused, onceOnAccount];
+    return [whileOffline, whileRefused, onceOnAccount];
   });
-  assert.deepEqual(saveWarnings, ['Unable to save. Keep this screen open.', '']);
+  assert.deepEqual(saveWarnings, [
+    'Storage unavailable. Keep this screen open.',
+    'Unable to save. Keep this screen open.',
+    '',
+  ]);
   console.log('ok   the save warning goes once the account has every change');
 
   // an unlogged workout removed here goes from the account; one another device removed goes from here
@@ -140,6 +193,85 @@ const cfg = {
   );
   assert.deepEqual(errors, []);
   console.log('ok   removed workouts go from the account, and from here when removed elsewhere');
+
+  // the same workout open on two devices: both keep every set, and finishing on one finishes it on the other
+  const accountJson = (id) =>
+    p.evaluate((id) => JSON.parse(JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/' + id].j), id);
+  const shared = await p.evaluate(async () => {
+    T.startSess(T.plan(1)[0]);
+    const s = T.liveSession(),
+      [first, second] = T.slotsOf(s).map((x) => T.logKey(s.tpl, x.i)),
+      theirs = JSON.parse(JSON.stringify(s));
+    T.logSet(s.id, {slotIndex: T.slotsOf(s)[0].i, setIndex: 0, load: 111, reps: 5, rir: 1});
+    await T.sendsSettled();
+    theirs.log = {[second]: [{load: 222, reps: 5, rir: 1, ts: Date.now()}]};
+    window.writeFromAnotherDevice('data/users/u1/' + s.id, {j: JSON.stringify(theirs)});
+    await T.sendsSettled();
+    return {id: s.id, first, second, theirs, here: [s.log[first]?.[0].load, s.log[second]?.[0].load]};
+  });
+  assert.deepEqual(shared.here, [111, 222], 'the open workout takes in the other device’s set');
+  const onAccount = await accountJson(shared.id);
+  assert.deepEqual(
+    [onAccount.log[shared.first][0].load, onAccount.log[shared.second][0].load],
+    [111, 222],
+    'and the account gets back the one it lost',
+  );
+  // a set removed here stays removed when the other device saves its older copy; its finish counts here
+  const finishedElsewhere = await p.evaluate(async ({id, theirs}) => {
+    const s = T.store.sess[id];
+    T.removeLoggedSet(s, T.slotsOf(s)[1].i, 0);
+    await T.saveSess(id);
+    window.writeFromAnotherDevice('data/users/u1/' + id, {
+      j: JSON.stringify({...theirs, done: true, finished: Date.now()}),
+    });
+    await T.sendsSettled();
+    return [s.done, T.isSetLogged(s, T.slotsOf(s)[1].i, 0), T.totalLogged(s)];
+  }, shared);
+  assert.deepEqual(finishedElsewhere, [true, false, 1]);
+  assert.equal((await accountJson(shared.id)).log[shared.second][0], null);
+  await p.waitForFunction(() => T.ui.view === 'today');
+  console.log('ok   a workout open on two devices keeps every set, a removal and a finish');
+
+  // settings changed on two devices while this one is offline: each keeps its own, and sharing turned off elsewhere
+  // stays off, its profile down
+  await p.evaluate(async () => {
+    await T.setSharing(true);
+    await T.sendsSettled();
+    window.serverUnreachable = true;
+    T.store.cfg.steps['incline@home'] = 2.5;
+    // `share` changes here too, not its switch
+    T.store.cfg.share = {...T.store.cfg.share, sent: [{uid: 'u9', handle: 'zed', at: 1}]};
+    await T.saveCfg();
+  });
+  assert.deepEqual(
+    await p.evaluate(() => [T.unsentToAccount(), T.saveStatus.accountRefusingWrites]),
+    [1, false],
+    'no connection is no refusal',
+  );
+  const elsewhere = {...(await accountJson('cfg')), share: {}, m4len: 9};
+  await p.evaluate((settings) => {
+    window.writeFromAnotherDevice('data/users/u1/cfg', {j: JSON.stringify(settings)});
+    window.writeFromAnotherDevice('share/u1', undefined);
+    T.keepPublished({...T.sharedProfile(), xp: 1});
+  }, elsewhere);
+  await p.evaluate(() => {
+    window.serverUnreachable = false;
+    dispatchEvent(new Event('online'));
+  });
+  await p.clock.fastForward(600);
+  await p.waitForFunction(() => !T.unsentToAccount());
+  const settled = await accountJson('cfg');
+  assert.deepEqual([settled.steps['incline@home'], settled.m4len, settled.share.on], [2.5, 9, undefined]);
+  assert.deepEqual(
+    await p.evaluate(() => [
+      T.store.cfg.m4len,
+      T.sharing(),
+      !!JSON.parse(sessionStorage.getItem('fbDocs'))['share/u1'],
+    ]),
+    [9, false, false],
+  );
+  assert.deepEqual(errors, []);
+  console.log('ok   settings changed offline join the account’s, and sharing stays off');
 
   // signs in 3 s late; the device copy is account `owner`'s (T.canShare(): signed in)
   const lateSignIn = async (owner, gymName, docs, timing = {authAfter: 3000}) => {
@@ -238,6 +370,20 @@ const cfg = {
   );
   await stale.close();
   console.log('ok   a settings save before the account’s data comes in waits, then joins it');
+
+  // launched offline with a device copy: after 10 s the account's line says so
+  const cachedOnly = await lateSignIn(
+    'u1',
+    'Device',
+    {'data/users/u1/cfg': {j: JSON.stringify(serverCfg)}},
+    {authAfter: 10, serverAfter: 60000},
+  );
+  await cachedOnly.clock.fastForward(100);
+  await cachedOnly.waitForFunction(() => T.canShare());
+  await cachedOnly.clock.fastForward(11000);
+  assert.equal(await cachedOnly.evaluate(() => T.syncProblemMessage()), 'Working from this device for now');
+  await cachedOnly.close();
+  console.log('ok   an offline launch says it works from this device');
 
   // a new device (no device copy): the logo stays until the account's data comes, never the setup screen
   const fresh = await b.newPage({viewport: {width: 390, height: 844}});

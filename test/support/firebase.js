@@ -9,6 +9,7 @@
 // Like Firestore, a refused write shows in snapshots at once and is rolled back when the server refuses it;
 // window.refuseWrites refuses the account's writes from then on, window.writesHang never sends them (offline),
 // window.serverUnreachable = true: no connection (rewrites fail as unavailable, queued writes never answer),
+// window.writeFromAnotherDevice(path, value) changes the server's copy (undefined: deletes it) past the rules,
 // window.signOutError makes sign-out fail, window.readsFail = code makes document reads fail with that code (e.g.
 // 'unavailable': no connection). Sign-out's cache clear sets sessionStorage fbCacheCleared.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
@@ -44,6 +45,13 @@ export default function fakeFirebase(seed = {}) {
       keep('fbAccounts', accounts);
     }
     return Promise.resolve(become({uid, email}));
+  };
+  window.writeFromAnotherDevice = (path, value) => {
+    if (value === undefined) delete docs[path];
+    else docs[path] = value;
+    keep('fbDocs', docs);
+    if (!window.serverUnreachable)
+      subs.filter(([p]) => p === path.slice(0, path.lastIndexOf('/'))).forEach(([p, next]) => next(snapshot(p)));
   };
   // while the server has not answered (seed.serverAfter), every snapshot, echoes of local writes too, is the cache's
   let offline = false;

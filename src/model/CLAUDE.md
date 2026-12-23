@@ -10,6 +10,8 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 - `keys.ts`: saved id formats (station, log key, visit gym, gym, session, generated block). Build ids with it, never by hand.
 - `select.svelte.ts`: which exercises a workout holds at a gym, and in what order. `progression.svelte.ts`: each station's history, the next target (`prescribe`), comparison with last time (`sessionComparison`).
 - `sets.ts`: the logger's rules: per-side numbering (`setsPerSide`, `sideOfSet`, `roundOfSet`), `readSetEntry`, `nextSetAfter`, `restAfterSet`. `app/session.ts` `logSet` applies them. Test: `superset.js`.
+- `sessions.ts` (pure): `isSession` (a saved document is a workout) and `mergeSessions`, two devices' copies made one: per set the newest `ts` wins, `done`/`finished`/`planned` stick, a gym changed before the first set yields to the copy with sets. Set times come from `setLoggedAt` (always newer than what they replace).
+- Removing a logged set (open or finished workout): `removeLoggedSet` (`sets.ts`), then `saveSess`. It leaves a hole in `log`, as a skipped set does, so every reader of `log` already counts it as not logged; `s.removed["<tpl>:<slot>"][<set index>]` = when, read only by the merge, so the other device's copy can't bring it back (a set logged later than that does). Never splice `log` arrays: the index is the set. Test: `sync.js`, `progress.js`.
 - `how.ts`: form notes, one per exercise (compile error if missing).
 
 ## Change the program
