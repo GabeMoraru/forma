@@ -29,9 +29,14 @@
   --violet-soft: #beaaff26;
   --on-violet: #1c1233;
   --mint: #85efd1;
+  --on-mint: #0d2a22;
   --focus: #dacfff;
   --danger: #ffb4a8;
   --warn: #ffd08c;
+  /* the muscle an exercise trains, nothing else */
+  --muscle: #ff6749;
+  /* a faint lift on any dark surface: pressed rows, quiet fills */
+  --tint: #ffffff0d;
   --scrim: #05050ccc;
   /* elevation */
   --elev-1: inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c;
@@ -44,12 +49,17 @@
   --curve: var(--ease-out);
   --dur-fast: 0.18s;
   --dur-base: 0.32s;
+  /* screens, sheets and entrances */
+  --dur-move: 0.42s;
   --dur-slow: 0.7s;
   /* type */
   --t-display: clamp(1.75rem, 3.4vw, 2.5rem);
   --t-title: 1.1875rem;
   --t-body: 1rem;
+  --t-compact: 0.9375rem;
+  --t-note: 0.875rem;
   --t-label: 0.8125rem;
+  --t-micro: 0.75rem;
   /* layout */
   --pad: clamp(16px, 4vw, 42px);
   --bottom: env(safe-area-inset-bottom, 0px);
@@ -153,7 +163,7 @@ button {
   min-height: 44px;
   font-weight: 600;
   transition:
-    transform 0.19s var(--curve),
+    transform 0.19s var(--ease-out),
     background-color 0.18s,
     color 0.18s,
     box-shadow 0.2s,
@@ -234,7 +244,7 @@ canvas {
 }
 [role='switch']:before {
   content: '';
-  background: #434351;
+  background: var(--line-strong);
   border-radius: 18px;
   width: 50px;
   height: 30px;
@@ -251,7 +261,7 @@ canvas {
   transition: transform var(--dur-base) var(--ease-spring);
 }
 [role='switch'][aria-checked='true']:before {
-  background: #9c83fa;
+  background: var(--violet);
 }
 [role='switch'][aria-checked='true'] i {
   transform: translateX(20px);
@@ -276,7 +286,7 @@ input::placeholder {
 form label {
   display: block;
   font-size: 0.875rem;
-  color: #cbcbd8;
+  color: var(--muted);
   margin-bottom: 12px;
 }
 form input {
@@ -374,7 +384,7 @@ form label[for='gName'] {
       border-color 0.18s,
       box-shadow 0.2s,
       opacity 0.2s,
-      transform 0.19s var(--curve);
+      transform 0.19s var(--ease-out);
   }
   select:active {
     transform: scale(0.98);

@@ -1,5 +1,5 @@
 import {viewTransition} from '../lib/motion.ts';
-import {saveCfg, store} from '../model/store.svelte.ts';
+import {newUserConfig, saveCfg, store} from '../model/store.svelte.ts';
 import {sheet} from './sheet.svelte.ts';
 import {ui, type View} from './ui.svelte.ts';
 
@@ -32,4 +32,9 @@ export function goTo(view: View) {
       if (sheet.open) transition?.skipTransition();
     });
   } else show();
+}
+/** A new user's first step: the gym. Unsaved until they go on, so an account's own settings arriving late still win. */
+export function beginSetup() {
+  store.cfg = {...newUserConfig(), ...store.cfg};
+  ui.view = 'setup';
 }

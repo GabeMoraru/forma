@@ -1,35 +1,44 @@
+<!-- Before there is a plan: the boot logo while the account's data comes, else what Forma is and the way in. In Safari
+     that is the Home Screen first (that app keeps its own data, so signing in here would be done twice). -->
 <script lang="ts">
-  import {goTo} from '../../app/navigation.ts';
-  import {WAITING_FOR_CONNECTION_MESSAGE} from '../../app/messages.ts';
-  import {ui} from '../../app/ui.svelte.ts';
-  import {arrive} from '../../lib/motion.ts';
-  import {grow, pulse} from '../motion.ts';
+  import {authState, onWeb, webAuth} from '../../app/auth.ts';
+  import {beginSetup} from '../../app/navigation.ts';
+  import {sheet} from '../../app/sheet.svelte.ts';
   import {syncProblemMessage} from '../../app/sync.svelte.ts';
-  import {newUserConfig, saveCfg, store} from '../../model/store.svelte.ts';
-  import {onWeb} from '../../app/auth.ts';
+  import {ui} from '../../app/ui.svelte.ts';
+  import {arrive, reducedMotion} from '../../lib/motion.ts';
+  import {saveCfg} from '../../model/store.svelte.ts';
   import Contours from '../Contours.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
   import {studioGPU} from '../demo/gpu.ts';
   import Icon from '../Icon.svelte';
+  import {grow, pulse} from '../motion.ts';
+  import {shortName} from '../names.ts';
   import Brand from '../parts/Brand.svelte';
-  import {demoSheet, openGuideSection} from '../sheets/index.ts';
+  import {canAddToHomeScreen, demoSheet, openGuideSection, openHomeScreenGuide} from '../sheets/index.ts';
 
-  // a new user lands on Today next: set up its thumbnails' WebGL surface (shader compile) now, while nothing moves
+  // a new user lands on Today soon: set up its thumbnails' WebGL surface (shader compile) now, while nothing moves
   $effect(() => {
     const warm = setTimeout(() => studioGPU(2), 2000);
     return () => clearTimeout(warm);
   });
 
-  const DEMOS = [
-    ['latM', 'Lateral raise'],
-    ['hack', 'Hack squat'],
-    ['dbcurl', 'Dumbbell curl'],
-  ] as const;
+  const DEMOS = ['hack', 'latM', 'dbcurl'];
+  /** each exercise gets a few reps, then the next one takes the stage */
+  const ON_STAGE_MS = 8000;
   let slide = $state(0),
     paused = $state(false);
   let sample = $state<HTMLElement>(),
     sampleName = $state<HTMLElement>();
-  const [key, label] = $derived(DEMOS[slide]);
+  const key = $derived(DEMOS[slide]);
+  $effect(() => {
+    void slide;
+    if (paused || reducedMotion.matches) return;
+    const turn = setInterval(() => {
+      if (!sheet.open && document.visibilityState === 'visible') show(1);
+    }, ON_STAGE_MS);
+    return () => clearInterval(turn);
+  });
 
   function show(direction: number) {
     slide = (slide + direction + DEMOS.length) % DEMOS.length;
@@ -45,14 +54,14 @@
       arrive(
         sample?.firstElementChild,
         [
-          {opacity: 0.2, transform: `translateX(${direction * 45}px) scale(.93)`},
+          {opacity: 0, transform: `translateX(${direction * 60}px) scale(.94)`},
           {opacity: 1, transform: 'none'},
         ],
         460,
       );
     });
   }
-  // swipe the sample to change it; a swipe is not a tap
+  // swipe the athlete to change exercise; a swipe is not a tap
   let touch: [number, number] | null = null,
     swiped = false;
   function down(e: PointerEvent) {
@@ -69,21 +78,21 @@
     }
     touch = null;
   }
-  // Set up was tapped before the account's setup came: it says so under the button until the account is in
-  let setUpTappedEarly = $state(false);
-  function setUp() {
-    // signed in, the account's setup not in yet: starting over would overwrite it
-    if (onWeb() && !ui.serverData) {
-      setUpTappedEarly = true;
-      return;
-    }
-    store.cfg = newUserConfig();
-    saveCfg();
-    goTo('setup');
+
+  const homeScreenFirst = canAddToHomeScreen();
+  let signInProblem = $state('');
+  let signingIn = $state(false);
+  async function signIn() {
+    signingIn = true;
+    signInProblem = authState.redirectSignInProblem = '';
+    signInProblem = await webAuth.google();
+    signingIn = false;
   }
+  // a redirect sign-in reports a failure only on the launch after it
+  const problem = $derived(signInProblem || authState.redirectSignInProblem);
 </script>
 
-{#if ui.booting}
+{#if !authState.signedOut && (ui.booting || onWeb())}
   <div class="boot" role="status">
     <span class="visuallyHidden">Loading your plan</span>
     <div class="welcomeMark" aria-hidden="true"><Brand /></div>
@@ -91,55 +100,59 @@
     {#if syncProblemMessage()}<p class="bootNote" id="bootNote" transition:grow>{syncProblemMessage()}</p>{/if}
   </div>
 {:else}
-  <div class="welcomeBody">
+  <section class="showcase" aria-label="Exercise preview">
+    <button
+      id="sample"
+      bind:this={sample}
+      data-paused={paused || undefined}
+      aria-label="See how: {shortName(key)}"
+      onpointerdown={down}
+      onpointerup={up}
+      onkeydown={() => (swiped = false)}
+      onclick={() => {
+        if (!swiped) demoSheet(key);
+      }}
+    >
+      {#key key}<RepPreview {key} live plain sway width={720} height={720} />{/key}
+      <Contours /><span bind:this={sampleName}><Icon name="play" size={12} /> {shortName(key)}</span>
+    </button>
+    <button
+      id="freeze"
+      aria-label={paused ? 'Play preview' : 'Pause preview'}
+      use:pulse={paused}
+      onclick={() => (paused = !paused)}
+    >
+      <Icon name={paused ? 'play' : 'pause'} size={18} />
+    </button>
     <div class="welcomeMark"><Brand /></div>
+  </section>
+  <div class="welcomeBody">
     <div class="intro">
       <h1>Plan your <em>next lift.</em></h1>
-      <p>
-        Build an upper/lower split around your equipment and training days. Track each set, earn XP and keep your
-        streak.
-      </p>
+      <p>Every workout planned around your gym and your week. Every exercise shown in 3D. Just lift and log.</p>
     </div>
-    <section class="showcase" aria-label="Exercise previews">
-      <button
-        id="sample"
-        bind:this={sample}
-        data-paused={paused || undefined}
-        aria-label="View {label} form"
-        onpointerdown={down}
-        onpointerup={up}
-        onkeydown={() => (swiped = false)}
-        onclick={() => {
-          if (!swiped) demoSheet(key);
-        }}
-      >
-        {#key key}<RepPreview {key} live plain sway width={720} height={540} />{/key}
-        <Contours /><span><Icon name="play" size={12} /> View form</span>
-      </button>
-      <button
-        id="freeze"
-        aria-label={paused ? 'Play preview' : 'Pause preview'}
-        use:pulse={paused}
-        onclick={() => (paused = !paused)}
-      >
-        <Icon name={paused ? 'play' : 'pause'} size={18} />
-      </button>
-      <div class="sampleTools">
-        <button id="samplePrev" aria-label="Previous preview" onclick={() => show(-1)}><Icon name="left" /></button>
-        <div aria-live="polite" id="sampleName" bind:this={sampleName}>
-          {label}<small>
-            {#each DEMOS as _, i (i)}<i class={i === slide ? 'selected' : ''}></i>{/each}
-          </small>
-        </div>
-        <button id="sampleNext" aria-label="Next preview" onclick={() => show(1)}><Icon name="right" /></button>
-      </div>
-    </section>
-    <button class="primary" id="go" onclick={setUp}>Set up my gym <Icon name="arrow" size={22} /></button>
-    {#if setUpTappedEarly && !ui.serverData}
-      <p class="note refusal goRefusal" id="goRefusal" role="status" transition:grow>
-        {WAITING_FOR_CONNECTION_MESSAGE}
-      </p>
-    {/if}
-    <button class="text" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
+    <div class="welcomeActions">
+      {#if homeScreenFirst}
+        <button class="primary" id="addToHomeScreen" onclick={openHomeScreenGuide}>Add to Home Screen</button>
+      {/if}
+      {#if onWeb()}
+        <button class={homeScreenFirst ? 'text' : 'primary'} id="google" disabled={signingIn} onclick={signIn}>
+          Continue with Google{homeScreenFirst ? ' in Safari' : ''}
+        </button>
+      {:else}
+        <button
+          class={homeScreenFirst ? 'text' : 'primary'}
+          id="go"
+          onclick={() => {
+            beginSetup();
+            void saveCfg();
+          }}
+        >
+          {homeScreenFirst ? 'Continue in Safari' : 'Set up my gym'}
+        </button>
+      {/if}
+      {#if problem}<p class="note problem" id="authMsg" role="alert" transition:grow>{problem}</p>{/if}
+      <button class="text quiet" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
+    </div>
   </div>
 {/if}

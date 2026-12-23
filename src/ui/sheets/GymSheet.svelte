@@ -71,7 +71,7 @@
     await tick();
     animate(
       document.querySelector(`[data-gid="${gym.id}"]`) || document.getElementById('place'),
-      [{backgroundColor: '#85efd137'}, {backgroundColor: 'transparent'}],
+      [{backgroundColor: 'var(--violet-soft)'}, {backgroundColor: 'transparent'}],
       650,
     );
   }

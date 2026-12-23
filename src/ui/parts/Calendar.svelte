@@ -8,7 +8,7 @@
   import {workoutName} from '../../model/plan.svelte.ts';
   import {TEMPLATE_DAYS} from '../../model/program.ts';
   import {currentBreak, dayStatus, lastPlannedDate, type DayStatusKind} from '../../model/schedule.svelte.ts';
-  import {doneList, gymIcon, gymName, store, usualGymFor} from '../../model/store.svelte.ts';
+  import {doneList, gymIcon, gymName, usualGymFor} from '../../model/store.svelte.ts';
   import type {DateKey} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {grow, pulse, rise} from '../motion.ts';
@@ -217,17 +217,14 @@
       {/if}
       <div class="calHint">
         <span>Tap a day to change it</span>
-        <!-- not on the first run: the usual week comes first -->
-        {#if !store.cfg.onboarding}
-          <button
-            class="text"
-            id="timeOff"
-            use:pulse={timeOffLabel}
-            onclick={() => (timeOff ? openDay(timeOff.from < t ? t : timeOff.from) : openTimeOff())}
-          >
-            {timeOffLabel}
-          </button>
-        {/if}
+        <button
+          class="text"
+          id="timeOff"
+          use:pulse={timeOffLabel}
+          onclick={() => (timeOff ? openDay(timeOff.from < t ? t : timeOff.from) : openTimeOff())}
+        >
+          {timeOffLabel}
+        </button>
       </div>
     </div>
   </div>

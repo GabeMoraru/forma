@@ -614,7 +614,7 @@ export function watchFriends(openFriendsSheet: () => void) {
   });
   let greeted = false;
   $effect(() => {
-    if (greeted || ui.booting || !store.cfg.gyms || !authState.signedIn) return;
+    if (greeted || ui.booting || !store.cfg.gyms || store.cfg.onboarding || !authState.signedIn) return;
     greeted = true;
     untrack(() => {
       // after a moment: the first screen's own reads go first

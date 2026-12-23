@@ -46,7 +46,7 @@
       bind:this={queryField}
       oninput={(e) => {
         ui.library.query = e.currentTarget.value;
-        animate(resultCount, [{color: '#85efd1'}, {color: 'var(--muted)'}], 320);
+        animate(resultCount, [{color: 'var(--mint)'}, {color: 'var(--muted)'}], 320);
       }}
     />
   </label>

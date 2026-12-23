@@ -49,12 +49,8 @@ export function canAddToHomeScreen() {
     iOS = /iP(hone|ad|od)/.test(agent) || (agent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   return iOS && !isHomeScreenApp();
 }
-/** how to add Forma to the Home Screen: the demo, on request anywhere (Gym setup) */
+/** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gym setup anywhere) */
 export const openHomeScreenGuide = () => openSheet('Add to Home Screen', InstallSheet, {});
-/** where Forma can be added to the Home Screen, unasked (a new user's first screen, App.svelte): how to */
-export function offerHomeScreen() {
-  if (canAddToHomeScreen()) openHomeScreenGuide();
-}
 /* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
    so they open offline too. */
 const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),

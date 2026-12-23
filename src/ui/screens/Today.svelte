@@ -9,8 +9,10 @@
   import {plural} from '../../lib/format.ts';
   import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
   import {currentBreak, passedOverTemplates, plan, planNote} from '../../model/schedule.svelte.ts';
+  import {sessionComparison} from '../../model/progression.svelte.ts';
   import {countLoggedSets, countSets, slotsOf} from '../../model/select.svelte.ts';
   import {
+    doneList,
     gymFor,
     gymName,
     inBreak,
@@ -18,25 +20,24 @@
     liveSession,
     store,
     totalLogged,
-    trainedOn,
     unloggedSessionToday,
   } from '../../model/store.svelte.ts';
   import type {PlannedSession, Session} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
-  import {grow, pulse, reveal} from '../motion.ts';
+  import {flySpark, grow, pulse, reveal} from '../motion.ts';
   import ExerciseRows from '../parts/ExerciseRows.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
   import {finishWorkout, openFriends, openProgress} from '../sheets/index.ts';
-  import {openDay, openTimeOff} from '../sheets/schedule.ts';
+  import {openDay, openTimeOff, openWorkout} from '../sheets/schedule.ts';
   import PlanChange from '../parts/PlanChange.svelte';
   import {canShare, dismissShareOffer} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
-  import {arrive} from '../../lib/motion.ts';
+  import {animate, arrive, EASE} from '../../lib/motion.ts';
   import {points} from '../../model/points.svelte.ts';
 
   const live = $derived(liveSession());
@@ -49,10 +50,13 @@
   const timeOff = $derived(!live && inBreak(today()) ? currentBreak() : undefined);
   // a workout left open since an earlier day: it can be finished as it is
   const leftOpen = $derived(live && live.date < today() ? live : undefined);
-  const doneToday = $derived(!live && trainedOn(today()));
-  const upcoming = $derived(planned.slice(1));
+  // today's workout is done: the hero shows it, and the next one waits below for its day (one workout a day)
+  const finishedToday = $derived(live ? undefined : doneList().findLast((s) => s.date === today()));
+  const setsUp = $derived(finishedToday ? sessionComparison(finishedToday).up : 0);
+  const upcoming = $derived(finishedToday ? planned : planned.slice(1));
   // the workout's size leaves out its optional exercises: the list below sets them apart
   const slotCount = $derived(session ? slotsOf(session).filter((x) => !x.sl.optional).length : 0);
+  const noExercises = $derived(!slotCount);
   const allSets = $derived(session ? countSets(session) : 0);
   const block = $derived(session ? blockOf(session) : null);
   // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
@@ -113,20 +117,42 @@
     const {target, done} = progress.week,
       streak = progress.streak;
     if (sheet.open && untrack(() => week.target)) return;
+    const gained = untrack(() => week.target && done > week.done);
     week = {target, done, streak};
+    if (gained) void tick().then(fillPip);
   });
+  // the finish sheet has left: the workout's check throws a spark into this week's pip, which takes it in
+  let heroCheck = $state<HTMLElement>(),
+    pips = $state<HTMLElement>();
+  async function fillPip() {
+    const pip = pips?.children[week.done - 1];
+    if (!heroCheck || !pip) return;
+    // the screen settles in first, so the spark lands where the pip ends up
+    await Promise.allSettled((document.getElementById('v')?.getAnimations() ?? []).map((a) => a.finished));
+    if (!heroCheck || !pip.isConnected) return;
+    const landsIn = flySpark(heroCheck.getBoundingClientRect(), pip);
+    animate(
+      pip,
+      [
+        {transform: 'scale(.4)', background: 'transparent'},
+        {transform: 'scale(1.7)', offset: 0.45},
+        {transform: 'none'},
+      ],
+      {duration: 460, delay: landsIn, easing: EASE.spring, fill: 'backwards'},
+    );
+  }
 </script>
 
 {#snippet title()}
   <div class="heading">
     <h1>Today</h1>
-    <button class="text" id="date" onclick={() => goTo('week')}><Icon name="week" size={17} />{nice(today())}</button>
+    <span class="date">{nice(today())}</span>
   </div>
   {#if week.target}
     <!-- this week against its target at a glance; opens Progress. It catches up once no sheet covers it, so the
          finish sheet's reward isn't given away behind it -->
     <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
-      <span class="weekPips" aria-hidden="true">
+      <span class="weekPips" aria-hidden="true" bind:this={pips}>
         {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
       </span>
       <span use:pulse={week.done}>
@@ -138,9 +164,9 @@
   {#if ui.endedWeekSummary && !note}
     <p class="note weekResult" id="weekResult" role="status" transition:grow>{ui.endedWeekSummary}</p>
   {/if}
-  {#if canShare() && !store.cfg.share && ui.serverData}
-    <!-- signed in and never set up sharing (as the server's settings tell): invite them once, until they open Friends
-         or close this -->
+  {#if canShare() && !store.cfg.share && ui.serverData && doneList().length}
+    <!-- signed in and never set up sharing (as the server's settings tell): once there is a workout to
+         share, invite them, until they open Friends or close this -->
     <!-- folds away, so Today below it closes the gap instead of jumping -->
     <div class="shareOffer" id="shareOffer" transition:grow>
       <button class="row" onclick={() => openFriends()}>
@@ -154,7 +180,7 @@
   {/if}
 {/snippet}
 
-{#if !next || !session || !block}
+{#if !finishedToday && (!next || !session || !block)}
   <div>
     {@render title()}
     <p class="empty">
@@ -163,7 +189,6 @@
     <button class="primary" id="openWeek" onclick={() => goTo('week')}>Edit schedule</button>
   </div>
 {:else}
-  {@const noExercises = !slotCount}
   <div class="overview" bind:this={overview}>
     {@render title()}
     <section class="hero">
@@ -171,45 +196,58 @@
       <button class="model" aria-label="Rotate dumbbell">
         <canvas width="912" height="768" {@attach dumbbell}></canvas>
       </button>
-      <div class="copy">
-        <h2 id="heroName" use:pulse={timeOff ? 'off' : session.tpl}>{timeOff ? 'Time off' : workoutName(session)}</h2>
-        {#if timeOff}<p class="when" id="heroWhen">Until {nice(timeOff.to)}</p>
-        {:else if leftOpen}<p class="when" id="heroWhen">Started {nice(leftOpen.date)}</p>
-        {:else if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
+      {#if finishedToday}
+        {@const done = finishedToday}
+        <div class="copy">
+          <h2 id="heroName">{workoutName(done)}</h2>
+          <p class="when heroDone" id="heroWhen">
+            <i bind:this={heroCheck}><Icon name="check" size={16} /></i>Done today
+          </p>
+          <div class="counts" id="heroCounts">
+            {plural(totalLogged(done), 'set')}{#if setsUp}<i></i>{setsUp} up on last time{/if}
+          </div>
+        </div>
+        <button class="start" id="reviewWorkout" onclick={() => openWorkout(done.id)}>
+          Review workout <Icon name="arrow" />
+        </button>
+      {:else if session}
+        <div class="copy">
+          <h2 id="heroName" use:pulse={timeOff ? 'off' : session.tpl}>{timeOff ? 'Time off' : workoutName(session)}</h2>
+          {#if timeOff}<p class="when" id="heroWhen">Until {nice(timeOff.to)}</p>
+          {:else if leftOpen}<p class="when" id="heroWhen">Started {nice(leftOpen.date)}</p>
+          {:else if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
+          {#if timeOff}
+            <p class="backWith">Next: {workoutName(session)}<br />{nice(session.date)}</p>
+          {:else if live || isToday}
+            <button class="place" id="place" use:pulse={session.gym} onclick={() => changeGym(session.gym)}>
+              <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span><Icon
+                name={live && totalLogged(live) ? 'lock' : 'down'}
+                size={15}
+              />
+            </button>
+          {:else}
+            <span class="place">
+              <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span>
+            </span>
+          {/if}
+          {#if !timeOff}
+            <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
+              {plural(slotCount, 'exercise')} <i></i>
+              {live ? countLoggedSets(live) + '/' : ''}{plural(allSets, 'set')}
+            </div>
+          {/if}
+        </div>
         {#if timeOff}
-          <p class="backWith">Next: {workoutName(session)}<br />{nice(session.date)}</p>
-        {:else if live || isToday}
-          <button class="place" id="place" use:pulse={session.gym} onclick={() => changeGym(session.gym)}>
-            <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span><Icon
-              name={live && totalLogged(live) ? 'lock' : 'down'}
-              size={15}
-            />
+          <button class="start" id="endTimeOff" onclick={endTimeOff}>I’m back <Icon name="arrow" /></button>
+        {:else if noExercises && !early}
+          <button class="start" id="start" onclick={() => changeGym(session.gym)}>
+            Change gym <Icon name="arrow" />
           </button>
         {:else}
-          <span class="place"><Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span></span>
+          <button class="start" id="start" onclick={start}>
+            <Icon name="play" size={18} />{live ? 'Resume session' : early ? 'Start early' : 'Start session'}
+          </button>
         {/if}
-        {#if !timeOff}
-          <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
-            {plural(slotCount, 'exercise')} <i></i>
-            {live ? countLoggedSets(live) + '/' : ''}{plural(allSets, 'set')}
-          </div>
-        {/if}
-      </div>
-      {#if timeOff}
-        <button class="start" id="endTimeOff" onclick={endTimeOff}>I’m back <Icon name="arrow" /></button>
-      {:else if noExercises && !early}
-        <button class="start" id="start" onclick={() => changeGym(session.gym)}>
-          Change gym <Icon name="arrow" />
-        </button>
-      {:else}
-        <!-- one workout a day: once today's is done, the next one waits for its day -->
-        <button class="start" id="start" disabled={doneToday} onclick={start}>
-          {#if doneToday}<Icon name="check" size={18} />Done for today{:else}<Icon name="play" size={18} />{live
-              ? 'Resume session'
-              : early
-                ? 'Start early'
-                : 'Start session'}{/if}
-        </button>
       {/if}
     </section>
     {#if refusal}
@@ -217,7 +255,7 @@
     {:else if planChange}
       <div class="heroNote" transition:grow>
         <PlanChange id="heroNote" />
-        {#if session.date > today() && !timeOff}<button class="text" id="awayLonger" onclick={openTimeOff}>
+        {#if session && session.date > today() && !timeOff}<button class="text" id="awayLonger" onclick={openTimeOff}>
             Away longer?
           </button>{/if}
       </div>
@@ -239,19 +277,14 @@
         Can’t train today?
       </button>{/if}
     <section class="up">
-      <div class="heading">
-        <h2>Up next</h2>
-        <button class="text" id="openWeek" onclick={() => goTo('week')}>
-          Schedule <Icon name="arrow" size={16} />
-        </button>
-      </div>
+      <div class="heading"><h2>Up next</h2></div>
       <div class="surface">
         {#each upcoming as x, i (x.date)}
           <button class="row" data-next={i} id="up{x.date}" onclick={() => openDay(x.date)}>
             <span class="datebox">{WEEKDAYS[dow(x.date)]}<b>{pd(x.date).getDate()}</b></span><span class="name">
               {workoutName(x)}<small>{gymName(x.gym)}</small>
-            </span><span class="tag {x.tpl[0]}">
-              {plural(countSets(preview(x as PlannedSession, i + 1)), 'set')}
+            </span><span class="tag">
+              {plural(countSets(preview(x as PlannedSession, i + (finishedToday ? 0 : 1))), 'set')}
             </span><Icon name="right" size={17} />
           </button>
         {:else}
@@ -260,39 +293,41 @@
       </div>
     </section>
   </div>
-  <section class="plan" bind:this={planSection}>
-    <div class="heading">
-      <h2>Session plan</h2>
-      <small class="weekMeter">
-        Week {session.micro} of {block.len}<span aria-hidden="true">
-          {#each {length: block.len}, i (i)}<i
-              style="--i:{i}"
-              class={i + 1 < session.micro ? 'elapsed' : i + 1 === session.micro ? 'active' : ''}
-            ></i>{/each}
-        </span>
-      </small>
-    </div>
-    {#if skippedTpls.length}
-      <p class="note" id="queueSkipped" transition:grow>
-        {skippedTpls.map((tpl) => workoutName({blk: session.blk, tpl})).join(', ')} skipped: no exercises at {gymName(
-          session.gym,
-        )}.
-      </p>
-    {/if}
-    <div class="surface" use:reveal>
-      {#if noExercises}
-        <p class="empty">
-          No exercises match this gym’s equipment.<br /><button
-            class="text"
-            id="fixGym"
-            onclick={() => (isVisit(session.gym) ? changeGym(session.gym) : openGymSheet(session.gym))}
-          >
-            Edit equipment
-          </button>
+  {#if session && block && !finishedToday}
+    <section class="plan" bind:this={planSection}>
+      <div class="heading">
+        <h2>Session plan</h2>
+        <small class="weekMeter">
+          Week {session.micro} of {block.len}<span aria-hidden="true">
+            {#each {length: block.len}, i (i)}<i
+                style="--i:{i}"
+                class={i + 1 < session.micro ? 'elapsed' : i + 1 === session.micro ? 'active' : ''}
+              ></i>{/each}
+          </span>
+        </small>
+      </div>
+      {#if skippedTpls.length}
+        <p class="note" id="queueSkipped" transition:grow>
+          {skippedTpls.map((tpl) => workoutName({blk: session.blk, tpl})).join(', ')} skipped: no exercises at {gymName(
+            session.gym,
+          )}.
         </p>
-      {:else}
-        <ExerciseRows {session} />
       {/if}
-    </div>
-  </section>
+      <div class="surface" use:reveal>
+        {#if noExercises}
+          <p class="empty">
+            No exercises match this gym’s equipment.<br /><button
+              class="text"
+              id="fixGym"
+              onclick={() => (isVisit(session.gym) ? changeGym(session.gym) : openGymSheet(session.gym))}
+            >
+              Edit equipment
+            </button>
+          </p>
+        {:else}
+          <ExerciseRows {session} />
+        {/if}
+      </div>
+    </section>
+  {/if}
 {/if}
