@@ -73,7 +73,7 @@
   const recent = $derived(weeks().slice(-12));
   const RESULT: Record<WeekResult, string> = {
     hit: 'On target',
-    held: 'Short by announced skips',
+    held: 'Short by skips or time off',
     saved: 'Kept by a streak saver',
     missed: 'Missed',
     rest: 'No target',
@@ -129,11 +129,13 @@
 
 <div class="weekHead">
   <h3 class="cueHead">{mapMonday === thisMonday ? 'This week' : 'Last week'}</h3>
-  {#if week.target}
+  {#if week.excused}
     <span class="weekPips" aria-hidden="true">
       {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
     </span>
-    <span class="weekNote" data-result={week.result}>{week.done} of {week.target} workouts</span>
+    <span class="weekNote" data-result={week.result}>
+      {week.done} of {week.target} workouts{week.result === 'held' && progress.streak ? ' · streak kept' : ''}
+    </span>
   {:else}<span class="weekNote">Rest week</span>{/if}
 </div>
 <BodyMap bind:picked {heat} {values} details={muscleDetails} />

@@ -7,7 +7,15 @@ import {add, monday} from '../lib/dates.ts';
 import {errorCode, isConnectionError, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
 import {workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, weeks} from '../model/points.svelte.ts';
-import {doneList, saveCfg, sharingSwitchUnsent, store, totalLogged, workoutMinutes} from '../model/store.svelte.ts';
+import {
+  doneList,
+  isUnreadableSession,
+  saveCfg,
+  sharingSwitchUnsent,
+  store,
+  totalLogged,
+  workoutMinutes,
+} from '../model/store.svelte.ts';
 import type {SentRequest} from '../model/types.ts';
 import {authState} from '../services/cloud.svelte.ts';
 import * as social from '../services/social.ts';
@@ -56,7 +64,7 @@ const profile = $derived.by((): SharedProfile => {
     xp: p.xp,
     streak: p.streak,
     best: p.best,
-    week: {monday: week, done: p.week.done, target: p.week.target},
+    week: {monday: week, done: p.week.done, target: p.week.excused && p.week.target},
     weekXp,
     weeks: weeksSinceMissed(weeks()),
     recent,
@@ -545,12 +553,19 @@ export async function declineRequest(request: FriendRequest): Promise<string> {
 
 /* ---------- cheers ---------- */
 export const cheered = (friendUid: string, session: string) => !!store.cfg.cheered?.includes(friendUid + '_' + session);
+/** the server's clock, as our own site tells it; NaN when it doesn't */
+const serverNow = () =>
+  fetch('./', {method: 'HEAD', cache: 'no-store'}).then(
+    (response) => Date.parse(response.headers.get('date') ?? ''),
+    () => NaN,
+  );
 export async function cheer(friendUid: string, session: string, label: string): Promise<string> {
   if (offlineProblem()) return offlineProblem();
   try {
-    await social.sendCheer(friendUid, session, label, shareName());
+    await social.sendCheer(friendUid, session, label, shareName(), Date.now());
   } catch (error) {
-    // refused: still friends means this cheer is already there (sent from another device), and it counts
+    // refused: still friends means this cheer is already there (sent from another device), and it counts, or this
+    // phone's clock is ahead (the rules allow a few minutes), and it goes with the server's time
     if (errorCode(error) !== 'permission-denied') return 'Couldn’t cheer. Try again.';
     let stillFriends: boolean;
     try {
@@ -561,6 +576,13 @@ export async function cheer(friendUid: string, session: string, label: string): 
       return 'Couldn’t cheer. Try again.';
     }
     if (!stillFriends) return 'You’re no longer friends';
+    const at = await serverNow();
+    if (at < Date.now())
+      try {
+        await social.sendCheer(friendUid, session, label, shareName(), at);
+      } catch (retryError) {
+        if (errorCode(retryError) !== 'permission-denied') return 'Couldn’t cheer. Try again.';
+      }
   }
   store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-200);
   saveCfg();
@@ -607,7 +629,7 @@ export async function checkCheers() {
     // made-up ones go, or enough of them would hide the real ones (once every workout is here: ui.serverData)
     if (ui.serverData)
       for (const cheer of received)
-        if (!store.sess[cheer.session])
+        if (!store.sess[cheer.session] && !isUnreadableSession(cheer.session))
           social
             .removeCheer(cheer)
             .catch((error: unknown) => reportUnlessConnectionError('Could not clear a cheer', error));

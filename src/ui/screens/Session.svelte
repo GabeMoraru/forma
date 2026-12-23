@@ -370,9 +370,10 @@
   const SHEET_LEAVES_MS = 130;
   let turning = false;
   const refsArrive = (refs: Element) => (turning ? {duration: 0} : rise(refs));
-  /** The exercise's card turns over like a page and shows the new exercise on its other side. */
+  /** The screen turns over like a page (its foot too, which the new exercise can move) and shows the new exercise on its
+      other side. */
   async function turnOver(direction: 1 | -1, change: () => string, delay = 0) {
-    const card = document.querySelector('#exercise .exBody'),
+    const card = document.getElementById('exercise'),
       turned = (degrees: number) => ({transform: `perspective(1100px) rotateY(${degrees * direction}deg)`});
     // short of edge-on (90): a sliver stays in sight while the other side is put on
     const EDGE = 84;
@@ -387,7 +388,7 @@
     // the new side is on, settled, before it shows: nothing on it fades or rises by itself
     turning = true;
     card?.classList.add('turning');
-    glide(document.querySelectorAll('#exercise .nextBar'), () => flushSync(() => (swapProblem = change())));
+    flushSync(() => (swapProblem = change()));
     away?.cancel();
     const back = arrive(
       card,
@@ -547,11 +548,10 @@
       <!-- one header for an exercise and for each half of a superset: the set tabs below switch between A and B -->
       <div id="exHead" data-ex={ex}>
         {#if pair}
-          <p class="ssNote">
-            <Icon name="link" size={14} /><b>Superset</b><span>
+          <p class="ssNote pairNote">
+            <Icon name="link" size={14} /><b>Superset</b><span class="partner">
               with <ShortName ex={pg[1 - ei].ex} />
-              {#if !firstRoundLogged}<span class="nw">· no rest</span>{/if}
-            </span>
+            </span>{#if !firstRoundLogged}<span class="nw">&nbsp;· no rest</span>{/if}
           </p>
         {:else if sl.optional}
           <p class="ssNote" id="optionalNote">

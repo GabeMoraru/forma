@@ -50,7 +50,7 @@
 </script>
 
 <form id="timeOffForm" onsubmit={submit}>
-  <p class="note">Away, ill or just tired. Your plan waits, and weeks off have no target.</p>
+  <p class="note">Away, ill or just tired. Your plan waits, and days off never count against your streak.</p>
   <div class="choices" use:pill>
     {#each LENGTHS as [days, label] (days)}
       <button

@@ -69,10 +69,13 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.inputValue('#R'), target);
     assert.match(onTargetRing, /inset/, 'the target ring shows');
     assert.equal(await ring(), onTargetRing, 'the target ring shows again after - and +');
-    const logSet = async () => {
+    const fillSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');
       await tap('[data-rir="1"]');
+    };
+    const logSet = async () => {
+      await fillSet();
       await tap('#log');
     };
     const logged = () =>
@@ -192,7 +195,23 @@ import open, {launch} from './support/app.js';
 
     // a rest that runs out on another screen: the header chip says so until the rest folds away
     await p.clock.runFor(7000);
-    await logSet();
+    await fillSet();
+    // the bar opens as Log set glides down, never under it: how far it reaches past the button's top, at moments between
+    const reachesPastButton = await p.evaluate(async () => {
+      document.getElementById('log').click();
+      await Promise.resolve();
+      const [bar, button] = ['rest', 'log'].map((id) => document.getElementById(id)),
+        animations = document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime <= 1000);
+      const reach = [0, 40, 90, 160, 250].map((ms) => {
+        for (const a of animations) a.currentTime = ms;
+        const {top, height} = bar.getBoundingClientRect(),
+          hidden = parseFloat(/^inset\(\S+ \S+ ([\d.]+)%/.exec(getComputedStyle(bar).clipPath)?.[1] ?? '0');
+        return top + height * (1 - hidden / 100) - button.getBoundingClientRect().top;
+      });
+      for (const a of animations) a.currentTime = 0;
+      return reach;
+    });
+    assert(Math.max(...reachesPastButton) <= 1, 'the rest bar opens clear of Log set: ' + reachesPastButton);
     const elsewhere = await seconds();
     await tap('#prev');
     await p.waitForTimeout(400);

@@ -116,7 +116,7 @@
   <ExerciseRows {session} />
 {:else if kind === 'break'}
   <p class="note" id="dayFacts">
-    Time off{timeOff ? ' until ' + nice(timeOff.to) : ''}. No workouts, no weekly target.
+    Time off{timeOff ? ' until ' + nice(timeOff.to) : ''}. No workouts, and your streak holds.
   </p>
   {#if timeOff}
     <button class="primary" id="endTimeOff" onclick={() => leave(endTimeOff)}>

@@ -1,10 +1,10 @@
 /* Changing the plan: skipping, moving, adding a day, time off, a date's gym. Each saves at once, says what it did and
    can be undone (ui.planChange). The rules live in model/schedule.svelte.ts. */
 import {today} from '../lib/clock.svelte.ts';
-import {add, monday, shortDate, weekdayAndDayOfMonth} from '../lib/dates.ts';
+import {add, shortDate, weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {plural} from '../lib/format.ts';
 import {preview, workoutName} from '../model/plan.svelte.ts';
-import {points, SKIPS_EXCUSED} from '../model/points.svelte.ts';
+import {SKIPS_EXCUSED} from '../model/points.svelte.ts';
 import {
   clearedMarks,
   currentBreak,
@@ -48,8 +48,6 @@ function change(settings: PlanSettings, describe: () => string, closeToday = fal
 export const shownPlanChange = () =>
   ui.planChange?.view === ui.view && ui.planChange.date === today() ? ui.planChange : null;
 function save(settings: PlanSettings) {
-  // a target lowered by time off that now goes is judged again from the days left; one already reached stays
-  if ('breaks' in settings && points().week.result !== 'hit') delete store.cfg.weekTargets?.[monday(today())];
   for (const [key, value] of Object.entries(settings))
     if (value === undefined) delete store.cfg[key as 'breaks'];
     else Object.assign(store.cfg, {[key]: value});

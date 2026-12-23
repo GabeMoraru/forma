@@ -254,10 +254,10 @@ export function missedWorkout(): {date: DateKey; tpl: TemplateId} | null {
   if (!due || due.date >= today() || due.n !== doneList().length || liveSession()) return null;
   return skip[due.date] || inBreak(due.date) ? null : due;
 }
-/** the first free day left this week that, trained, still reaches the week's target; null when none does or none is
-    needed */
+/** the first free day left this week that, trained, still reaches the week's target (what is left of it after time off
+    and announced skips); null when none does or none is needed */
 export function catchUpDay(): DateKey | null {
-  const {target} = points().week,
+  const {excused: target} = points().week,
     sunday = add(monday(today()), 6);
   if (reachableDays(today(), store.cfg) >= target) return null;
   for (let d = today(); d <= sunday; d = add(d, 1)) {
@@ -289,10 +289,11 @@ export function planNote(): {text: string; add?: DateKey} | null {
   if (missed && missed.date >= monday(today())) {
     const name = workoutName(missed),
       day = missed.date === add(today(), -1) ? 'yesterday' : WEEKDAYS[dow(missed.date)],
-      catchUp = catchUpDay();
-    if (catchUp === today()) return {text: `${name} was due ${day}. Train today to stay on target.`};
-    if (catchUp)
-      return {text: `${name} was due ${day}. Add ${WEEKDAYS[dow(catchUp)]} to stay on target.`, add: catchUp};
+      catchUp = catchUpDay(),
+      {excused, target} = points().week,
+      aim = excused < target ? 'save the week' : 'stay on target';
+    if (catchUp === today()) return {text: `${name} was due ${day}. Train today to ${aim}.`};
+    if (catchUp) return {text: `${name} was due ${day}. Add ${WEEKDAYS[dow(catchUp)]} to ${aim}.`, add: catchUp};
     return {
       text: `${name} was due ${day}. It moved to ${next.date === today() ? 'today' : weekdayAndDayOfMonth(next.date)}.`,
     };

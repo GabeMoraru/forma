@@ -609,8 +609,17 @@
   .lastTime {
     margin-top: 5px;
   }
+  /* a two-line name still leaves Log set in sight at 568 px */
   .restBar {
     margin-top: 8px;
+    padding-block: 6px;
+  }
+  .restGo {
+    width: 36px;
+    height: 36px;
+  }
+  #exHead .ssNote {
+    margin-bottom: 3px;
   }
   .exThumb .repPreview {
     width: 58px;
@@ -798,6 +807,24 @@
   font-size: 0.8125rem;
   font-weight: 550;
   line-height: 1.4;
+}
+/* one line: a long partner's name is cut short (its own header has it whole) */
+.pairNote {
+  display: flex;
+  align-items: baseline;
+}
+.pairNote > * {
+  flex: none;
+}
+.pairNote .partner {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pairNote svg {
+  align-self: center;
 }
 .ssNote svg {
   display: inline-block;

@@ -350,7 +350,7 @@ export async function removeCheer(cheer: Cheer) {
   const {backend, uid} = signedIn();
   await backend.deleteDocument(cheerPath(uid, cheer.from, cheer.session));
 }
-export async function sendCheer(friendUid: string, session: string, label: string, myName: string) {
+export async function sendCheer(friendUid: string, session: string, label: string, myName: string, at: number) {
   const {backend, uid} = signedIn();
   await backend.setDocument(cheerPath(friendUid, uid, session), {
     from: uid,
@@ -358,7 +358,7 @@ export async function sendCheer(friendUid: string, session: string, label: strin
     session,
     // the rules' limit; workout names are far shorter
     label: label.slice(0, MAX_LABEL_LENGTH),
-    at: Date.now(),
+    at,
   });
 }
 /** Whether you are still in the friend's list (the rules let a friend read their own entry there, so a refusal is

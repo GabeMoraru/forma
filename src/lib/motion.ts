@@ -76,13 +76,15 @@ export function arrive(
   return animate(element, frames, options);
 }
 
+/** how long a glide() takes, for what must keep pace with it */
+export const GLIDE_MS = 360;
 type GlideOptions = number | KeyframeAnimationOptions;
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
  * lands, instead of jumping there (FLIP); one inside another slides by what is left. Without movement under reduced
  * motion.
  */
-export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = 360) {
+export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = GLIDE_MS) {
   const slide = glideFromHere(elements);
   change();
   slide(options);

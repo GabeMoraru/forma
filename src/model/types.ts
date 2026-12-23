@@ -164,7 +164,7 @@ export interface Config {
   on: Record<DateKey, 1>;
   /** location override, per date */
   gym: Record<DateKey, string>;
-  /** time off, first and last day: no workouts and no weekly target. Past ones stay: they explain past weeks */
+  /** time off, first and last day: no workouts, and the streak holds. Past ones stay: they explain past weeks */
   breaks?: {from: DateKey; to: DateKey}[];
   /** the next planned workout as last seen, and how many were finished then (n): once its date has passed with no
       workout finished since, it was missed */
@@ -192,7 +192,7 @@ export interface Config {
   /** a generated block's length and focus, frozen with its workouts, so a later rule change never moves a started block */
   blockShapes?: Record<string, BlockShape>;
   onboarding?: 1;
-  /** by Monday: an open week's [target, target after announced skips] (the target only ever drops); once the week has
+  /** by Monday: an open week's [target, target after announced skips and time off] (the target only ever drops); once the week has
       ended, final as [target, excused, training days done], so later settings or a changed clock keep its result */
   weekTargets?: Record<DateKey, [number, number] | [number, number, number]>;
   /** the last Monday whose week has ended; older saves kept [target, excused] as final up to it */

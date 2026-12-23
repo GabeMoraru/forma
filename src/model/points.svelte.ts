@@ -47,13 +47,13 @@ export function levelOf(xp: number) {
 }
 
 /* ---------- weeks ---------- */
-/** hit: target reached; held: short, but only by announced skips (streak holds); saved: short, with a workout done, and
-    a streak saver spent (streak holds); missed: streak resets; rest: nothing to do (deload, time off, no lift days); open: this week, target not reached yet */
+/** hit: target reached; held: short, but only by announced skips or time off (streak holds; this week can still be hit); saved: short, with a workout done, and
+    a streak saver spent (streak holds); missed: streak resets; rest: nothing to do (deload, no lift days); open: this week, target not reached yet */
 export type WeekResult = 'hit' | 'held' | 'saved' | 'missed' | 'rest' | 'open';
 export interface Week {
   monday: DateKey;
   target: number;
-  /** the target with announced skips ("Can't train today?") taken out */
+  /** the target with announced skips ("Can't train today?") and time off taken out: this many hold the streak */
   excused: number;
   done: number;
   result: WeekResult;
@@ -83,7 +83,7 @@ const forcedDay = (d: DateKey, {on, skip, breaks}: PlanMarks) =>
   !!on[d] && !skip[d] && !deadDays.has(d) && !inBreak(d, breaks);
 /** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
-/** The week's plan days, Monday first: lift days from the first workout on, outside deload. This week's days that have
+/** The week's plan days, Monday first: lift days from the first workout on, outside deload, time off or not. This week's days that have
     passed keep what they were when last seen (cfg.weekLiftDays), so a later change of plan (usual week, forced days, a
     deload starting) re-judges only the days left and never forgives a day already missed. */
 function planDaysOf(week: DateKey, first: DateKey, marks: PlanMarks = store.cfg): boolean[] {
@@ -91,10 +91,7 @@ function planDaysOf(week: DateKey, first: DateKey, marks: PlanMarks = store.cfg)
     kept = seen?.monday === week ? seen.days : null;
   return [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const d = add(week, i);
-    // time off can't be taken for days past, so it always counts, also when the days were last kept before it
-    return kept && d < today()
-      ? !!kept[i] && !inBreak(d, marks.breaks)
-      : d >= first && !deadDays.has(d) && isLiftDay(d, marks);
+    return kept && d < today() ? !!kept[i] : d >= first && !deadDays.has(d) && isLiftDay(d, {...marks, breaks: []});
   });
 }
 /* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: plan days, never more than MAX_TRAINING_DAYS_IN_A_ROW in a row
@@ -122,15 +119,19 @@ function capacity(week: DateKey, planDays: boolean[], trained: Set<DateKey>, exc
   return Math.min(WEEK_TARGET, n);
 }
 /** An open week's target as its plan days still allow, never above the target first seen (cfg.weekTargets), and that
-    target with announced skips taken out: SKIPS_EXCUSED, plus one for each extra day added that week (a workout moved
-    off its day is no skip). */
+    target with time off and announced skips taken out: SKIPS_EXCUSED, plus one for each extra day added that week (a
+    workout moved off its day is no skip). Time off never lowers the target itself, or it would earn XP and streak. */
 function openWeekTargets(week: DateKey, first: DateKey, trained: Set<DateKey>, marks: PlanMarks) {
   const planDays = planDaysOf(week, first, marks),
+    daysNotOff = planDays.map((planned, i) => planned && !inBreak(add(week, i), marks.breaks)),
     extraDays = [0, 1, 2, 3, 4, 5, 6]
       .map((i) => add(week, i))
       .filter((d) => forcedDay(d, marks) && dayMode(d) !== 'pref').length,
-    target = Math.min(store.cfg.weekTargets?.[week]?.[0] ?? WEEK_TARGET, capacity(week, planDays, trained, 0, marks));
-  return {target, excused: Math.min(target, capacity(week, planDays, trained, SKIPS_EXCUSED + extraDays, marks))};
+    target = Math.min(
+      store.cfg.weekTargets?.[week]?.[0] ?? WEEK_TARGET,
+      capacity(week, planDays, trained, 0, {...marks, breaks: []}),
+    );
+  return {target, excused: Math.min(target, capacity(week, daysNotOff, trained, SKIPS_EXCUSED + extraDays, marks))};
 }
 /** the training days that keep the streak in the week of `date` (this one or a later one), were the plan marked so */
 export function daysToKeepStreak(date: DateKey, marks: PlanMarks = store.cfg): number {
@@ -178,10 +179,10 @@ const allWeeks = $derived.by(() => {
           ? 'rest'
           : count >= target
             ? 'hit'
-            : (m === now || m === stillOpen) && !sealed
-              ? 'open'
-              : excused < target && count >= excused
-                ? 'held'
+            : excused < target && count >= excused
+              ? 'held'
+              : (m === now || m === stillOpen) && !sealed
+                ? 'open'
                 : saver && streak && count
                   ? 'saved'
                   : 'missed',
@@ -225,8 +226,11 @@ export function comeback(): {weeksMissed: number; streakEnded: boolean} | null {
   let weeksMissed = 0,
     streakEnded = false;
   for (const w of allWeeks.slice(0, -1).reverse()) {
-    if (w.result === 'rest') continue;
-    if (w.result !== 'missed') break;
+    if (w.result !== 'missed') {
+      // a week with nothing to do, or time off
+      if (!w.done) continue;
+      break;
+    }
     weeksMissed++;
     // the bonus it paid came from the streak it then ended
     streakEnded = w.multiplier > 1;
@@ -239,7 +243,11 @@ export function comeback(): {weeksMissed: number; streakEnded: boolean} | null {
     looks ahead instead (schedule.svelte.ts `planNote`). */
 export function weekSummary(w: Week): string {
   if (w.result === 'hit') return `Week on target: ${w.streak}-week streak`;
-  if (w.result === 'held') return 'Streak kept: you told Forma about the skip';
+  if (w.result === 'held') {
+    if (!w.streak) return '';
+    const hadTimeOff = [0, 1, 2, 3, 4, 5, 6].some((i) => inBreak(add(w.monday, i)));
+    return `Streak kept: ${hadTimeOff ? 'time off never breaks it' : 'you told Forma about the skip'}`;
+  }
   if (w.result === 'saved') return `Streak saved. Hit ${STREAK_SAVER_WEEKS} weeks on target to earn another saver.`;
   return w.result === 'missed' ? '' : 'Rest week done';
 }
