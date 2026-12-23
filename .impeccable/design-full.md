@@ -231,9 +231,9 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Medals.** Struck metal, lit by the same dark room. Shape says the kind (round, hexagon, rounded square), metal the rank (iron, steel, bright; never gold), relief in Unbounded the number. Not earned: a blank with only its rim, no lock. A new one is struck: the blank turns half round, the die hits at 450 ms (violet-white flash, one ring in the medal's shape), it rocks to rest. On the finish sheet the blank leaves its row for the stage, the rest dims, and the medal comes back to its name; one a workout. In Progress the case holds each family's highest; a tap brings it to the front, to turn, with its tiers. Without WebGL: the same medal as an SVG.
 
-**Finish and recaps.** The stage, then rows on the sheet: bests (the old number stands, the new one rolls over it in mint), the XP well (raised track, chips), what is next. Weekly recap: the same stage, the week's marks filling, the streak ticking up. Block recap: up to four screens of one height, progress segments on top, Next under the thumb, and a 1080x1920 picture to share, weights only when switched on.
+**Finish and recaps.** The stage, then rows on the sheet: bests (the old number stands, the new one rolls over it in mint), the XP well (raised track, chips), what is next as a plain line (a fill means it opens something). Weekly recap: the same stage, the week's marks filling, the streak ticking up. Block recap: up to four screens of one height, progress segments on top, Next under the thumb, and a 1080x1920 picture to share, weights only when switched on.
 
-**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of 56px reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
+**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A logged set, unchanged, turns the violet button into a raised Update set, so Finish is the only call. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of 56px reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
 
 **Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
 
@@ -243,7 +243,7 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Set track.** One 5px pill per exercise: raised, violet with a glow when open, mint when done.
 
-**Rows.** Thumbnail, bold name, muted detail and a chevron, divided by hairlines; a superset gets its own outlined card.
+**Rows.** Thumbnail, bold name, muted detail, the load in text white and a chevron, divided by hairlines; a superset gets its own outlined card.
 
 **Calendar.** Rest days are a muted number, nothing else. A workout is a solid violet-tinted tile (mint-tinted once done) lying behind its number, named Upper or Lower; time off and off weeks are one quiet band across their days; a missed workout is a dashed outline, a skipped day a small cross, today a violet ring. No legend: a tap opens the day's sheet. When the plan changes, each workout tile slides from its old day to its new one, nearest first (560ms, `--ease-sheet`, 45ms apart).
 
