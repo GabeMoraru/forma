@@ -44,7 +44,8 @@
     <!-- its code can't load (offline before it was ever cached): the finish mark stands in -->
     <span class="stageMark"><Icon name="check" size={72} /></span>
   {/await}
-  <dl class="finishStats">
+  <!-- counting numbers inside a live region (the block recap) would be read out at every step -->
+  <dl class="finishStats" aria-live="off">
     {#each stats as { label, value, won }, i (label)}
       <div style="--i:{i}" class={[won && 'won']}>
         <dt>{label}</dt>

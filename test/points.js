@@ -3,7 +3,7 @@
 // skips, missed), the streak and its bonus, XP that ignores load, frozen targets; then the UI: a finished workout's XP,
 // Skip on the rest bar, the header's level ring and the Progress sheet at 320 px.
 import assert from 'node:assert/strict';
-import open, {launch} from './support/app.js';
+import open, {launch, settled} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 import {logKey, sessionId} from '../src/model/keys.ts';
@@ -529,9 +529,42 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     );
     // started two days ago and left open: the time it took comes from its sets
     await fresh.evaluate(() => (Object.values(T.store.sess)[0].started = Date.now() - 2 * 86400000));
+    assert.deepEqual(
+      await fresh.evaluate(() => ['t4', 't78', 'zz9'].map(T.badgeName)),
+      ['4 weeks on target', '78 weeks on target', 'Badge'],
+      'a newer build’s badge ids read as names',
+    );
+    // while the finished sheet's code loads the button says so, and Close calls it off
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    for (const code of ['**/CompleteSheet-*.js', '**/GuideSection-*.js'])
+      await fresh.route(code, async (route) => {
+        await held;
+        await route.continue();
+      });
+    await tap('#finish');
+    await tap('#confirmFinish');
+    await fresh.waitForSelector('#confirmFinish:disabled:has-text("Finishing…")');
+    await tap('#shClose');
+    // a sheet whose code comes late doesn't replace the one asked for after it
+    await fresh.evaluate(() => {
+      void T.openGuideSection('points');
+      return T.openGuide();
+    });
+    release();
+    await fresh.waitForLoadState('networkidle');
+    assert.equal(await fresh.locator('#sheetTitle').innerText(), 'Guide', 'the last sheet asked for stays');
+    assert(await fresh.evaluate(() => !!T.liveSession()), 'closed while it loaded: not finished');
+    await tap('#shClose');
+    await settled(fresh);
+    // the medal's code can't load: its row names it all the same, and the stage keeps its light
+    await fresh.route('**/Medal-*.js', (route) => route.abort());
     await tap('#finish');
     await tap('#confirmFinish');
     await fresh.waitForSelector('dialog[open] .xpGain');
+    await fresh.waitForSelector('.strikeRow[data-named]:has-text("First workout")');
+    assert.equal(await fresh.locator('.stage[data-dimmed]').count(), 0, 'no medal: the stage never dims');
+    await fresh.unroute('**/Medal-*.js');
     assert.match(await fresh.locator('dialog[open] .stage').innerText(), /Minutes?\s+\d{1,2}\b/, 'not days of minutes');
     assert.equal(await fresh.locator('.strikeRow').count(), 1, 'one medal: the first workout');
     assert.match(await fresh.locator('.xpHead b').innerText(), /^\+\d+ XP$/);

@@ -232,6 +232,18 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(150);
   hd = await head();
   check(hd.letter === 'B' && headShows(hd, want[1], want[0]), 'tab B1 shows B and names A', JSON.stringify(hd));
+  // swapping B, then undoing it, stays on B
+  const swapped = await p.evaluate(() => {
+    const s = T.liveSession(),
+      b = T.pagesOf(s)[T.ui.session.page][1].i,
+      planned = T.exAt(s, b);
+    T.swapExercise(s.id, b, T.swapOptions(s, b)[0]);
+    return {b, planned, changed: T.exAt(s, b) !== planned};
+  });
+  const letter = () => p.locator('#exHead .exLetter').textContent();
+  check(swapped.changed && (await letter()) === 'B', 'a swapped B stays shown', JSON.stringify(swapped));
+  await p.evaluate((b) => T.undoSwap(T.liveSession().id, b), swapped.b);
+  check((await letter()) === 'B', 'and so does its undo');
   await p.click('.setTabs [data-set="0"]');
   await p.waitForTimeout(150);
   const logSet = async () => {

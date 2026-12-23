@@ -10,7 +10,7 @@ import {shortName} from '../names.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
-import {loadLazySheet, loadMoreSheets} from './lazy.ts';
+import {loadLazySheet, loadMoreSheets, trackRequest} from './lazy.ts';
 import type JumpSheet from './JumpSheet.svelte';
 import type SwapSheet from './SwapSheet.svelte';
 import {markWeekRecapSeen} from '../../app/recaps.ts';
@@ -47,18 +47,18 @@ export async function openFinishSheet(session: Session) {
   });
 }
 /** Finishes a workout and shows how it went. The sheet's code comes first, so both happen at once; when it can't load,
-    the workout finishes without it (Today says so). */
-export function finishWorkout(s: Session) {
-  void Promise.race([
-    loadCompleteSheet().catch(() => null),
-    new Promise<null>((resolve) => setTimeout(resolve, FINISH_WAITS_MS, null)),
-  ]).then((loaded) => {
-    // a second tap while it loaded
-    if (s.done) return;
-    const {name, ...summary} = finish(s);
-    if (loaded) openSheet(name + ' complete', loaded.default, summary);
-    else closeSheet();
-  });
+    the workout finishes without it (Today says so). Closing the sheet or leaving the screen meanwhile calls it off.
+    Settles when it is over: until then the button tapped says it is working. */
+export async function finishWorkout(s: Session): Promise<void> {
+  const stillWanted = trackRequest(),
+    loaded = await Promise.race([
+      loadCompleteSheet().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(resolve, FINISH_WAITS_MS, null)),
+    ]);
+  if (s.done || !stillWanted()) return;
+  const {name, ...summary} = finish(s);
+  if (loaded) void openSheet(name + ' complete', loaded.default, summary);
+  else closeSheet();
 }
 /** an exercise's form demo and cues */
 export async function demoSheet(ex: string, back?: () => void) {

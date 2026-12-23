@@ -94,6 +94,16 @@ const check = (ok, name, info) => {
         check(!errors.length, who + ': no page errors', errors);
       }),
     );
+    // the Gyms screen's code can't load on the first run: it says so, and Try again opens it
+    const offline = await b.newPage();
+    await offline.route('**/Setup-*.js', (route) => route.abort());
+    await open(offline, {settleMs: 0});
+    await offline.click('#go');
+    await offline.waitForSelector('#setupProblem');
+    await offline.unroute('**/Setup-*.js');
+    await offline.click('#setupProblem button');
+    await offline.waitForSelector('#setupDone');
+    check(true, 'first run: Gyms opens on Try again once its code can load');
     // the owner's pre-gyms setup still converts to the original two gyms
     const p = await b.newPage();
     await p.addInitScript(() =>

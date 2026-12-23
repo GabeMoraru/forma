@@ -545,6 +545,17 @@ const badgeFamilies = $derived.by((): BadgeFamily[] => {
 });
 export const badgesByFamily = (): BadgeFamily[] => badgeFamilies;
 export const badges = (): Badge[] => badgeFamilies.flatMap((family) => family.tiers);
+/** A badge's name by its id. A friend's newer build can have tiers this one lacks: a family's next one is named by its
+    rule, an unknown family just "Badge". */
+export function badgeName(id: string): string {
+  const known = badges().find((badge) => badge.id === id);
+  if (known) return known.name;
+  const [, letter, count] = /^([a-z])(\d{1,4})$/.exec(id) ?? [],
+    family = Object.values(BADGE_FAMILIES).find(({tiers}) =>
+      Object.keys(tiers).some((tier) => RegExp(`^${letter}\\d`).test(tier)),
+    );
+  return family && count ? family.title(Number(count)) : 'Badge';
+}
 export interface NextBadge {
   badge: Badge;
   count: number;

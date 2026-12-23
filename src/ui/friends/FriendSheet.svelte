@@ -5,7 +5,7 @@
   import '../../styles/friends.css';
   import {friends, removeFriend, sharedThisWeek, streakOf, weeksWith} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
-  import {badges, levelStart} from '../../model/points.svelte.ts';
+  import {badgeName, levelStart} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
   import {grow, reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
@@ -17,7 +17,6 @@
   const p = $derived(friend?.profile ?? null);
   const together = $derived(weeksWith(p));
   const thisWeek = $derived(sharedThisWeek(p) ? p?.week : undefined);
-  const badgeNames = $derived(new Map(badges().map((b) => [b.id, b.name])));
   let confirmRemove = $state(false);
   // why a cheer didn't go through (under that workout), or Remove (under the button)
   let cheerProblem = $state<{session: string; message: string} | null>(null);
@@ -84,7 +83,7 @@
   {#if p.badges.length}
     <h3 class="cueHead">Badges</h3>
     <p class="badgeChips">
-      {#each p.badges as id (id)}<span><Icon name="star" size={13} />{badgeNames.get(id) ?? id}</span>{/each}
+      {#each p.badges as id (id)}<span><Icon name="star" size={13} />{badgeName(id)}</span>{/each}
     </p>
   {/if}
 {:else}

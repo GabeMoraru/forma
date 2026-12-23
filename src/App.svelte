@@ -8,7 +8,7 @@
   import {watchFriends} from './app/friends.svelte.ts';
   import {keepWeeksSettled} from './app/weeks.svelte.ts';
   import {saveStatus, store} from './model/store.svelte.ts';
-  import {grow} from './ui/motion.ts';
+  import {grow, rise} from './ui/motion.ts';
   import {syncWidgetWithNextWorkout} from './app/widget.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
@@ -33,6 +33,7 @@
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
   const screen = $derived(authState.signedOut || !store.cfg.gyms ? 'welcome' : ui.view);
+  let setupTries = $state(0);
   // Gyms loads apart from the first screen: warmed with the lazy sheets, and here for a first run, whose next step it is
   $effect(() => {
     if (screen === 'welcome') void loadSetupScreen().catch(() => {});
@@ -151,13 +152,16 @@
   {:else if screen === 'hist'}
     <Library />
   {:else if screen === 'setup'}
-    {#await loadSetupScreen() then { default: Setup }}
-      <Setup />
-    {:catch}
-      <p class="note problem" role="alert">
-        {whyNotLoaded()}
-      </p>
-    {/await}
+    {#key setupTries}
+      {#await loadSetupScreen() then { default: Setup }}
+        <Setup />
+      {:catch}
+        <div id="setupProblem" in:rise>
+          <p class="note problem" role="alert">{whyNotLoaded()}</p>
+          <button class="primary" onclick={() => setupTries++}>Try again</button>
+        </div>
+      {/await}
+    {/key}
   {:else}
     <Today />
   {/if}

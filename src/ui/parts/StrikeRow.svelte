@@ -2,6 +2,7 @@
 <script lang="ts">
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import type {MedalLook} from '../art/medal.ts';
+  import Icon from '../Icon.svelte';
 
   let {
     look,
@@ -27,6 +28,12 @@
     ROW_SIZE = 56,
     // it stays on the stage until it has rocked to rest
     HOLD_MS = 1150;
+  const medalCode = import('./Medal.svelte');
+  let medal = $state<'loading' | 'loaded' | 'failed'>('loading');
+  medalCode.then(
+    () => (medal = 'loaded'),
+    () => (medal = 'failed'),
+  );
   let slot: HTMLElement;
   // nothing may move: the row is as it ends, the medal fading in
   const still = reducedMotion.matches;
@@ -41,7 +48,13 @@
   // scrolled past the stage, it is struck where it is, only larger
   let onStage = 'scale(.44)';
   $effect(() => {
-    if (!ready || still) return;
+    if (!ready || still || medal === 'loading') return;
+    // its code can't load (offline before it was ever cached): the row names it, and the stage keeps its light
+    if (medal === 'failed') {
+      phase = 'struck';
+      named = true;
+      return;
+    }
     const stage = slot.closest('.sheetBody')?.querySelector('.stage')?.getBoundingClientRect(),
       panel = slot.closest('dialog')?.getBoundingClientRect(),
       from = slot.getBoundingClientRect();
@@ -69,15 +82,18 @@
 
 <div class="strikeRow" data-phase={phase} data-named={named || undefined}>
   <span class="strikeSlot" bind:this={slot}>
+    {#if medal === 'failed'}<Icon name="star" size={28} />{/if}
     <span class="strikeFlight" style:transform={resting} bind:this={flight}>
-      {#await import('./Medal.svelte') then { default: Medal }}
-        <Medal
-          look={{...look, earned: phase !== 'blank'}}
-          mode={phase === 'blank' ? 'still' : 'strike'}
-          size={STAGE_SIZE}
-          onStrike={struck}
-        />
-      {/await}
+      {#if medal === 'loaded'}
+        {#await medalCode then { default: Medal }}
+          <Medal
+            look={{...look, earned: phase !== 'blank'}}
+            mode={phase === 'blank' ? 'still' : 'strike'}
+            size={STAGE_SIZE}
+            onStrike={struck}
+          />
+        {/await}
+      {/if}
     </span>
   </span>
   {#key named}

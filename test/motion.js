@@ -257,6 +257,8 @@ const shots = process.env.SHOTS;
             await closedCleanly('Escape');
 
             // a double tap on Finish workout: the reward sheet that arrives under the second tap stays up
+            // (its code loaded, as once the app is idle: until it is there, a close calls the finish off)
+            await p.evaluate(() => T.warmLazySheets());
             await tap('#finish');
             await settle(true).catch(() => {});
             const box = await p.locator('#confirmFinish').boundingBox(),
@@ -264,6 +266,7 @@ const shots = process.env.SHOTS;
               y = box.y + box.height / 2;
             await p.touchscreen.tap(x, y);
             await p.touchscreen.tap(x, y);
+            await p.waitForSelector('#done');
             const arrival = await p.evaluate(
               ({x, y}) => {
                 const panel = document.getElementById('panel');

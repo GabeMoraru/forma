@@ -225,7 +225,7 @@ export function swapExercise(
     throw new Error('swapExercise: ' + exercise + ' cannot take slot ' + slotIndex + ' of ' + sessionId);
   const machine = gym_lacks_machine ? onlyMachineOf(exAt(s, slotIndex)) : null;
   if (gym_lacks_machine && !machine) throw new Error('swapExercise: no single machine to untick');
-  changeExercises(s, () => {
+  changeExercises(s, slotIndex, () => {
     s.ex = {...s.ex, [slotIndex]: exercise};
     const gym = gymById(s.gym);
     if (!machine || !gym) return;
@@ -242,7 +242,7 @@ export function undoSwap(sessionId: string, slotIndex: number): string {
   const s = openSession(sessionId),
     key = swapKey(sessionId, slotIndex);
   if (loggedSets(s, slotIndex)) return SWAP_LOCKED;
-  changeExercises(s, () => {
+  changeExercises(s, slotIndex, () => {
     const gym = gymById(s.gym),
       unticked = equipmentUntickedBySwap.get(key);
     if (unticked && gym) {
@@ -258,13 +258,19 @@ export function undoSwap(sessionId: string, slotIndex: number): string {
   return '';
 }
 /* Changes which exercises an open workout holds. A slot whose exercise changed loses its unsaved fields; the open
-   screen and the running rest stay on their slots, since a machine gone from the gym can drop another slot's screen. */
-function changeExercises(s: Session, change: () => void) {
+   screen and the running rest stay on their slots, since a machine gone from the gym can drop another slot's screen;
+   the changed slot, when it is on the open screen, is the one shown after (either half of a superset). */
+function changeExercises(s: Session, changedSlot: number, change: () => void) {
   const slotOnPage = (page: number) => pagesOf(s)[page]?.[0].i,
     pageOfSlot = (slotIndex: number) => pagesOf(s).findIndex((page) => page.some((x) => x.i === slotIndex)),
+    firstSetOfSlot = (slotIndex: number) => {
+      const page = pagesOf(s)[pageOfSlot(slotIndex)];
+      return page && setSeq(page).findIndex((x) => page[x.e].i === slotIndex);
+    },
     draftSlot = (draftKey: string) => parseInt(draftKey),
     isOpen = ui.session.id === s.id,
-    openSlot = isOpen ? slotOnPage(ui.session.page) : undefined,
+    onOpenPage = isOpen && pageOfSlot(changedSlot) === ui.session.page,
+    openSlot = onOpenPage ? changedSlot : isOpen ? slotOnPage(ui.session.page) : undefined,
     restSlot = ui.rest?.session_id === s.id ? slotOnPage(ui.rest.page) : undefined,
     exerciseBefore = new Map(Object.keys(ui.draft).map((draftKey) => [draftKey, exAt(s, draftSlot(draftKey))]));
   change();
@@ -273,7 +279,7 @@ function changeExercises(s: Session, change: () => void) {
       if (exAt(s, draftSlot(draftKey)) !== exercise) delete ui.draft[draftKey];
     if (openSlot !== undefined) ui.session.page = Math.max(0, pageOfSlot(openSlot));
     // a new exercise can have more or fewer sets (one per side)
-    ui.session.set = undefined;
+    ui.session.set = onOpenPage ? firstSetOfSlot(changedSlot) : undefined;
   }
   if (restSlot !== undefined && ui.rest) {
     const page = pageOfSlot(restSlot);

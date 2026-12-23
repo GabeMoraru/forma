@@ -132,6 +132,20 @@ try {
   await page.reload();
   await page.waitForSelector('#guideBtn', {timeout: 15000});
   assert.match(await entryScript(page), /-next-/);
+  // and it opens that build's lazy sheets, never loaded online: a workout starts, and finishes with sets missing
+  await page.click('#start');
+  // not a Lift day: it asks which gym to start early at
+  await page.waitForSelector('#log, dialog[open] [data-gym]');
+  if (!(await page.locator('#log').count())) await page.click('dialog[open] [data-gym]');
+  await page.waitForSelector('dialog[open]', {state: 'detached'});
+  await page.fill('#L', '20');
+  await page.fill('#R', '5');
+  await page.click('[data-rir="1"]');
+  await page.click('#log');
+  await page.click('#finish');
+  await page.click('#confirmFinish');
+  await page.click('#done');
+  assert.deepEqual(errors, []);
   // back on the first build for what follows
   await context.setOffline(false);
   servedDir = currentDir;

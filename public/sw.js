@@ -44,7 +44,10 @@ async function cacheLoaded(urls) {
     url.search = '';
     if (await cache.match(url.href, ANY)) continue;
     const response = await fetch(url.href).catch(() => null);
-    if (response && usable(response)) await cache.put(url.href, await stamped(response));
+    if (!response || !usable(response)) continue;
+    if (response.headers.get('content-type')?.includes('text/html'))
+      await savePage(cache, url.href, response).catch(() => {});
+    else await cache.put(url.href, await stamped(response));
   }
 }
 
@@ -79,18 +82,30 @@ async function networkFirst(event) {
   ]);
 }
 
-/** Keeps a page only once the files it loads are kept: a launch that showed the last copy never fetched a new build's,
-    and a page without its code is a blank app offline. */
+/** Keeps a page only once everything it can load is kept, lazy sheets too: a launch that showed the last copy never
+    fetched a new build's files, and offline a workout could not be finished without them. */
 async function savePage(cache, href, response) {
-  const page = await stamped(response);
-  for (const [, path] of (await page.clone().text()).matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)) {
-    const url = new URL(path, href).href;
-    if (await cache.match(url, ANY)) continue;
-    const file = await fetch(url);
-    // the last page stays
-    if (!usable(file)) return;
-    await cache.put(url, await stamped(file));
-  }
+  const page = await stamped(response),
+    wanted = new Set();
+  const keep = async (url) => {
+    if (wanted.has(url)) return;
+    wanted.add(url);
+    let file = await cache.match(url, ANY);
+    if (!file) {
+      const loaded = await fetch(url);
+      // the last page stays
+      if (!usable(loaded)) throw new Error('not kept: ' + url);
+      file = await stamped(loaded);
+      await cache.put(url, file.clone());
+    }
+    // a script names the hashed files it loads later
+    if (url.endsWith('.js'))
+      await Promise.all(
+        [...(await file.text()).matchAll(/[\w.-]+-[\w-]{8}\.(?:js|css)\b/g)].map(([name]) => keep(new URL(name, url).href)),
+      );
+  };
+  const named = [...(await page.clone().text()).matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)];
+  await Promise.all(named.map(([, path]) => keep(new URL(path, href).href)));
   await cache.put(href, page);
   await prune();
 }

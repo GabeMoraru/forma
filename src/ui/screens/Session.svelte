@@ -406,6 +406,13 @@
     turning = false;
     card?.classList.remove('turning');
   }
+  // while the finished sheet's code loads
+  let finishing = $state(false);
+  async function finishNow(session: Session) {
+    finishing = true;
+    await finishWorkout(session);
+    finishing = false;
+  }
   function swap(slotIndex: number) {
     if (!s) return;
     const session = s,
@@ -487,6 +494,7 @@
       class={['text', mainDone && 'ready']}
       id="finish"
       use:pulse={mainDone}
+      disabled={finishing}
       onclick={() => {
         if (!totalLogged(s)) {
           // said above Log set, where the first set is logged
@@ -494,11 +502,11 @@
           entryProblem = {set: shownSetDraftKey(), text: 'Log a set before finishing'};
           return;
         }
-        if (mainDone) return finishWorkout(s);
+        if (mainDone) return void finishNow(s);
         openFinishSheet(s);
       }}
     >
-      Finish
+      {finishing ? 'Finishing…' : 'Finish'}
     </button>
   </header>
   <div class="track">
@@ -714,8 +722,9 @@
       </button>
       <button
         id="next"
+        disabled={finishing}
         onclick={() =>
-          ends ? finishWorkout(s) : move(last ? pages.findIndex((q) => pageHasSetsLeft(s, q)) : pageIndex + 1)}
+          ends ? void finishNow(s) : move(last ? pages.findIndex((q) => pageHasSetsLeft(s, q)) : pageIndex + 1)}
       >
         {ends ? 'Finish' : last ? 'Missed sets' : 'Next'}
         <Icon name="right" size={17} />
