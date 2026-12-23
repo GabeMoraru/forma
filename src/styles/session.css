@@ -365,8 +365,30 @@
     opacity 0.15s,
     background-color var(--dur-fast);
 }
-.effort.gated #rir button:not(.goal) {
+.effort.gated #rir button {
   opacity: 0.45;
+}
+.effort.gated #rir .goal {
+  opacity: 0.75;
+}
+/* the swap sheet: Do it later lines up with the thumbnails above it */
+.swapLater > svg:first-child {
+  flex: none;
+  box-sizing: content-box;
+  padding-inline: 18px;
+}
+/* under Update set: take the set back, then that it is gone */
+.note.afterLog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin: 4px 0 -10px;
+}
+#removeSet {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
 }
 /* last time's set, under the steppers it is compared with */
 .lastTime {
@@ -510,7 +532,7 @@
   width: 76px;
   height: 76px;
   margin: -38px 0 0 -38px;
-  border: 2px solid var(--mint);
+  border: 2.5px solid var(--mint);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -573,10 +595,13 @@
 }
 @media (max-height: 740px) {
   .fieldRow {
-    margin-top: 11px;
+    margin-top: 8px;
+  }
+  .lastTime {
+    margin-top: 5px;
   }
   .restBar {
-    margin-top: 10px;
+    margin-top: 8px;
   }
   .exThumb .repPreview {
     width: 58px;
@@ -653,7 +678,7 @@
   }
   .logger .primary {
     min-height: 48px;
-    margin-top: 12px;
+    margin-top: 10px;
   }
 }
 /* the exercise's reference rows in one card, hairlines between them (inset past the icons) */

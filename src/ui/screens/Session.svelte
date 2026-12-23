@@ -2,7 +2,16 @@
   import {flushSync, tick} from 'svelte';
   import {fade} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, isSwapped, logSet, setDraftKey, startRest, swapExercise, undoSwap} from '../../app/session.ts';
+  import {
+    endRest,
+    isSwapped,
+    logSet,
+    removeSet,
+    setDraftKey,
+    startRest,
+    swapExercise,
+    undoSwap,
+  } from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
@@ -52,6 +61,8 @@
   // or with no RIR picked, the question by the RIR choices
   let entryProblem = $state<{set: string; text: string; asks_rir?: boolean} | null>(null);
   let swapProblem = $state('');
+  // the set just taken back (by its draft key), with its undo
+  let removedSet = $state.raw<{set: string; undo: () => void} | null>(null);
   // a screen is one exercise or a superset pair; its sets run A1, B1, A2, B2…
   const pageIndex = $derived(Math.max(0, Math.min(ui.session.page, pages.length - 1)));
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
@@ -291,6 +302,19 @@
       ]);
     });
   }
+  function remove(slotIndex: number, setIndex: number) {
+    if (!s) return;
+    // the logger stays on this set, now with its target
+    const at = position;
+    removedSet = {set: setDraftKey(slotIndex, setIndex), undo: removeSet(s.id, slotIndex, setIndex)};
+    move(pageIndex, at);
+  }
+  function undoRemove() {
+    const at = position;
+    removedSet?.undo();
+    removedSet = null;
+    move(pageIndex, at);
+  }
   function jump() {
     if (!s) return;
     openSheet(workoutName(s), JumpSheet, {session: s, pages, current: pageIndex, onjump: (n: number) => move(n)});
@@ -325,11 +349,18 @@
     return plural(history.length, 'workout') + (percent ? ` · ${percent > 0 ? '+' : '−'}${Math.abs(percent)}%` : '');
   };
 
+  /** the sheet a swap was picked in is mostly out of the way: the turn is seen whole */
+  const SHEET_LEAVES_MS = 130;
   /** The exercise's card turns over like a page and shows the new exercise on its other side. */
-  async function turnOver(direction: 1 | -1, change: () => string) {
+  async function turnOver(direction: 1 | -1, change: () => string, delay = 0) {
     const card = document.querySelector('#exercise .exBody'),
       turned = (degrees: number) => ({transform: `perspective(1100px) rotateY(${degrees * direction}deg)`});
-    const away = animate(card, [turned(0), turned(-90)], {duration: 190, easing: EASE.in, fill: 'forwards'});
+    const away = animate(card, [turned(0), turned(-90)], {
+      duration: 190,
+      delay,
+      easing: EASE.in,
+      fill: 'forwards',
+    });
     await away?.finished.catch(() => {});
     flushSync(() => (swapProblem = change()));
     away?.cancel();
@@ -349,7 +380,7 @@
       later = another.find((n) => n > pageIndex) ?? another[0];
     openSwapSheet(session, slotIndex, {
       onswap: (exercise, gym_lacks_machine) =>
-        void turnOver(1, () => swapExercise(session.id, slotIndex, exercise, {gym_lacks_machine})),
+        void turnOver(1, () => swapExercise(session.id, slotIndex, exercise, {gym_lacks_machine}), SHEET_LEAVES_MS),
       onlater: later === undefined ? null : () => move(later),
     });
   }
@@ -490,7 +521,7 @@
           <p class="ssNote">
             <Icon name="link" size={14} /><b>Superset</b><span>
               with <ShortName ex={pg[1 - ei].ex} />
-              {#if !firstRoundLogged}<span class="nw">· no rest between</span>{/if}
+              {#if !firstRoundLogged}<span class="nw">· no rest</span>{/if}
             </span>
           </p>
         {:else if sl.optional}
@@ -582,6 +613,17 @@
                 ? 'Update set'
                 : 'Log set'}{/if}
           </button>
+          <!-- one line for both: Remove set, then that it is gone -->
+          {#if done || removedSet?.set === id}
+            <p class="note afterLog" transition:grow>
+              {#if done}
+                <button class="text" id="removeSet" onclick={() => remove(i, k)}>Remove set</button>
+              {:else}
+                <span id="setRemoved" role="status">Set removed</span>
+                <button class="text" id="undoRemove" onclick={undoRemove}>Undo</button>
+              {/if}
+            </p>
+          {/if}
         </div>
       </div>
       <!-- a superset's A/B pick swaps the reference rows: they rise in for the other exercise -->
@@ -597,13 +639,13 @@
           <SetupRow station={key} onclick={() => openMachineSetup(key)} />
           <!-- until its first set is logged; last, so nothing moves up when it goes -->
           {#if isSwapped(s, i)}
-            <div class="row" id="swapped" out:grow>
+            <div class="row" id="swapped" transition:grow>
               <Icon name="swap" />
               <span class="name">Swapped for today</span>
               <button class="text" id="undoSwap" onclick={() => turnOver(-1, () => undoSwap(s.id, i))}>Undo</button>
             </div>
           {:else if !loggedSets(s, i)}
-            <button class="row" id="swapExercise" out:grow onclick={() => swap(i)}>
+            <button class="row" id="swapExercise" transition:grow onclick={() => swap(i)}>
               <Icon name="swap" />
               <span class="name">Swap exercise<small>Machine taken or missing</small></span>
               <Icon name="right" size={17} />

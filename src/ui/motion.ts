@@ -36,6 +36,9 @@ export const pill: Action<HTMLElement> = (group) => {
     const from = (ghostNow ?? previous).getBoundingClientRect();
     stopRunning?.();
     group.classList.add('pillMoving');
+    // its fill at once, not fading in from the old look: the ghost wears it from its first frame, and hands it back
+    // whole at the end
+    next.style.transitionProperty = 'transform';
     const look = getComputedStyle(next);
     const ghost = document.createElement('i');
     ghost.className = 'pill';
@@ -70,6 +73,8 @@ export const pill: Action<HTMLElement> = (group) => {
       ghost.remove();
       next.classList.remove('pillTarget');
       group.classList.remove('pillMoving');
+      void getComputedStyle(next).backgroundColor;
+      next.style.removeProperty('transition-property');
     };
     stopRunning = end;
     slide.onfinish = end;

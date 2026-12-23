@@ -401,6 +401,8 @@ h2.fieldLabel {
 }
 .rollingDigit {
   display: inline-block;
+  /* a space keeps its width in a box of its own */
+  white-space: pre;
   position: relative;
 }
 .rollingDigit::after {

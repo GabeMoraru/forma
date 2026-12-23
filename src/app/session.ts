@@ -18,7 +18,7 @@ import {
   plannedExerciseAt,
   setSeq,
 } from '../model/select.svelte.ts';
-import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
+import {nextSetAfter, pageHasSetsLeft, removeLoggedSet, restAfterSet, type NextSet} from '../model/sets.ts';
 import {onlyMachineOf, swapOptions} from '../model/swap.ts';
 import {
   gymById,
@@ -144,6 +144,29 @@ export function logSet(
   };
 }
 
+/** Takes a logged set back, with the rest that followed it. The slot keeps its exercise (`s.ex`): two devices' copies
+    merge their pins, so one dropped here would come back. Returns the undo. */
+export function removeSet(sessionId: string, slotIndex: number, setIndex: number): () => void {
+  const s = openSession(sessionId),
+    slotKey = logKey(s.tpl, slotIndex),
+    entry = s.log[slotKey]?.[setIndex];
+  if (!entry) throw new Error('removeSet: set ' + setIndex + ' of slot ' + slotIndex + ' is not logged');
+  const removed = {...entry},
+    r = ui.rest;
+  removeLoggedSet(s, slotIndex, setIndex);
+  // "All sets logged" is no longer true either
+  if (r?.session_id === s.id && (r.nothing_left_to_log || (r.logged.slot === slotKey && r.logged.k === setIndex)))
+    endRest();
+  saveSess(s.id);
+  return () => {
+    const open = openSession(sessionId);
+    // logged again since: that one stays
+    if (open.log[slotKey]?.[setIndex]) return;
+    open.log[slotKey][setIndex] = {...removed, ts: setLoggedAt(open, slotKey, setIndex)};
+    saveSess(open.id);
+  };
+}
+
 /* ---------- swapping an exercise ---------- */
 const SWAP_LOCKED = 'Sets are logged here, so it can’t change today.';
 /** equipment a swap unticked in the gym, by draft-style slot key, for its undo (until the app closes) */
@@ -186,14 +209,17 @@ export function undoSwap(sessionId: string, slotIndex: number): string {
     key = swapKey(sessionId, slotIndex);
   if (loggedSets(s, slotIndex)) return SWAP_LOCKED;
   changeExercises(s, () => {
-    const {[slotIndex]: _swapped, ...pinned} = s.ex ?? {};
-    s.ex = pinned;
     const gym = gymById(s.gym),
       unticked = equipmentUntickedBySwap.get(key);
-    if (!unticked || !gym) return;
-    gym.eq = [...new Set([...gym.eq, ...unticked])];
-    equipmentUntickedBySwap.delete(key);
-    saveCfg();
+    if (unticked && gym) {
+      gym.eq = [...new Set([...gym.eq, ...unticked])];
+      equipmentUntickedBySwap.delete(key);
+      saveCfg();
+    }
+    // pinned, not left out: another copy of the workout still holds the swap, and merging takes in pins it lacks
+    const {[slotIndex]: _swapped, ...pinned} = s.ex ?? {},
+      planned = plannedExerciseAt(s, slotIndex);
+    s.ex = planned ? {...pinned, [slotIndex]: planned} : pinned;
   });
   return '';
 }

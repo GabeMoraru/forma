@@ -121,13 +121,12 @@ body::before {
 }
 button,
 input,
-summary {
+textarea {
   font: inherit;
   color: inherit;
 }
 /* a long press on a control or picture opens no callout or text selection (iOS) */
 button,
-summary,
 label,
 img,
 canvas {
@@ -135,8 +134,7 @@ canvas {
   -webkit-user-select: none;
   user-select: none;
 }
-button,
-summary {
+button {
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -157,8 +155,7 @@ button {
     box-shadow 0.2s,
     opacity 0.2s;
 }
-button:active,
-summary:active {
+button:active {
   transform: scale(0.955);
 }
 button:disabled {
@@ -303,10 +300,6 @@ th {
   font-size: 0.75rem;
   color: var(--muted);
 }
-summary {
-  padding: 13px 0;
-  transition: transform 0.2s;
-}
 /* Mobile first: press feedback instead of hover */
 button:active {
   filter: brightness(1.13);
@@ -337,8 +330,7 @@ button:active {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  button:active,
-  summary:active {
+  button:active {
     transform: none;
   }
 }
@@ -368,7 +360,6 @@ form label[for='gName'] {
   select,
   input,
   label,
-  summary,
   a {
     transition:
       color 0.18s,
