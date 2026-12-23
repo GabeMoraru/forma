@@ -26,7 +26,7 @@
     const was = openId,
       // a tier lower or higher than the one in the case doesn't travel: it would arrive as another medal
       start = next || (open && shown === held(open)) ? from?.getBoundingClientRect() : undefined;
-    height = root.offsetHeight;
+    height = root.getBoundingClientRect().height;
     openId = next;
     pickedId = '';
     await tick();

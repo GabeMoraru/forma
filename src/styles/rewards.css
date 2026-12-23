@@ -173,37 +173,6 @@
     box-shadow: 0 0 0 14px #beaaff00;
   }
 }
-.burst {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  pointer-events: none;
-}
-.burst i {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  margin: -3px;
-  border-radius: 50%;
-  background: var(--violet);
-  opacity: 0;
-  animation: burst 0.75s var(--at) var(--ease-out) both;
-}
-.burst i:nth-child(odd) {
-  background: var(--mint);
-}
-@keyframes burst {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(-8px) scale(1.2);
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(-42px) scale(0.3);
-  }
-}
 .xpChips {
   display: flex;
   flex-wrap: wrap;
@@ -274,7 +243,6 @@
   transform: translateX(-100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .burst,
   .xpGain .reward:after {
     display: none;
   }
