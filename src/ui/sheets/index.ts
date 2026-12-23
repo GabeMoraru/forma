@@ -110,7 +110,8 @@ export const warmLazySheets = () =>
     loadProgressSheet(),
     loadWeekRecapSheet(),
     loadBlockRecapSheet(),
-    // drawn inside sheets, loaded by the parts that show them
+    // drawn inside sheets and Today, loaded by the parts that show them
+    import('../friends/CheerCard.svelte'),
     import('../parts/BodyMap.svelte'),
     import('../parts/Medal.svelte'),
     loadFriendsSheet(),

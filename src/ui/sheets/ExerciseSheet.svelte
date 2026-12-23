@@ -1,5 +1,6 @@
 <script lang="ts">
   import {shortDate} from '../../lib/dates.ts';
+  import {glideFromHere} from '../../lib/motion.ts';
   import {EX} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {dateOfVisitGym, stationKey} from '../../model/keys.ts';
@@ -20,6 +21,14 @@
   const cur = $derived(gs.find((x) => x.g === gym) || gs[0]);
   const station = $derived(cur?.k || stationKey(ex, gym || gyms()[0].id));
   const trained = $derived(gs.some((x) => x.h.length));
+  // the form below slides to make room for the other gym's history
+  async function pickGym(chips: Element, pickedGym: string) {
+    const below: Element[] = [];
+    for (let next = chips.nextElementSibling; next; next = next.nextElementSibling) below.push(next);
+    const slide = glideFromHere(below);
+    await openExerciseSheet(ex, pickedGym, 'swap');
+    slide(320);
+  }
   // Back runs after this sheet is gone (its props are then undefined): read everything now
   function setup() {
     const [shownEx, shownGym] = [ex, cur?.g];
@@ -39,7 +48,7 @@
   {#if gs.length > 1}
     <div class="pair exGym" use:pill>
       {#each gs as x (x.g)}
-        <button data-xg={x.g} aria-pressed={x === cur} onclick={() => openExerciseSheet(ex, x.g, 'swap')}>
+        <button data-xg={x.g} aria-pressed={x === cur} onclick={(e) => pickGym(e.currentTarget.parentElement!, x.g)}>
           <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(dateOfVisitGym(x.g)) : ''}
         </button>
       {/each}

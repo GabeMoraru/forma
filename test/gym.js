@@ -27,6 +27,7 @@ const check = (ok, name, info = '') => {
   await open(p, {settleMs: 400});
   check((await p.locator('#place').count()) === 1, 'today has a location switch');
   await p.click('#place');
+  await p.waitForSelector('dialog[open] [data-gym]');
   check((await p.locator('[data-gym=""]').count()) === 1, 'switch offers Other gym');
   await p.click('[data-gym=""]');
   // equipment demos (test/catalog.js checks each machine's demo exercise needs it): one opens at a time, without ticking its box

@@ -396,7 +396,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
       const at = group.indexOf(c);
       return group.length <= perKind || at < perKind - 1 || at === group.length - 1;
     });
-    return {controls: picked, exempt, key: tools.key(all)};
+    // where a control was tapped: its sheet (by title) or screen, and its kind
+    const place = tools.sheetTitle() ?? screenName();
+    return {controls: picked.map((c) => ({...c, placeAndKind: place + '|' + c.kind})), exempt, key: tools.key(all)};
   };
   // main's class names the screen (App.svelte); `enter` comes and goes with its entrance
   const screenName = () =>
@@ -679,6 +681,10 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     const othersStarts = scenes.filter((scene) => !ours(scene));
     shareOfScenes = queue.length / scenes.length;
     const crawled = new Set();
+    // placeAndKind of every control taken: a screen or sheet reached again with a little more on it (Today behind a
+    // workout, Progress signed in) taps only what is new there; the starting scenes tap everything
+    const taken = new Set();
+    const take = (controls) => controls.forEach(({placeAndKind}) => taken.add(placeAndKind));
     let active = 0;
 
     const storage = (p) => p.evaluate(() => window.__taps.storage());
@@ -711,10 +717,13 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     };
     const crawl = async (p, scene) => {
       await enter(p, scene);
-      const {controls, exempt, key} = await p.evaluate(() => window.__taps.controls());
+      const {controls: found, exempt, key} = await p.evaluate(() => window.__taps.controls());
       // a sheet or screen already crawled from somewhere else
       if (crawled.has(key)) return;
       crawled.add(key);
+      const controls = scene.depth ? found.filter(({placeAndKind}) => !taken.has(placeAndKind)) : found;
+      if (!controls.length) return;
+      take(controls);
       scenesCrawled++;
       scene.volatile = await p.evaluate(() => window.__taps.findVolatile());
       [scene.sheet, scene.view] = await p.evaluate(() => [!!document.querySelector('dialog[open]'), window.T.ui.view]);
@@ -810,7 +819,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
         for (let scene; (scene = othersStarts.shift());)
           try {
             await enter(p, {...scene});
-            crawled.add(await p.evaluate(() => window.__taps.key()));
+            const {controls, key} = await p.evaluate(() => window.__taps.controls());
+            crawled.add(key);
+            take(controls);
           } catch (e) {
             notes.push(scene.name + ': ' + e.message.split('\n')[0]);
           }

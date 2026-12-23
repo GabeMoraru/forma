@@ -1,6 +1,6 @@
 // Web app accounts (js/cloud.js). Run: node test/web.js (needs Playwright + Chromium).
 // The app signs in with Google (Firebase) and syncs to Firestore; test/support/firebase.js stands in for both.
-import open, {launch} from './support/app.js';
+import open, {launch, settled} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 let fail = 0;
 const check = (ok, name, info) => {
@@ -38,11 +38,11 @@ const check = (ok, name, info) => {
       [email, popupError],
     );
     await p.click('#google');
-    await p.waitForTimeout(400);
+    await settled(p);
   };
   const reload = async () => {
     await p.reload();
-    await p.waitForTimeout(500);
+    await settled(p);
   };
   try {
     await open(p, {settleMs: 500});
@@ -65,7 +65,7 @@ const check = (ok, name, info) => {
     await p.click('[data-gid]');
     await p.fill('#gName', 'Garage');
     await p.click('#gymForm .primary');
-    await p.waitForTimeout(400);
+    await settled(p);
     const a = await docOf('u1');
     check(
       a?.raw.join() === 'j' && a.cfg.gyms?.[0]?.name === 'Garage',
@@ -84,7 +84,7 @@ const check = (ok, name, info) => {
       await p.locator('main').innerText(),
     );
     await p.click('#signOut');
-    await p.waitForTimeout(700);
+    await settled(p);
     s = await screen();
     check(
       s.main === 'welcome' && !s.msg && !(await p.evaluate(() => localStorage.getItem('wp1'))),
@@ -101,12 +101,12 @@ const check = (ok, name, info) => {
       s,
     );
     await p.click('#setupDone');
-    await p.waitForTimeout(400);
+    await settled(p);
     await p.evaluate(() => T.goTo('setup'));
     await p.click('#signOut');
-    await p.waitForTimeout(700);
+    await settled(p);
     await signIn('a@x.co');
-    await p.waitForTimeout(300);
+    await settled(p);
     s = await screen();
     check(s.gyms.join() === 'Garage', 'signing back in brings your setup back from the account', s);
     check(
@@ -160,7 +160,7 @@ const check = (ok, name, info) => {
       T.saveCfg();
       T.goTo('setup');
     });
-    await p.waitForTimeout(300);
+    await settled(p);
     await signOutWithUnsentChanges();
     check(
       /^Some changes are not synced yet/.test(await noteText('signOutAsk')) &&
@@ -170,7 +170,7 @@ const check = (ok, name, info) => {
     );
     await p.evaluate(() => (window.signOutError = 'auth/network-request-failed'));
     await p.click('#signOutAnyway');
-    await p.waitForTimeout(300);
+    await settled(p);
     check(
       (await noteText('signOutFailed')) === 'Could not sign out. Try again.' &&
         (await p.locator('#signOut').count()) === 1,
@@ -180,7 +180,7 @@ const check = (ok, name, info) => {
     await p.evaluate(() => (window.signOutError = undefined));
     await signOutWithUnsentChanges();
     await p.click('#signOutAnyway');
-    await p.waitForTimeout(700);
+    await settled(p);
     s = await screen();
     check(
       s.main === 'welcome' && (await p.evaluate(() => sessionStorage.getItem('fbCacheCleared'))) === '1',
@@ -198,7 +198,7 @@ const check = (ok, name, info) => {
       window.popupError = 'auth/popup-blocked';
     });
     await home.click('#google');
-    await home.waitForTimeout(400);
+    await settled(home);
     check(
       (await home.evaluate(() => window.redirected)) && (await home.evaluate(() => T.canShare())),
       'a Home Screen app signs in by redirect, never a popup',

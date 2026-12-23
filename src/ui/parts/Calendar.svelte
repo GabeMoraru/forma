@@ -11,7 +11,7 @@
   import {doneList, gymIcon, gymName, usualGymFor} from '../../model/store.svelte.ts';
   import type {DateKey} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
-  import {grow, pulse, rise} from '../motion.ts';
+  import {grow, popIn, pulse, rise} from '../motion.ts';
   import {openDay, openTimeOff} from '../sheets/schedule.ts';
   import PlanChange from './PlanChange.svelte';
 
@@ -208,7 +208,7 @@
         >
           <b>{k + 1}</b>
           {#if kind === 'skipped'}<Icon name="close" size={12} />
-          {:else if kind === 'workout' && session && session.gym !== usualGymFor(d)}<i class="otherGym">
+          {:else if kind === 'workout' && session && session.gym !== usualGymFor(d)}<i class="otherGym" in:popIn>
               <Icon name={gymIcon(session.gym)} size={11} />
             </i>{/if}
         </button>

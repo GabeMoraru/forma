@@ -39,7 +39,6 @@
   import {openDay, openTimeOff, openWorkout} from '../sheets/schedule.ts';
   import PlanChange from '../parts/PlanChange.svelte';
   import RecapCard from '../parts/RecapCard.svelte';
-  import CheerCard from '../friends/CheerCard.svelte';
   import {canShare, dismissShareOffer} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
@@ -276,7 +275,7 @@
     {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>
         Can’t train today?
       </button>{/if}
-    <CheerCard />
+    {#if canShare()}{#await import('../friends/CheerCard.svelte') then { default: CheerCard }}<CheerCard />{/await}{/if}
     <section class="up">
       <div class="heading"><h2>Up next</h2></div>
       <div class="surface">

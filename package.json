@@ -13,8 +13,9 @@
     "format": "prettier --write --cache .",
     "format:check": "prettier --check --cache .",
     "check": "node scripts/parallel.js lint format:check typecheck build",
-    "test": "node --test --test-global-setup=test/support/setup.js --test-concurrency=6 \"test/*.js\"",
+    "test": "node scripts/parallel.js test:quick test:taps",
     "test:quick": "files=$(node test/support/groups.js quick) && node --test --test-global-setup=test/support/setup.js --test-concurrency=6 $files",
+    "test:taps": "node --test --test-global-setup=test/support/setup.js $(node test/support/groups.js own)",
     "test:install": "playwright install chromium",
     "test:rules": "firebase emulators:exec --only firestore --project demo-rulescheck \"node test/rules.js\"",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"

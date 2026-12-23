@@ -3,7 +3,7 @@
      it names another build, the app reloads. Only when nothing would be lost: on Today or in a workout
      (app/resume.svelte.ts puts that back), with no sheet open and no tap since it came back. Otherwise the next return
      tries again.
-   - A lazy sheet's code (Guide, Progress, Friends) that this build named is gone from the server: the tap reloads onto
+   - A lazy sheet's code (ui/sheets/lazy.ts) that this build named is gone from the server: the tap reloads onto
      the new build, once the live page shows it really is another build (a weak signal fails imports too).
    public/sw.js lets the check (cache: 'no-store') through to the network. */
 import {sheet} from './sheet.svelte.ts';
