@@ -11,7 +11,7 @@ const ANY = {ignoreVary: true};
 const KEEP_MS = 30 * 864e5,
   DAY_MS = 864e5;
 // on a weak signal a launch shows the last copy instead of a blank screen
-const NAVIGATION_TIMEOUT_MS = 2500;
+const NAVIGATION_TIMEOUT_MS = 1000;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));

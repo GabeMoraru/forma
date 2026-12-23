@@ -286,10 +286,10 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   /**
    * Marks what changes by itself, again and again: a countdown, the dumbbell's bob, a demo's caption (once is not
    * enough: a screen drops its entrance class once). Watches `ms`, and on past it until whatever has changed only once
-   * has had `tickMs` to change again (anything ticking every 2.2 s or faster), up to `maxMs`. Returns their paths to
+   * has had `tickMs` to change again (anything ticking every 1.2 s or faster), up to `maxMs`. Returns their paths to
    * mark them again.
    */
-  tools.findVolatile = async (ms = 1600, tickMs = 2200, maxMs = 4000) => {
+  tools.findVolatile = async (ms = 1100, tickMs = 1200, maxMs = 2400) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
     // --bob) and a demo's rep progress (inline scaleX); and the Add to Home Screen demo's caption, whose longest scene
     // (2.8 s) outlasts tickMs

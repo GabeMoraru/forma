@@ -386,8 +386,9 @@ export function slotsOf(s: AnySession): SlotView[] {
     .filter(({sl, ex}) => ex && !(sl.ask && store.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'))
     .sort((a, b) => optionalRank(a.ex) - optionalRank(b.ex));
 }
-/** every station (keys.ts `stationKey`) planned or logged */
-export function stations(): [string, {ex: string; g: string}][] {
+type Station = [string, {ex: string; g: string}];
+// once per change to the plan or the sessions, not per Library row
+const allStations = $derived.by((): Station[] => {
   const out = new Map<string, {ex: string; g: string}>();
   blocks().forEach((b) =>
     gyms().forEach(({id: g}) =>
@@ -401,7 +402,9 @@ export function stations(): [string, {ex: string; g: string}][] {
   for (const s of Object.values(store.sess))
     for (const [, ex] of Object.entries(s.ex || {})) out.set(stationKey(ex, s.gym), {ex, g: s.gym});
   return [...out.entries()];
-}
+});
+/** every station (keys.ts `stationKey`) planned or logged */
+export const stations = (): Station[] => allStations;
 /** the gyms (stations) an exercise is planned or logged at, with their history: your own gyms first, then the most
     recently trained */
 export function exerciseGyms(ex: string): {k: string; g: string; h: HistoryEntry[]}[] {

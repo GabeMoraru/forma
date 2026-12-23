@@ -154,6 +154,11 @@ const plannedByDate = $derived.by(() => {
   for (const x of plan(DAYS_PLANNED_FOR_STATUS)) if (!out.has(x.date)) out.set(x.date, x);
   return out;
 });
+const doneByDate = $derived.by(() => {
+  const out = new Map<DateKey, Session>();
+  for (const x of doneList()) if (!out.has(x.date)) out.set(x.date, x);
+  return out;
+});
 // deload days: after each finished block (points.svelte.ts) and after each block still to come (timeline)
 const upcomingDeloadDays = $derived.by(() => {
   const out = new Set<DateKey>();
@@ -173,7 +178,7 @@ export interface DayStatus {
 /** What a date holds, first match wins: a finished workout, the open or a planned one, No lift, deload, a lift day or
     rest. Schedule's calendar and the Progress sheet's week both read it. */
 export function dayStatus(d: DateKey): DayStatus {
-  const done = doneList().find((x) => x.date === d);
+  const done = doneByDate.get(d);
   if (done) return {kind: 'done', session: done, open: false};
   const live = liveSession();
   if (live?.date === d) return {kind: 'workout', session: live, open: true};

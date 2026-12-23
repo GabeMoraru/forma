@@ -31,6 +31,8 @@ const NEW_USER_LIFT_DAYS = [1, 2, 4, 6];
 export const store: AppData = $state({cfg: emptyConfig(), sess: {}});
 
 const LOCAL_KEY = 'wp1';
+// each session's JSON as last written: a save re-serializes only the session it changed, not years of finished ones
+const sessionJson = new Map<string, string>();
 /** Loads the device copy; true if it holds a finished setup. */
 export function loadLocal(): boolean {
   try {
@@ -38,6 +40,7 @@ export function loadLocal(): boolean {
     if (json) {
       const saved = JSON.parse(json) as Partial<AppData>;
       store.sess = saved.sess || {};
+      for (const [id, session] of Object.entries(saved.sess ?? {})) sessionJson.set(id, JSON.stringify(session));
       store.cfg = norm(saved.cfg || {});
       accountCfgCanons = cfgCanons($state.snapshot(store.cfg));
       restoreUnsent();
@@ -105,10 +108,21 @@ function addGluteSlots(c: Config) {
         slots.push({ex: [...VAR.hipThrust], role: 'glutes', pri: 0, addedMidBlock: 1} as Slot);
 }
 
-export function saveLocal(): boolean {
+/** Writes the device copy. `changedDocId`: the one document that changed ('cfg' or a session id); without it, all. */
+export function saveLocal(changedDocId?: string): boolean {
   try {
-    // a plain copy serializes several times faster than walking the deep $state proxy
-    localStorage.setItem(LOCAL_KEY, JSON.stringify($state.snapshot(store)));
+    if (changedDocId) sessionJson.delete(changedDocId);
+    else sessionJson.clear();
+    const sessions = Object.keys(store.sess).map((id) => {
+      let json = sessionJson.get(id);
+      // a plain copy serializes several times faster than walking the deep $state proxy
+      if (!json) sessionJson.set(id, (json = JSON.stringify($state.snapshot(store.sess[id]))));
+      return JSON.stringify(id) + ':' + json;
+    });
+    localStorage.setItem(
+      LOCAL_KEY,
+      `{"cfg":${JSON.stringify($state.snapshot(store.cfg))},"sess":{${sessions.join(',')}}}`,
+    );
     return true;
   } catch {
     return false;
@@ -118,6 +132,7 @@ export function saveLocal(): boolean {
 export function resetStore() {
   store.cfg = emptyConfig();
   store.sess = {};
+  sessionJson.clear();
   accountCfgCanons = {};
 }
 export function clearLocal() {
@@ -259,7 +274,7 @@ async function save(docId: string) {
     if (docId === 'cfg') noteCfgChanges();
     unsent.add(docId);
   }
-  const cached = saveLocal();
+  const cached = saveLocal(docId);
   if (cached) saveStatus.dataAtRisk = '';
   if (accountExpected) persistUnsent();
   if (!remote || (docId === 'cfg' && cfgHeldForAccount)) {

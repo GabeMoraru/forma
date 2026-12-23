@@ -1491,6 +1491,14 @@ let previewObserver: IntersectionObserver | undefined;
 const drawn = new Set<HTMLCanvasElement>(),
   moving = new Set<HTMLCanvasElement>(),
   MOVING_THUMBS = 3;
+// list thumbnails rest a while after the last touch or scroll, like the hero dumbbell, sparing the battery
+const THUMBS_MOVE_MS = 15000;
+let thumbsMoveUntil = 0;
+function wakeThumbs() {
+  thumbsMoveUntil = performance.now() + THUMBS_MOVE_MS;
+  runPreviews();
+}
+for (const type of ['pointerdown', 'scroll']) addEventListener(type, wakeThumbs, {capture: true, passive: true});
 let previewFrame = 0,
   previewWait = 0,
   rankedAt = 0;
@@ -1542,7 +1550,7 @@ function previewTick(now: number) {
       settling ||
       canvas.closest('button')?.hasAttribute('data-paused') ||
       (panel && panel.open !== panel.contains(canvas)) ||
-      !(state.live || moving.has(canvas));
+      !(state.live || (moving.has(canvas) && now < thumbsMoveUntil));
     // live previews at 30 fps (they can run for a whole workout), list thumbnails at 15 fps
     const step = state.live ? 30 : 62;
     if (held) state.last = now;
@@ -1641,7 +1649,7 @@ function startPreview(canvas: HTMLCanvasElement, state: PreviewState) {
     state.shown = 0.7;
     drawn.add(canvas);
     rankedAt = 0;
-    runPreviews();
+    wakeThumbs();
     return true;
   }
   if (state.live) renderPreview();
