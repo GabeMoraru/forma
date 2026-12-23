@@ -247,6 +247,8 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Workout sheet.** Each logged set is a raised chip; the one being corrected wears a 2px violet ring and the logger's own steppers and RIR choices open under it.
 
+**Friends.** The week's board gives each person their pips and "3 of 4" (mint "On target") by their own target; a place number only once they have started, ties share it, and nobody is marked last, late or missing. Weeks together wear the streak's flame. A cheer is violet, never danger: the heart fills from the bottom, beats twice and lets four small hearts drift up. When you and a friend both finish the week, the two avatars slide together, touch, and the flame catches (1.7 s, once). With no friends yet, your avatar stands beside a dashed open place over the invitation. News from friends is a violet dot.
+
 **Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
 
 **Sheet.** Surface panel rising from the bottom on `--ease-sheet`, dragged down to close.
