@@ -252,7 +252,7 @@ const TURN_IN_MS = 400,
   STILL_SCALE = 2,
   MOVING_SCALE = 1.4;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
-/** The medal `ms` into being struck: a blank swings round to face you, the die hits, it recoils and rocks to rest. */
+/** The medal `ms` into being struck: the resting blank swings half round, the die hits, it recoils and rocks to rest. */
 export function strikePose(ms: number): MedalPose {
   if (ms >= STRUCK_MS) return REST;
   const arrived = 1 - (1 - clamp(ms / TURN_IN_MS)) ** 3,
@@ -260,7 +260,14 @@ export function strikePose(ms: number): MedalPose {
   if (since < 0) {
     // drawn back a breath before the die comes down
     const raised = clamp((ms - 300) / (HIT_AT_MS - 300));
-    return {yaw: -100 * (1 - arrived), pitch: 0, relief: 0, flash: 0, scale: 0.72 + 0.24 * arrived + 0.06 * raised};
+    // both faces are alike, so half a turn starts just as it lay
+    return {
+      yaw: (REST.yaw - 180) * (1 - arrived),
+      pitch: REST.pitch * (1 - arrived),
+      relief: 0,
+      flash: 0,
+      scale: 1 - 0.04 * arrived + 0.06 * raised,
+    };
   }
   const pressed = clamp(since / HIT_MS),
     // the last stretch eases onto the pose it rests in, whatever is left of the rocking
@@ -289,10 +296,10 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
     frame = 0,
     release = () => {},
     drawNow: (() => void) | undefined;
-  // a strike starts from nothing: the finished medal would give it away
-  if (mode !== 'strike') showSvg();
-  function showSvg() {
-    host.innerHTML = medalSvg(look);
+  // a strike starts from the blank: the finished medal would give it away
+  showSvg(mode === 'strike' ? {...look, earned: false} : look);
+  function showSvg(shown = look) {
+    host.innerHTML = medalSvg(shown);
     host.dataset.drawn = 'svg';
   }
   const canvas = document.createElement('canvas'),
@@ -306,12 +313,12 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
     host.dataset.drawn = 'canvas';
   };
 
-  const key = [look.shape, look.metal, look.mark, look.earned, pixels].join();
-  const known = mode === 'still' && drawnMedals.get(key);
+  const key = [look.shape, look.metal, look.mark, look.earned && mode !== 'strike', pixels].join();
+  const known = mode === 'turn' ? undefined : drawnMedals.get(key);
   if (known) {
     ctx.drawImage(known, 0, 0);
     show();
-    return () => {};
+    if (mode === 'still') return () => {};
   }
 
   // the press of the context now in use: a restored context has a new one
@@ -414,7 +421,8 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
             onStrike?.();
           }
         } else if (!drag) spring(elapsed);
-        if (strikeMs >= 0) {
+        // (a strike waiting its turn shows the blank)
+        if (strikeMs >= 0 || !canvas.isConnected) {
           // the last frame is drawn as fine as a still
           draw(pose, strikeMs < STRUCK_MS || drag || moving() ? MOVING_SCALE : STILL_SCALE);
           show();
@@ -448,9 +456,6 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
         onStrike?.();
       }
     } else {
-      // nothing to see before the blank swings in
-      host.replaceChildren(canvas);
-      host.dataset.drawn = 'canvas';
       wake();
     }
     if (!look.earned) return;

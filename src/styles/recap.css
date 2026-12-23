@@ -63,8 +63,14 @@
 .recapSteps .on:before {
   transform: none;
 }
+/* the screen leaving and the one coming share the place */
+.recapScreens {
+  display: grid;
+}
 /* every screen has the same height, so Next stays under the thumb */
 .recapScreen {
+  grid-area: 1/1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -91,6 +97,19 @@
 }
 .recapScreen .weekStrip {
   margin: 20px 0 10px;
+}
+/* the weeks light up once the medal is struck */
+.recapScreen .weekStrip li {
+  animation: weekFill 0.42s calc(1.2s + var(--i) * 50ms) var(--ease-spring) backwards;
+}
+@keyframes weekFill {
+  from {
+    background: var(--surface-deep);
+    transform: scaleY(0.5);
+  }
+}
+.recapScreen .stage .finishStats div {
+  animation-delay: calc(0.08s + var(--i) * 60ms);
 }
 .recapCount {
   font-weight: 650;

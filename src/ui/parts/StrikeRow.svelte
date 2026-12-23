@@ -28,34 +28,33 @@
     // it stays on the stage until it has rocked to rest
     HOLD_MS = 1150;
   let slot: HTMLElement;
-  let phase = $state<'blank' | 'striking' | 'struck'>('blank');
+  // nothing may move: the row is as it ends, the medal fading in
+  const still = reducedMotion.matches;
+  let phase = $state<'blank' | 'striking' | 'struck'>(still ? 'struck' : 'blank');
+  let flight: HTMLElement;
   let returnTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(returnTimer));
   const resting = `scale(${ROW_SIZE / STAGE_SIZE})`;
-  let onStage = resting;
+  // scrolled past the stage, it is struck where it is, only larger
+  let onStage = 'scale(.44)';
   $effect(() => {
-    if (!ready && !reducedMotion.matches) return;
+    if (!ready || still) return;
     const stage = slot.closest('.sheetBody')?.querySelector('.stage')?.getBoundingClientRect(),
+      panel = slot.closest('dialog')?.getBoundingClientRect(),
       from = slot.getBoundingClientRect();
-    if (stage && !reducedMotion.matches) {
+    if (stage && panel && stage.top + stage.height / 3 > panel.top) {
       onStage = `translate(${stage.left + stage.width / 2 - from.left - from.width / 2}px,${stage.top + stage.height / 2 - from.top - from.height / 2}px)`;
       onspotlight(true);
     }
     phase = 'striking';
-  });
-  const rise = (flight: HTMLElement) => {
     animate(flight, [{transform: resting}, {transform: onStage}], {duration: 460, fill: 'forwards'});
-  };
-  let flight = $state<HTMLElement>();
+  });
   function struck() {
-    if (reducedMotion.matches) {
-      phase = 'struck';
-      return;
-    }
+    if (still) return;
     returnTimer = setTimeout(() => {
       phase = 'struck';
       onspotlight(false);
-      for (const running of flight?.getAnimations() ?? []) running.cancel();
+      for (const running of flight.getAnimations()) running.cancel();
       animate(flight, [{transform: onStage}, {transform: resting}], {duration: 620, easing: EASE.sheet});
     }, HOLD_MS);
   }
@@ -63,15 +62,16 @@
 
 <div class="strikeRow" data-phase={phase}>
   <span class="strikeSlot" bind:this={slot}>
-    {#await import('./Medal.svelte') then { default: Medal }}
-      {#if phase === 'blank'}
-        <Medal look={{...look, earned: false}} size={ROW_SIZE} />
-      {:else}
-        <span class="strikeFlight" style:transform={resting} bind:this={flight} use:rise>
-          <Medal {look} mode="strike" size={STAGE_SIZE} onStrike={struck} />
-        </span>
-      {/if}
-    {/await}
+    <span class="strikeFlight" style:transform={resting} bind:this={flight}>
+      {#await import('./Medal.svelte') then { default: Medal }}
+        <Medal
+          look={{...look, earned: phase !== 'blank'}}
+          mode={phase === 'blank' ? 'still' : 'strike'}
+          size={STAGE_SIZE}
+          onStrike={struck}
+        />
+      {/await}
+    </span>
   </span>
   {#key phase === 'struck'}
     <span class="name">

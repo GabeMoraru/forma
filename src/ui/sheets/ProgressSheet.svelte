@@ -3,6 +3,7 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import '../../styles/guide.css';
+  import '../../styles/rewards.css';
   import '../../styles/progress.css';
   import {today} from '../../lib/clock.svelte.ts';
   import {add, monday, shortDate} from '../../lib/dates.ts';

@@ -9,7 +9,6 @@ import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
-import CompleteSheet from './CompleteSheet.svelte';
 import DemoSheet from './DemoSheet.svelte';
 import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
@@ -24,10 +23,19 @@ import {exAt, pagesOf} from '../../model/select.svelte.ts';
 export function openMachineSetup(station: string, back?: () => void) {
   openSheet(EX[exerciseOfStation(station)].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
 }
-/** Finishes a workout and shows how it went (how its sets compare with last time, XP, the next workout). */
+/** Finishes a workout and shows how it went. The sheet's code comes first, so both happen at once; when it can't load,
+    the workout finishes without it (Today says so). */
 export function finishWorkout(s: Session) {
-  const {name, ...summary} = finish(s);
-  openSheet(name + ' complete', CompleteSheet, summary);
+  void Promise.race([
+    loadCompleteSheet().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(resolve, FINISH_WAITS_MS, null)),
+  ]).then((loaded) => {
+    // a second tap while it loaded
+    if (s.done) return;
+    const {name, ...summary} = finish(s);
+    if (loaded) openSheet(name + ' complete', loaded.default, summary);
+    else closeSheet();
+  });
 }
 /** an exercise's form demo and cues */
 export function demoSheet(ex: string, back?: () => void) {
@@ -59,9 +67,11 @@ export function offerHomeScreen() {
 }
 /* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
    so they open offline too. */
+const FINISH_WAITS_MS = 2500;
 const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),
   loadGuideSection = () => import('../guide/GuideSection.svelte'),
   loadGuideContent = () => import('../guide/content.ts'),
+  loadCompleteSheet = () => import('./CompleteSheet.svelte'),
   loadProgressSheet = () => import('./ProgressSheet.svelte'),
   loadWeekRecapSheet = () => import('./WeekRecapSheet.svelte'),
   loadBlockRecapSheet = () => import('./BlockRecapSheet.svelte'),
@@ -72,6 +82,7 @@ export const warmLazySheets = () =>
     loadGuideSheet(),
     loadGuideSection(),
     loadGuideContent(),
+    loadCompleteSheet(),
     loadProgressSheet(),
     loadWeekRecapSheet(),
     loadBlockRecapSheet(),

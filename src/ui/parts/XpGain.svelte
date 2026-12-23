@@ -5,7 +5,7 @@
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {levelOf, levelStart, type Badge, type SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
-  import XpBar from './XpBar.svelte';
+  import XpBar, {crossingAt, LEVEL_UP_MS} from './XpBar.svelte';
 
   let {
     earned,
@@ -14,6 +14,7 @@
     newBadges,
     oneMoreFor,
     start,
+    medalFollows,
     onfilled,
   }: {
     earned: SessionPoints;
@@ -23,20 +24,20 @@
     oneMoreFor: string;
     /** ms after the sheet opens that the first line lands */
     start: number;
+    /** a medal is struck next: nothing else gleams then */
+    medalFollows: boolean;
     /** the bar has filled (or crossed into a new level): time for the medal */
     onfilled: () => void;
   } = $props();
 
-  const STEP = 140,
-    LEVEL_UP_MS = 1300;
+  const STEP = 140;
   const levelBefore = $derived(levelOf(xpBefore));
   const xpAfter = $derived(xpBefore + earned.total);
   const levelAfter = $derived(levelOf(xpAfter));
   const leveled = $derived(levelAfter > levelBefore);
   const share = (xp: number, level: number) => (xp - levelStart(level)) / (levelStart(level + 1) - levelStart(level));
   const tallyEnd = $derived(start + earned.lines.length * STEP + 150);
-  // the bar reaches the end of the old level just past halfway through its level-up fill
-  const crossedAt = $derived(tallyEnd + LEVEL_UP_MS * 0.55);
+  const crossedAt = $derived(tallyEnd + LEVEL_UP_MS * crossingAt(share(xpBefore, levelBefore)));
   const settledAt = $derived(tallyEnd + (leveled ? LEVEL_UP_MS : 700));
   const weekReached = $derived(earned.lines.some((line) => line.label.startsWith('Week')));
   const HOT = /^(Week|Block|Streak)/;
@@ -75,14 +76,20 @@
   };
 </script>
 
-<div class="xpGain" style="--i:4">
+<div class={['xpGain', medalFollows && 'medalFollows']} style="--i:4">
   <p class="xpHead">
     <b>+<span use:tally={earned.lines.map((line) => line.xp)}>{earned.total}</span> XP</b>
-    <span class={['lvlChip', leveled && 'levelUp']} style="--at:{crossedAt}ms">
+    <span class={['lvlChip', leveled && crossed && 'levelUp']}>
       {leveled && crossed ? 'Level up · ' + shownLevel : 'Level ' + shownLevel}
     </span>
   </p>
-  <XpBar from={share(xpBefore, levelBefore)} to={share(xpAfter, levelAfter)} levelUp={leveled} delay={tallyEnd} />
+  <XpBar
+    from={share(xpBefore, levelBefore)}
+    to={share(xpAfter, levelAfter)}
+    levelUp={leveled}
+    delay={tallyEnd}
+    shines={!medalFollows}
+  />
   <ul class="xpChips">
     {#each earned.lines as line, i (line.label)}
       <li class={[HOT.test(line.label) && 'hot']} style="--at:{start + i * STEP}ms">

@@ -159,7 +159,7 @@ Near-black violet-tinted neutrals, one violet light, and mint as the sign of wor
 
 ### Secondary
 
-- **Mint** (#85efd1): the prescribed target, logged sets, finished rest and the finish screen.
+- **Mint** (#85efd1): the prescribed target, logged sets, finished rest, a new best and a week on target.
 
 ### Tertiary
 
@@ -219,9 +219,11 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
 
-**Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. On the finish sheet the muscles catch one after another as the figure turns (2 s), then it rests.
+**Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. It stands on the sheet itself, no frame; the picked muscle's sets sit beside it and a strip of muscle buttons runs below. On the finish sheet and both recaps the muscles catch one after another as the figure turns (2 s), with up to four numbers counting up either side of it (`RewardStage`).
 
-**Medals.** Struck metal, lit by the same dark room. Shape says the kind (round, hexagon, rounded square), metal the rank (iron, steel, bright; never gold), relief in Unbounded the number. Not earned: a blank with only its rim, no lock. A new one is struck: the blank swings in, the die hits at 450 ms (violet-white flash, one ring in the medal's shape), it rocks to rest. Without WebGL: the same medal as an SVG.
+**Medals.** Struck metal, lit by the same dark room. Shape says the kind (round, hexagon, rounded square), metal the rank (iron, steel, bright; never gold), relief in Unbounded the number. Not earned: a blank with only its rim, no lock. A new one is struck: the blank turns half round, the die hits at 450 ms (violet-white flash, one ring in the medal's shape), it rocks to rest. On the finish sheet the blank leaves its row for the stage, the rest dims, and the medal comes back to its name; one a workout. In Progress the case holds each family's highest; a tap brings it to the front, to turn, with its tiers. Without WebGL: the same medal as an SVG.
+
+**Finish and recaps.** The stage, then rows on the sheet: bests (the old number stands, the new one rolls over it in mint), the XP well (raised track, chips), what is next. Weekly recap: the same stage, the week's marks filling, the streak ticking up. Block recap: up to four screens of one height, progress segments on top, Next under the thumb, and a 1080x1920 picture to share, weights only when switched on.
 
 **Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring.
 

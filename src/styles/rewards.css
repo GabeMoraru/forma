@@ -34,6 +34,16 @@
 .stage[data-dimmed] .finishStats {
   opacity: 0.14;
 }
+.bestRows,
+.xpGain,
+.nextUp {
+  transition: opacity 0.42s var(--ease-out);
+}
+.stage[data-dimmed] ~ .bestRows,
+.stage[data-dimmed] ~ .xpGain,
+.stage[data-dimmed] ~ .nextUp {
+  opacity: 0.4;
+}
 .stageMark {
   display: grid;
   place-items: center;
@@ -72,7 +82,7 @@
 .strikeRow,
 .nextUp,
 .xpGain {
-  animation: enter 0.42s calc(0.28s + var(--i) * 60ms) var(--ease-out) both;
+  animation: enter 0.42s calc(0.28s + var(--i) * 60ms) var(--ease-out) backwards;
 }
 .nextUp {
   display: flex;
@@ -113,6 +123,9 @@
   position: relative;
   overflow: hidden;
 }
+.xpGain .xpBar {
+  background: var(--raised);
+}
 .xpGain {
   margin-top: 12px;
   padding: 14px;
@@ -146,14 +159,11 @@
 .lvlChip.levelUp {
   background: var(--violet);
   color: var(--on-violet);
-  animation: levelUp 0.9s var(--at) var(--ease-spring) backwards;
+  animation: levelUp 0.9s var(--ease-spring);
 }
-/* before it lands (the delay) the chip looks like any other; reduced motion shows the highlight at once */
 @keyframes levelUp {
   0% {
-    transform: none;
-    background: transparent;
-    color: var(--muted);
+    transform: scale(0.9);
     box-shadow: 0 0 0 0 #beaaff88;
   }
   40% {
@@ -237,7 +247,7 @@
 .xpChips .badgeNew svg {
   color: var(--violet);
 }
-.xpChips .reward:after {
+.xpGain:not(.medalFollows) .reward:after {
   content: '';
   position: absolute;
   inset: 0;
@@ -265,7 +275,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .burst,
-  .xpChips .reward:after {
+  .xpGain .reward:after {
     display: none;
   }
 }
@@ -278,7 +288,7 @@
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  animation: enter 0.42s calc(0.4s + var(--i) * 60ms) var(--ease-out) both;
+  animation: enter 0.42s calc(0.4s + var(--i) * 60ms) var(--ease-out) backwards;
 }
 .bestRows li + li {
   border-top: 1px solid var(--line);
@@ -334,9 +344,6 @@
     transform: translateY(105%);
   }
 }
-.note.bestMore {
-  margin: 0;
-}
 .strikeRow {
   --i: 2;
   display: flex;
@@ -347,8 +354,9 @@
   border-radius: 18px;
   background: var(--surface-deep);
 }
-.strikeRow .name {
-  animation: enter 0.42s var(--ease-out) backwards;
+/* the name waits for the medal to clear it */
+.strikeRow[data-phase='struck'] .name {
+  animation: enter 0.42s 0.3s var(--ease-out) backwards;
 }
 .strikeRow[data-phase='blank'] .name,
 .strikeRow[data-phase='striking'] .name {
@@ -380,7 +388,7 @@
 }
 @media (max-height: 740px) {
   .stage {
-    height: 196px;
+    height: 172px;
   }
   .stage .finishStats {
     inset-block: 12px;

@@ -11,6 +11,7 @@ import {
 } from '../../model/points.svelte.ts';
 import {MAX_BREAK_DAYS} from '../../model/schedule.svelte.ts';
 import {
+  BEST_MIN_EARLIER_DAYS,
   ACCESSORY_MUSCLES,
   BLOCK_WEEKS,
   COMPOUND_WARMUP_SETS,
@@ -453,7 +454,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest. Left and right make one set.`,
           `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged (optional ones aside).`,
-          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
+          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never drops, except when you remove a set.`,
         ],
       },
       {
@@ -465,6 +466,14 @@ export const GUIDE: GuideSection[] = [
           `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Time off has no target.`,
           `${numberWord(STREAK_SAVER_WEEKS).replace(/^./, (letter) => letter.toUpperCase())} weeks on target earn a streak saver: it covers one short week with at least one workout. You hold one at most.`,
           `Back after a missed week? Your first workout earns +${POINTS.comeback} XP.`,
+        ],
+      },
+      {
+        heading: 'Bests and badges',
+        points: [
+          `A best beats every earlier day at that machine. It needs ${BEST_MIN_EARLIER_DAYS} days first; easy weeks and failed sets don’t count.`,
+          'Bests pay no XP and friends never see them.',
+          'Badges count workouts, weeks, blocks and full rests, never weight. Tap one in Progress to see its tiers.',
         ],
       },
       {

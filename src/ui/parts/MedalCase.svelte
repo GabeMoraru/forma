@@ -24,7 +24,8 @@
   /** the medal travels between its place in the case and the front */
   async function change(from: Element | null | undefined, next: BadgeFamilyId | null) {
     const was = openId,
-      start = from?.getBoundingClientRect();
+      // a tier lower or higher than the one in the case doesn't travel: it would arrive as another medal
+      start = next || (open && shown === held(open)) ? from?.getBoundingClientRect() : undefined;
     height = root.offsetHeight;
     openId = next;
     pickedId = '';
@@ -44,6 +45,17 @@
         {duration: 420, easing: EASE.sheet},
       );
     root.querySelector<HTMLElement>(next ? '#allBadges' : `[data-family="${was}"]`)?.focus({preventScroll: true});
+  }
+  /** the medal turns, and comes round as the other tier */
+  async function pick(tier: Badge) {
+    if (tier === shown) return;
+    pickedId = tier.id;
+    await tick();
+    arrive(
+      root.querySelector('.medalFront .medal'),
+      [{transform: 'perspective(700px) rotateY(-90deg)'}, {transform: 'perspective(700px)'}],
+      420,
+    );
   }
 </script>
 
@@ -68,7 +80,7 @@
       {#if open.tiers.length > 1}
         <div class="medalTiers" role="group" aria-label="Tiers">
           {#each open.tiers as tier (tier.id)}
-            <button data-tier={tier.id} aria-pressed={tier === shown} onclick={() => (pickedId = tier.id)}>
+            <button data-tier={tier.id} aria-pressed={tier === shown} onclick={() => pick(tier)}>
               <Medal look={badgeLook(tier)} size={46} />{tier.need}
               {#if !tier.earned}<span class="visuallyHidden">Not earned</span>{/if}
             </button>

@@ -1,6 +1,7 @@
 <!-- A finished workout, as one sequence: the muscles it trained ignite while its numbers count up, its bests roll over
      the old ones, XP fills the level, then at most one medal is struck. Done works from the first frame. -->
 <script lang="ts">
+  import '../../styles/rewards.css';
   import type {FinishedWorkout} from '../../app/session.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {countWord} from '../../lib/format.ts';
@@ -50,12 +51,14 @@
         : null,
   );
   let medalReady = $state(false);
+  // the XP has to be seen above Done
+  const smallScreen = matchMedia('(max-height: 740px)').matches;
   let medalHasStage = $state(false);
 </script>
 
 <RewardStage heat={muscleHeat} {stats} dimmed={medalHasStage} />
 {#if medal}<StrikeRow {...medal} ready={medalReady} onspotlight={(on) => (medalHasStage = on)} />{/if}
-{#if bests.length}<BestRows {bests} delay={BESTS_AT} />{/if}
+{#if bests.length}<BestRows {bests} delay={BESTS_AT} most={smallScreen ? 1 : medal ? 2 : 3} />{/if}
 {#if earned}<XpGain
     {earned}
     {xpBefore}
@@ -63,6 +66,7 @@
     {newBadges}
     {oneMoreFor}
     start={bests.length ? BESTS_AT + 350 : BESTS_AT}
+    medalFollows={!!medal}
     onfilled={() => (medalReady = true)}
   />{/if}
 {#if finishedBlock}

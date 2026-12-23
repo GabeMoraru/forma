@@ -1,5 +1,6 @@
 <!-- Last week on one screen: what it trained, how it counted, one highlight, and what comes next. -->
 <script lang="ts">
+  import '../../styles/rewards.css';
   import '../../styles/recap.css';
   import {nextWorkout} from '../../app/session.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';

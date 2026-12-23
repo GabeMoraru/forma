@@ -48,7 +48,7 @@
 .lvlHero .note {
   margin: 2px 0 0;
 }
-.ptStats div {
+.finishStats.ptStats div {
   animation-delay: calc(0.1s + var(--i) * 60ms);
 }
 .ptStats dd small {
