@@ -1,21 +1,29 @@
 /* Progression: each station's history, the load, reps and RIR to aim for next, and how sets compare with last time. */
+import {today} from '../lib/clock.svelte.ts';
+import {add, daysBetween} from '../lib/dates.ts';
 import {fmtL, plural} from '../lib/format.ts';
 import {EX, rirLabel, STEP} from './catalog.ts';
 import {exerciseOfStation, gymOfStation, logKey, slotIndexOfLogKey, stationKey, templateOfLogKey} from './keys.ts';
 import {BASE} from './legacy.ts';
-import {blockOf, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
+import {isEasyWeek, slotAt, templatesOf} from './plan.svelte.ts';
 import {
   FIRST_SET_MIN_RIR,
   FIRST_SET_REPS_ABOVE_BOTTOM,
   LATER_SET_STRENGTH,
+  LAYOFF_COUNTS_FOR_DAYS,
+  LAYOFF_LOADS,
+  LAYOFF_MIN_RIR,
   NEXT_SESSION_PUSH,
   REP_BRIDGE,
+  SAME_STRENGTH_MARGIN,
   STRENGTH_PER_REP,
   VISIT_ESTIMATE_STRENGTH,
+  WARMUP_STEPS,
 } from './program.ts';
-import {exAt, exerciseOfLoggedSlot, stations} from './select.svelte.ts';
-import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
-import type {PlannedSession, Prescription, Session, SetEntry} from './types.ts';
+import {plan} from './schedule.svelte.ts';
+import {exAt, exerciseOfLoggedSlot, stations, warmupSets} from './select.svelte.ts';
+import {doneList, gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
+import type {DateKey, PlannedSession, Prescription, Session, SetEntry} from './types.ts';
 
 /** weight step at a station (keys.ts `stationKey`) */
 export const stepOf = (key: string): number => store.cfg.steps[key] ?? STEP[EX[exerciseOfStation(key)].eq];
@@ -124,21 +132,76 @@ function fromSet(
   const reps = Math.floor((factor * (1 + STRENGTH_PER_REP * (x.reps + x.rir)) - 1) / STRENGTH_PER_REP - t + 1e-6);
   return {load: 0, reps: Math.max(lo, Math.min(hi, reps)), rir: t};
 }
+/* ---------- coming back after a layoff ---------- */
+/** days between two finished workouts in a row, of any kind, long enough to be a layoff */
+interface Layoff {
+  from: DateKey;
+  to: DateKey;
+  days: number;
+}
+const LAYOFF_DAYS = LAYOFF_LOADS[0].afterDays;
+const finishedLayoffs = $derived.by(() => {
+  const dates = doneList().map((s) => s.date);
+  return dates
+    .slice(1)
+    .map((to, i): Layoff => ({from: dates[i], to, days: daysBetween(dates[i], to)}))
+    .filter(({days}) => days >= LAYOFF_DAYS);
+});
+/** strength to aim for in a station's first session after `days` without a workout; null when too short to matter */
+const layoffStrength = (days: number): number | null =>
+  LAYOFF_LOADS.findLast(({afterDays}) => days >= afterDays)?.strength ?? null;
+/** The layoff a station's first session back must allow for: the longest one that ended by `date`, no more than
+    `LAYOFF_COUNTS_FOR_DAYS` before it, with the station not trained since. Null: none. */
+function layoffFor(date: DateKey, stationLastTrained: DateKey): Layoff | null {
+  const lastWorkout = doneList().findLast((s) => s.date < date)?.date,
+    // a workout planned further ahead: the layoff ends with the next one
+    nextWorkout = date > today() ? plan(1)[0]?.date : undefined,
+    end = nextWorkout && nextWorkout < date ? nextWorkout : date,
+    current =
+      lastWorkout && lastWorkout < end ? [{from: lastWorkout, to: end, days: daysBetween(lastWorkout, end)}] : [];
+  return [...finishedLayoffs, ...current]
+    .filter(
+      ({from, to, days}) =>
+        days >= LAYOFF_DAYS && to <= date && add(to, LAYOFF_COUNTS_FOR_DAYS) >= date && stationLastTrained <= from,
+    )
+    .reduce<Layoff | null>((longest, x) => (longest && longest.days >= x.days ? longest : x), null);
+}
+/** How long since the last finished workout, and how much lighter (percent of strength) the next workout's targets will
+    start because of it: 0 = as usual. Null before the first workout. */
+export function currentAbsence(): {days: number; lighterPercent: number} | null {
+  const lastWorkout = doneList().at(-1)?.date;
+  if (!lastWorkout) return null;
+  const next = plan(1)[0]?.date ?? today();
+  return {
+    days: Math.max(0, daysBetween(lastWorkout, today())),
+    lighterPercent: Math.round((1 - (layoffStrength(daysBetween(lastWorkout, next)) ?? 1)) * 100),
+  };
+}
+
 const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
 const repsAdded = (n: number) => (n > 0 ? '+' + plural(n, 'rep') + ', ' : '');
+const latestAtOwnGyms = (ex: string): {gym: string; day: HistoryEntry} | undefined =>
+  gyms()
+    .map(({id}) => ({gym: id, day: exHistory(stationKey(ex, id)).at(-1)}))
+    .filter((x): x is {gym: string; day: HistoryEntry} => !!x.day)
+    .sort((a, b) => b.day.date.localeCompare(a.day.date))[0];
 /** the load, reps and RIR to aim for on a set, and why */
 export function prescribe(sess: Session | PlannedSession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
     ex = exAt(sess, slotIdx),
     key = stationKey(ex, sess.gym);
-  const t = slot.rir[setIdx] ?? slot.rir[slot.rir.length - 1];
   const [lo, hi] = slot.range;
   const step = stepOf(key),
     mx = EX[ex].eq === 'db' ? dbMax(sess.gym) : 1e9;
   const todayLog = sess.log?.[logKey(sess.tpl, slotIdx)] || [];
   const id = 'id' in sess ? sess.id : undefined;
   const prior = slot.sides ? (setIdx > 1 ? todayLog[setIdx - 2] : null) : setIdx > 0 ? todayLog[setIdx - 1] : null;
-  const last = prevEntry(key, setIdx, id);
+  const last = prevEntry(key, setIdx, id),
+    // one-off gym with no history of its own: your latest day at one of your gyms
+    source = !last && isVisit(sess.gym) ? latestAtOwnGyms(ex) : undefined,
+    lastTrained = last ? exHistory(key, id).at(-1)?.date : source?.day.date,
+    layoff = lastTrained ? layoffFor(sess.date, lastTrained) : null,
+    t = Math.max(slot.rir[setIdx] ?? slot.rir[slot.rir.length - 1], layoff ? LAYOFF_MIN_RIR : 0);
   if (prior) {
     // later sets follow today's: the one before (on this side, for a set done per side)
     return {
@@ -146,13 +209,27 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
       why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
     };
   }
-  const bk = blockOf(sess),
-    ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
-    const push = ph.acc ? 1 : NEXT_SESSION_PUSH;
-    let p = fromSet(last, push, t, lo, hi, step, mx);
     const was = 'Last time ' + logLabel(last) + ' · ';
-    if (ph.acc) return {...p, why: was + 'easy week, no push', last};
+    if (layoff)
+      return {
+        // never above last time's weight, whatever reps were left then
+        ...fromSet(
+          last,
+          layoffStrength(layoff.days) ?? 1,
+          t,
+          lo,
+          hi,
+          step,
+          last.load > 0 ? Math.min(mx, last.load) : mx,
+        ),
+        why: was + Math.floor(layoff.days / 7) + ' weeks off, start lighter',
+        last,
+      };
+    const easyWeek = isEasyWeek(sess),
+      push = easyWeek ? 1 : NEXT_SESSION_PUSH;
+    let p = fromSet(last, push, t, lo, hi, step, mx);
+    if (easyWeek) return {...p, why: was + 'easy week, no push', last};
     // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range.
     // A rep past failure (RIR +1) is not a full rep, so it doesn't count toward the top.
     const fullReps = last.reps + Math.min(0, last.rir),
@@ -183,19 +260,22 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
     if (t < last.rir && p.load === last.load && p.reps <= hi) why = was + 'harder RIR target this week';
     return {...p, why, last};
   }
-  if (isVisit(sess.gym)) {
-    // one-off gym: start a little under your latest set at one of your gyms, and let today's sets correct it
-    const src = gyms()
-      .map(({id}) => ({id, e: exHistory(stationKey(ex, id)).at(-1)}))
-      .filter((x): x is {id: string; e: HistoryEntry} => !!x.e)
-      .sort((a, b) => b.e.date.localeCompare(a.e.date))[0];
-    if (src) {
-      const x = src.e.sets[setIdx] || src.e.sets[0];
-      return {
-        ...fromSet(x, VISIT_ESTIMATE_STRENGTH, t, lo, hi, step, mx),
-        why: 'Estimate: ' + Math.round((1 - VISIT_ESTIMATE_STRENGTH) * 100) + '% under ' + gymName(src.id),
-      };
-    }
+  // no history here, but the left side is done: the right side takes the same weight, for as many reps at its RIR
+  const left = slot.sides && setIdx === 1 ? todayLog[0] : null;
+  if (left)
+    return {
+      load: left.load,
+      reps: Math.max(1, Math.floor(left.reps + left.rir - t)),
+      rir: t,
+      why: 'Left side ' + logLabel(left),
+    };
+  if (source) {
+    // start a little under it, and let today's sets correct it
+    const x = source.day.sets[setIdx] || source.day.sets[0];
+    return {
+      ...fromSet(x, VISIT_ESTIMATE_STRENGTH, t, lo, hi, step, mx),
+      why: 'Estimate: ' + Math.round((1 - VISIT_ESTIMATE_STRENGTH) * 100) + '% under ' + gymName(source.gym),
+    };
   }
   return {
     load: null,
@@ -205,12 +285,67 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
     feeler: 1,
   };
 }
+/** The RIR already picked for a set: its target, while the weight and reps entered are still the target's. Undefined
+    (the lifter must say) once either changes, and on a station with no earlier day. */
+export function prePickedRir(
+  sess: Session,
+  slotIdx: number,
+  setIdx: number,
+  entered: {load: number; reps: number},
+): number | undefined {
+  if (!exHistory(stationKey(exAt(sess, slotIdx), sess.gym), sess.id).length) return undefined;
+  const target = prescribe(sess, slotIdx, setIdx);
+  return entered.load === target.load && entered.reps === target.reps ? target.rir : undefined;
+}
+/** What the logger says about last time for a set. */
+export type LastTime =
+  /** never trained at this station: `target` is a starting point */
+  | {kind: 'firstTime'; target: Prescription}
+  | {
+      kind: 'lastTime';
+      entry: SetEntry;
+      date: DateKey;
+      /** last time had no such set: `entry` is its first */
+      isFirstSetInstead: boolean;
+      /** the target comes from a set logged today, not from `entry` */
+      targetFollowsToday: boolean;
+    };
+export function lastTime(sess: Session, slotIdx: number, setIdx: number): LastTime {
+  const day = exHistory(stationKey(exAt(sess, slotIdx), sess.gym), sess.id).at(-1),
+    target = prescribe(sess, slotIdx, setIdx);
+  if (!day) return {kind: 'firstTime', target};
+  return {
+    kind: 'lastTime',
+    entry: day.sets[setIdx] ?? day.sets[0],
+    date: day.date,
+    isFirstSetInstead: !day.sets[setIdx],
+    targetFollowsToday: !target.last,
+  };
+}
+/** A slot's warm-up sets for a working weight (its target unless given), lightest first. Weights step down from the
+    working weight by the station's step, so the machine can always be set to them. Empty when there is no weight to
+    take a share of (unknown, or bodyweight) or no lighter step; `warmupSets` still says how many to do. */
+export function warmupPlan(
+  sess: Session | PlannedSession,
+  slotIdx: number,
+  workingLoad: number | null = prescribe(sess, slotIdx, 0).load,
+): {load: number; reps: number}[] {
+  if (!workingLoad) return [];
+  const step = stepOf(stationKey(exAt(sess, slotIdx), sess.gym)),
+    out: {load: number; reps: number}[] = [];
+  for (const {share, reps} of WARMUP_STEPS[warmupSets(sess, slotIdx)] ?? []) {
+    const stepsDown = Math.max(1, Math.round((workingLoad * (1 - share)) / step)),
+      load = Math.round((workingLoad - stepsDown * step) * 10) / 10;
+    if (load > (out.at(-1)?.load ?? 0)) out.push({load, reps});
+  }
+  return out;
+}
 export function verdict(cur: SetEntry, prev: SetEntry | null): 'up' | 'down' | 'same' | null {
   if (!prev) return null;
   const a = strength(cur.load, cur.reps, cur.rir),
     b = strength(prev.load, prev.reps, prev.rir);
   const q = a / b;
-  return q > 1.004 ? 'up' : q < 0.99 ? 'down' : 'same';
+  return q > 1 + SAME_STRENGTH_MARGIN ? 'up' : q < 0.99 ? 'down' : 'same';
 }
 
 /** How a session's sets compare with the same set last time at each station (up, same or down by estimated strength;

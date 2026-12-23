@@ -1,5 +1,6 @@
 // Progression regression tests. Run: node test/progress.js (needs Playwright + Chromium).
 // Reps, then load: a set that reached the top of its rep range last time gets more weight next time.
+/* global pastWorkout, openWorkout */
 import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
 const cfg = {
@@ -276,6 +277,334 @@ const check = (ok, name, info = '') => {
     r.wrote?.weeks === r.live[1].len && JSON.stringify(r.wrote.f1) === JSON.stringify(r.live[1].f1),
     'starting a block saves its shape with its workouts',
     JSON.stringify(r.wrote),
+  );
+  // a new user's plan (no legacy block): one gym, today Saturday 2026-12-19
+  const plain = () =>
+    p.evaluate((home) => {
+      T.store.sess = {};
+      T.store.cfg = T.norm({
+        days: [0, 1, 2, 3, 4, 5, 6].map(() => ({g: 'home', s: 'pref'})),
+        gyms: [structuredClone(home)],
+        eqv: 2,
+      });
+      // a finished Upper A with the given sets on its first slot (the incline press); `at` = its week in the block
+      window.pastWorkout = (date, sets, {slot = 0, micro = 5, ...extra} = {}) => {
+        const s = {...T.createSession({tpl: 'UA', date, gym: 'home'}, date), blk: 'a1', micro, done: true, ...extra};
+        s.id = 'past' + date;
+        s.ex = {[slot]: T.exAt(s, slot)};
+        s.log = {['UA:' + slot]: sets};
+        T.store.sess[s.id] = s;
+        return s;
+      };
+      window.openWorkout = (micro = 6) => {
+        const s = {...T.createSession({tpl: 'UA', date: '2026-12-19', gym: 'home'}, '2026-12-19'), blk: 'a1', micro};
+        T.store.sess[s.id] = s;
+        return T.store.sess[s.id];
+      };
+    }, GYMS[0]);
+
+  // back after 3+ weeks: lighter than last time and never to failure, only on stations not trained since
+  await plain();
+  r = await p.evaluate(() => {
+    const set = {load: 100, reps: 5, rir: 1},
+      run = (dates, micro = 12) => {
+        T.store.sess = {};
+        dates.forEach((date) => pastWorkout(date, [set, set]));
+        const s = openWorkout(micro),
+          {load, reps, rir, why} = T.prescribe(s, 0, 1);
+        return {load, reps, rir, why, away: T.currentAbsence()};
+      };
+    const other = (dates) => {
+      T.store.sess = {};
+      pastWorkout('2026-11-01', [set]);
+      dates.forEach((date) => pastWorkout(date, [set], {slot: 1}));
+      return T.prescribe(openWorkout(), 0, 0);
+    };
+    return {
+      short: run(['2026-11-29']),
+      weeks3: run(['2026-11-28']),
+      weeks6: run(['2026-11-07']),
+      easyWeek: run(['2026-11-07'], 1),
+      // trained elsewhere all along: a rotated exercise is not a layoff
+      rotated: other(['2026-11-10', '2026-11-25', '2026-12-10']),
+      // the layoff ended 9 days ago, this station still waits for its first session back
+      waiting: other(['2026-12-10']),
+      // it ended over 3 weeks ago
+      over: other(['2026-11-26', '2026-12-10']),
+    };
+  });
+  check(
+    r.short.load === 100 && r.short.rir === 0 && r.short.away.days === 20 && r.short.away.lighterPercent === 0,
+    'under 3 weeks away: as usual',
+    JSON.stringify(r.short),
+  );
+  check(
+    r.weeks3.load === 90 &&
+      r.weeks3.rir === 1 &&
+      /3 weeks off, start lighter/.test(r.weeks3.why) &&
+      r.weeks3.away.lighterPercent === 5 &&
+      r.weeks6.load === 90 &&
+      r.weeks6.reps < r.weeks3.reps &&
+      r.weeks6.away.lighterPercent === 10 &&
+      r.easyWeek.rir === 2 &&
+      /start lighter/.test(r.easyWeek.why),
+    '3 and 6 weeks away: lighter, at least 1 RIR, and the absence says the same',
+    JSON.stringify(r),
+  );
+  check(
+    /beat it/.test(r.rotated.why) && /5 weeks off/.test(r.waiting.why) && /beat it/.test(r.over.why),
+    'a layoff is days without any workout, for the stations not trained since, for 3 weeks',
+    JSON.stringify(r),
+  );
+
+  // warm-up weights: down from the working weight in the station's steps
+  await plain();
+  r = await p.evaluate(() => {
+    const s = openWorkout(),
+      views = T.slotsOf(s),
+      slot = (ex) => views.find((x) => x.ex === ex).i,
+      at = (ex, load) => T.warmupPlan(s, slot(ex), load).map((x) => x.load + 'x' + x.reps);
+    return {
+      compound: at('incline', 100),
+      offGrid: at('incline', 95),
+      isolation: at('latM', 50),
+      light: at('incline', 20),
+      lightest: at('latM', 5),
+      bodyweight: at('incline', 0),
+      unknown: at('incline'),
+      warm: at('pulldown', 100),
+      superset: [at('kelsoH', 100), T.warmupSets(s, slot('kelsoH'))],
+    };
+  });
+  check(
+    JSON.stringify(r) ===
+      JSON.stringify({
+        compound: ['50x5', '70x3'],
+        offGrid: ['45x5', '75x3'],
+        isolation: ['35x4'],
+        light: ['10x5'],
+        lightest: [],
+        bodyweight: [],
+        unknown: [],
+        warm: [],
+        superset: [[], 0],
+      }),
+    'warm-up weights: lighter than the work, on its steps, no repeats, none for a superset’s second half',
+    JSON.stringify(r),
+  );
+
+  // bests: load and reps only, against every earlier day here
+  await plain();
+  r = await p.evaluate(() => {
+    const set = (load, reps, rir = 1) => ({load, reps, rir}),
+      best = (days, today, {micro = 6, slot = 0} = {}) => {
+        T.store.sess = {};
+        days.forEach((sets, n) => pastWorkout('2026-12-0' + (n + 1), sets, {slot}));
+        const s = openWorkout(micro);
+        s.log = {['UA:' + slot]: today};
+        return {
+          moments: today.map((_, k) => !!T.personalBest(s, slot, k)),
+          list: T.sessionBests(s).map((x) => [x.setIndex, x.entry.reps, x.previous.load, x.previous.reps]),
+        };
+      };
+    const two = [[set(100, 6)], [set(100, 5)]],
+      out = {
+        best: best(two, [set(100, 7), set(100, 8)]),
+        rirOnly: best(two, [set(100, 6, 2)]),
+        failed: best(two, [set(110, 6, -1)]),
+        oneDay: best(two.slice(0, 1), [set(100, 7)]),
+        easyWeek: best(two, [set(100, 7)], {micro: 1}),
+        bodyweight: best([[set(0, 10)], [set(0, 9)]], [set(0, 11)]),
+        firstWeight: best([[set(0, 10)], [set(0, 9)]], [set(5, 8)]),
+      };
+    // a later day never changes what was a best then
+    T.store.sess = {};
+    pastWorkout('2026-12-01', [set(100, 5)]);
+    pastWorkout('2026-12-02', [set(100, 5)]);
+    const then = pastWorkout('2026-12-03', [set(100, 6)]);
+    pastWorkout('2026-12-04', [set(200, 6)]);
+    out.later = T.sessionBests(then).length;
+    return out;
+  });
+  const none = (x) => !x.moments.some(Boolean) && !x.list.length;
+  check(
+    JSON.stringify(r.best) === '{"moments":[true,false],"list":[[1,8,100,6]]}' &&
+      JSON.stringify(r.bodyweight.list) === '[[0,11,0,10]]' &&
+      r.later === 1,
+    'a best: once per exercise in the logger, its top set in the list, reps at bodyweight',
+    JSON.stringify(r),
+  );
+  check(
+    [r.rirOnly, r.failed, r.oneDay, r.easyWeek, r.firstWeight].every(none),
+    'no best from RIR alone, a failed set, one earlier day, an easy week or the first added weight',
+    JSON.stringify(r),
+  );
+
+  // last time, the RIR picked in advance, and the right side of a new machine
+  await plain();
+  r = await p.evaluate(() => {
+    const set = (load, reps, rir = 1) => ({load, reps, rir}),
+      s = openWorkout(),
+      out = {first: T.lastTime(s, 0, 0).kind, firstPick: T.prePickedRir(s, 0, 0, {load: null, reps: 6})};
+    // a new one-side exercise: left logged, right carries it
+    const lat = T.slotsOf(s).find((x) => x.ex === 'latM').i;
+    s.ex = {[lat]: 'latC'};
+    s.log = {['UA:' + lat]: [set(20, 9, 2)]};
+    const right = T.prescribe(s, lat, 1);
+    out.right = [right.load, right.reps, T.prePickedRir(s, lat, 1, right) ?? null];
+    pastWorkout('2026-12-15', [set(100, 5)]);
+    const t = T.prescribe(s, 0, 0),
+      line = (k) => {
+        const x = T.lastTime(s, 0, k);
+        return [x.entry.reps, x.isFirstSetInstead, x.targetFollowsToday];
+      };
+    out.picks = [
+      T.prePickedRir(s, 0, 0, t) === t.rir,
+      T.prePickedRir(s, 0, 0, {...t, reps: t.reps - 1}) ?? null,
+      T.prePickedRir(s, 0, 0, {...t, load: t.load + 10}) ?? null,
+    ];
+    out.set1 = line(0);
+    out.set2 = line(1);
+    s.log['UA:0'] = [set(100, 6)];
+    out.set2After1 = line(1);
+    return out;
+  });
+  check(
+    r.first === 'firstTime' &&
+      r.firstPick === undefined &&
+      r.right[0] === 20 &&
+      r.right[1] >= 9 &&
+      r.right[2] === null &&
+      JSON.stringify(r.picks) === '[true,null,null]',
+    'RIR is picked in advance only on target and with history; right follows left on a new machine',
+    JSON.stringify(r),
+  );
+  check(
+    JSON.stringify([r.set1, r.set2, r.set2After1]) === '[[5,false,false],[5,true,false],[5,true,true]]',
+    'last time: the same set, else its first, and whether today’s set decides',
+    JSON.stringify(r),
+  );
+
+  // sets per muscle: both sides are one set; the week's plan counts what is done, open and still to come
+  await plain();
+  r = await p.evaluate(() => {
+    const set = {load: 20, reps: 5, rir: 1},
+      s = pastWorkout('2026-12-15', [set, set], {slot: 0}),
+      lat = T.slotsOf(s).find((x) => x.ex === 'latM').i;
+    s.ex[lat] = 'latC';
+    s.log['UA:' + lat] = [set, set, set];
+    const sets = T.muscleSets([s]),
+      week = T.weekMuscleSets('2026-12-14');
+    return {
+      chest: sets.get('chest').sets,
+      delts: [sets.get('delts').sets, sets.get('delts').exercises.get('latC')],
+      week: Object.fromEntries(week),
+    };
+  });
+  check(
+    r.chest === 2 &&
+      r.delts.join() === '2,2' &&
+      r.week.chest.done === 2 &&
+      r.week.quads.done === 0 &&
+      r.week.quads.planned > 0 &&
+      !r.week.neck &&
+      Object.values(r.week).every((x) => x.planned >= x.done),
+    'sets per muscle: Left and Right are one, planned covers the workouts to come, optional work is no gap',
+    JSON.stringify(r),
+  );
+
+  // swapping: the same role, doable here, not already in the workout, in every slot of every gym and block
+  await plain();
+  r = await p.evaluate((gyms) => {
+    const out = {bad: [], duplicates: [], missing: [], swaps: 0},
+      everything = {...gyms[0], eq: [...T.EQALL]};
+    for (const gym of [...gyms, everything]) {
+      T.store.cfg.gyms = [{...gym, id: 'home', eq: [...gym.eq]}];
+      for (const b of T.blocks().slice(0, 3)) {
+        const trained = new Set();
+        for (const tpl of T.ORDER) {
+          const s = {id: 'x', tpl, date: '2026-12-19', gym: 'home', log: {}, blk: b.id, micro: 9},
+            today = T.slotsOf(s).map((x) => x.ex),
+            tag = `${gym.name} ${b.id} ${tpl}`;
+          today.forEach((ex) => trained.add(T.EX[ex].g));
+          if (new Set(today).size < today.length) out.duplicates.push(tag);
+          for (const {i, ex} of T.slotsOf(s)) {
+            const offered = T.swapCandidates(s, i).map((x) => x.exercise);
+            out.swaps += offered.length;
+            if (
+              offered.length > 4 ||
+              offered.some((x) => today.includes(x) || !T.avail(x, T.gymById('home')) || T.EX[x].g !== T.EX[ex].g)
+            )
+              out.bad.push(`${tag} ${ex}: ${offered}`);
+          }
+        }
+        const untrained = T.untrainedGroups(T.gymById('home').eq);
+        for (const g of Object.keys(T.MUSC)) if (!trained.has(g) && !untrained.includes(g)) out.missing.push(b.id + g);
+      }
+    }
+    return out;
+  }, GYMS);
+  check(
+    r.swaps > 100 && !r.bad.length && !r.duplicates.length && !r.missing.length,
+    'every workout trains its muscles without repeats, and offers only swaps that fit',
+    JSON.stringify(r).slice(0, 600),
+  );
+  await plain();
+  r = await p.evaluate(() => {
+    const s = openWorkout(),
+      out = {},
+      gym = T.gymById('home'),
+      has = () => gym.eq.includes('inclinePress') || T.gymById('home').eq.includes('inclinePress');
+    T.ui.session = {id: s.id, page: 0, set: undefined};
+    T.ui.draft = {'0_0L': '80', '1_0L': '90'};
+    pastWorkout('2026-12-15', [{load: 100, reps: 5, rir: 1}], {slot: 0}).ex[0] = 'convpress';
+    const options = T.swapCandidates(s, 0);
+    out.first = [options[0].exercise, options.find((x) => x.exercise === 'convpress')?.last?.sets[0].load];
+    out.swap = [T.swapExercise(s.id, 0, 'convpress'), T.exAt(s, 0), T.isSwapped(s, 0), Object.keys(T.ui.draft).join()];
+    out.undo = [T.undoSwap(s.id, 0), T.exAt(s, 0), T.isSwapped(s, 0)];
+    // the superset's second half swaps and stays in its pair
+    const pair = T.pagesOf(s).find((page) => page.length > 1);
+    T.swapExercise(s.id, pair[1].i, 'smithShrug');
+    out.pair = T.pagesOf(s).some((page) => page[1]?.ex === 'smithShrug');
+    // the gym doesn't have it: unticked with the swap, ticked again by the undo
+    out.machine = [T.onlyMachineOf('incline'), T.onlyMachineOf('pushdown'), T.onlyMachineOf('dbcurl')];
+    T.swapExercise(s.id, 0, 'convpress', {gym_lacks_machine: true});
+    out.unticked = [has(), T.exAt(s, 0), T.isSwapped(s, 0)];
+    T.undoSwap(s.id, 0);
+    out.ticked = [has(), T.exAt(s, 0)];
+    // nothing on the missing machine itself
+    const leg = T.slotAt({...s, tpl: 'LA'}, 0) && {...s, tpl: 'LA', ex: {}},
+      legext = T.slotsOf(leg).find((x) => x.ex === 'legext').i;
+    out.sameMachine = [T.swapOptions(leg, legext).join(), T.swapOptions(leg, legext, true).join()];
+    T.logSet(s.id, {slotIndex: 0, setIndex: 0, load: 100, reps: 5, rir: 1});
+    out.locked = [!!T.swapExercise(s.id, 0, 'convpress'), !!T.undoSwap(s.id, 0), T.exAt(s, 0)];
+    try {
+      T.swapExercise(s.id, 1, 'neck');
+    } catch {
+      out.refusedStranger = true;
+    }
+    return out;
+  });
+  check(
+    r.first[1] === 100 &&
+      JSON.stringify(r.swap) === '["","convpress",true,"1_0L"]' &&
+      JSON.stringify(r.undo) === '["","incline",false]' &&
+      r.pair,
+    'a swap changes today’s exercise and drops its unsaved fields; Undo puts it back; a superset half swaps too',
+    JSON.stringify(r),
+  );
+  check(
+    JSON.stringify(r.machine) === '["inclinePress",null,null]' &&
+      JSON.stringify(r.unticked) === '[false,"convpress",true]' &&
+      JSON.stringify(r.ticked) === '[true,"incline"]' &&
+      JSON.stringify(r.sameMachine) === '["legextU",""]',
+    'a missing machine is unticked with the swap, and ticked again by its undo',
+    JSON.stringify(r),
+  );
+  check(
+    JSON.stringify(r.locked) === '[true,true,"incline"]' && r.refusedStranger,
+    'no swap once a set is logged there, or to an exercise that doesn’t fit',
+    JSON.stringify(r),
   );
   await b.close();
   process.exit(fail ? 1 : 0);

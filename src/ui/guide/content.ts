@@ -10,6 +10,7 @@ import {
   EASY_WEEKS,
   FREE_WEIGHT_COMPOUND_MIN_RIR,
   ISOLATION_WARMUP_SETS,
+  LAYOFF_LOADS,
   LONG_REST_SECONDS,
   MAX_SETS_PER_EXERCISE,
   MAX_TRAINING_DAYS_IN_A_ROW,
@@ -27,6 +28,7 @@ import {
   TEMPLATE_DAYS,
   UNILATERAL_REST_SECONDS,
   VISIT_ESTIMATE_STRENGTH,
+  WARMUP_STEPS,
 } from '../../model/program.ts';
 import type {MuscleGroup} from '../../model/types.ts';
 
@@ -72,6 +74,9 @@ const repRanges = () => {
 const easyWeeks = EASY_WEEKS === 1 ? 'Week 1' : 'Weeks 1-' + EASY_WEEKS;
 const setsRange = MIN_SETS_PER_EXERCISE + '-' + MAX_SETS_PER_EXERCISE;
 const daysPerType = (type: 'U' | 'L') => ORDER.filter((d) => TEMPLATE_DAYS[d].type === type).length;
+/** "about 50% × 5, then 75% × 3" */
+const warmupSteps = (count: number) =>
+  'about ' + WARMUP_STEPS[count].map(({share, reps}) => percent(share) + ' × ' + reps).join(', then ');
 const tooManyInARow = MAX_TRAINING_DAYS_IN_A_ROW + 1;
 
 export const GUIDE: GuideSection[] = [
@@ -86,7 +91,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           ORDER.map((d) => TEMPLATE_DAYS[d].name).join(', ') + ', then repeat.',
           `Every muscle is trained ${timesWord(Math.min(daysPerType('U'), daysPerType('L')))} a week.`,
-          'A and B days use different exercises for the same muscles.',
+          'A and B days mostly use different exercises for the same muscles.',
         ],
       },
       {
@@ -168,6 +173,7 @@ export const GUIDE: GuideSection[] = [
           `One workout a day, at most ${MAX_TRAINING_DAYS_PER_WEEK} in a calendar week.`,
           `Never ${tooManyInARow} days in a row: by the ${ordinal(tooManyInARow)} day, fatigue left from the first ${numberWord(MAX_TRAINING_DAYS_IN_A_ROW)} costs you reps.`,
           'Missed a workout? It moves to your next free day. Nothing is skipped.',
+          `No workout for ${numberWord(LAYOFF_LOADS[0].afterDays / 7)} weeks or more? Targets start ${LAYOFF_LOADS.map(({strength}) => percent(1 - strength)).join(' to ')} lighter, then climb back fast.`,
         ],
       },
       {
@@ -207,7 +213,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'How many more full reps you could do when you stop.',
           'RIR 2: stop with 2 clean reps left. RIR 0: the next full rep would fail.',
-          'Most people guess high. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
+          'Most people have more left than they think. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
           'Log it honestly. The next target is built on it.',
         ],
       },
@@ -215,7 +221,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'Never past failure',
         points: [
           'No partial reps, forced reps or half reps at the end of a set.',
-          'They add fatigue, not growth, and blur what you logged.',
+          'They add fatigue and blur what you logged.',
           'Logged Fail? It turns red: stop a rep sooner next time.',
         ],
       },
@@ -287,7 +293,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'Warm-up sets',
         points: [
           `Forma lists them next to each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
-          'None when the muscle is already warm from an earlier exercise.',
+          'None when the muscle is already warm from an earlier exercise, or in the second half of a superset.',
           'Climb toward your working weight, far from failure.',
           'Use the same technique as your working sets.',
         ],
@@ -295,8 +301,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Example',
         points: [
-          `${COMPOUND_WARMUP_SETS} warm-ups: about 50% × 3-5, then 75% × 2-3.`,
-          `${ISOLATION_WARMUP_SETS} warm-up: about 60-75% × 3-5.`,
+          `${COMPOUND_WARMUP_SETS} warm-ups: ${warmupSteps(COMPOUND_WARMUP_SETS)}.`,
+          `${ISOLATION_WARMUP_SETS} warm-up: ${warmupSteps(ISOLATION_WARMUP_SETS)}.`,
           'Rest 30-60 s between warm-ups and 2-3 min before the first working set.',
         ],
       },

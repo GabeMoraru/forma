@@ -134,6 +134,11 @@ export function phase(b: Block, m: number): Phase {
   const firstBuildWeek = EASY_WEEKS + 1;
   return {p: b.len > firstBuildWeek ? Math.min(1, (m - firstBuildWeek) / (b.len - firstBuildWeek)) : 1};
 }
+/** the session falls in its block's easy weeks */
+export const isEasyWeek = (s: {blk?: string; micro?: number}): boolean => {
+  const b = blockOf(s);
+  return !!b.gen && !!phase(b, s.micro || 1).acc;
+};
 /** Where an exercise's last set stands on `RIR_LADDER` at build progress p (0..1). stagger (0..1, one per slot) spreads
     the exercises' steps over the block, so they don't all step down the same week: a higher stagger steps sooner. Only
     p = 1 (the last week) reaches the last step. */

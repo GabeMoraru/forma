@@ -37,14 +37,15 @@ import type {
 type AnySession = Session | PlannedSession;
 /* A slot's ex is one exercise, a preference list, or (older saves) {home,work}. The first one the gym's equipment
  allows wins; then another exercise for the same role; null if the gym can't train it. */
-const candidates = (x: SlotExercise, g?: string): string[] =>
+export const candidates = (x: SlotExercise, g?: string): string[] =>
   typeof x === 'string' ? [x] : Array.isArray(x) ? x : [g ? x[g] : '', ...Object.values(x)].filter(Boolean);
 /** a slot's first-choice exercise */
 export const primaryExercise = (sl: Slot) => candidates(sl.ex)[0];
 type Equipped = Pick<Gym, 'eq'>;
 const hasEq = (G: Equipped, r: Requirement) =>
   typeof r === 'string' ? G.eq.includes(r) : r.some((x) => G.eq.includes(x));
-const avail = (ex: string, G: Equipped) => EX[ex].q.every((r) => hasEq(G, r));
+/** a gym's equipment allows an exercise */
+export const avail = (ex: string, G: Equipped) => EX[ex].q.every((r) => hasEq(G, r));
 function fillIn(x: string, G: Equipped, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
   const e = EX[x],
     pool = [...(ROLEX[ROLEOF[x]] || []), ...Object.keys(EX).filter((k) => EX[k].g === e.g)],
@@ -146,7 +147,9 @@ export function freezeVer(b: Block): boolean {
   return ch;
 }
 const sessEx = (s: AnySession) => verOf(blockOf(s), s.gym)[s.tpl] || dayEx(templatesOf(s)[s.tpl].slots, s.gym);
-/** exercise a session actually used for a slot (pinned when the first set is logged) */
+/** the exercise the plan gives a slot at the session's gym, whatever is pinned (null: the gym can't train it) */
+export const plannedExerciseAt = (s: AnySession, i: number): string | null => sessEx(s)[i];
+/** exercise a session actually used for a slot (pinned by a swap, or when the first set is logged) */
 export const exAt = (s: AnySession, i: number): string => ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
 /** the exercise a logged slot was done with; `template`: the log key's workout, which older saves can hold from another
     day than the session's own */
@@ -311,11 +314,11 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
 }
 
 /** warm-up sets before a slot's working sets: the session's first exercise of a muscle gets some (more for a
-    compound), later ones none */
+    compound), later ones none, nor a superset's second exercise (done with no rest after the first) */
 export function warmupSets(s: AnySession, i: number): number {
   const views = slotsOf(s),
     at = views.findIndex((x) => x.i === i);
-  if (at < 0) return 0;
+  if (at < 0 || pagesOf(s).some((page) => page[1]?.i === i)) return 0;
   const e = EX[views[at].ex];
   return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? COMPOUND_WARMUP_SETS : ISOLATION_WARMUP_SETS;
 }

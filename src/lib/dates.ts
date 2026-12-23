@@ -25,6 +25,8 @@ export const add = (s: DateKey, n: number): DateKey => {
   }
   return out;
 };
+/** whole days from a to b */
+export const daysBetween = (a: DateKey, b: DateKey) => Math.round((+pd(b) - +pd(a)) / 864e5);
 const weekdays = new Map<DateKey, number>();
 export const dow = (s: DateKey) => {
   let d = weekdays.get(s);

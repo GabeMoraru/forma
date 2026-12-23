@@ -54,7 +54,7 @@ export const MAX_SETS_PER_EXERCISE = 2;
 /** primary focus muscles get the most sets from the first build week; secondary ones from this share of the build
     weeks; every other non-accessory muscle from `ALL_MUSCLES_MAX_SETS_FROM` */
 export const SECONDARY_FOCUS_MAX_SETS_FROM = 0.4;
-export const ALL_MUSCLES_MAX_SETS_FROM = 0.75;
+export const ALL_MUSCLES_MAX_SETS_FROM = 0.5;
 
 /* ---------- RIR (reps in reserve) ---------- */
 /** the RIR steps a block's build weeks walk down, easiest first. Each exercise's last set takes the next step in a
@@ -71,7 +71,12 @@ export const FREE_WEIGHT_LOADINGS: readonly Loading[] = ['bar', 'db', 'smith'];
 /* ---------- reps ---------- */
 export const REP_RANGE_DEFAULT: [number, number] = [4, 6];
 /** muscles never trained that heavy */
-export const REP_RANGE_BY_MUSCLE: Partial<Record<MuscleGroup, [number, number]>> = {neck: [8, 12], abs: [8, 12]};
+export const REP_RANGE_BY_MUSCLE: Partial<Record<MuscleGroup, [number, number]>> = {
+  neck: [8, 12],
+  abs: [8, 12],
+  // light lifts: at 4-6 reps one weight step is too big a jump
+  forearms: [8, 12],
+};
 export const repRangeOf = (muscle: MuscleGroup): [number, number] => REP_RANGE_BY_MUSCLE[muscle] ?? REP_RANGE_DEFAULT;
 
 /* ---------- rest after a set (never stored: slotAt sets it) ---------- */
@@ -86,6 +91,14 @@ export const REST_SECONDS = 150;
 /** before the session's first exercise for a muscle; none when an earlier exercise warmed it */
 export const COMPOUND_WARMUP_SETS = 2;
 export const ISOLATION_WARMUP_SETS = 1;
+/** the warm-up sets by how many there are: the share of the working weight and the reps of each */
+export const WARMUP_STEPS: Readonly<Record<number, readonly {share: number; reps: number}[]>> = {
+  1: [{share: 0.7, reps: 4}],
+  2: [
+    {share: 0.5, reps: 5},
+    {share: 0.75, reps: 3},
+  ],
+};
 
 /* ---------- progression (progression.svelte.ts `prescribe`) ---------- */
 /** estimated strength = load × (1 + STRENGTH_PER_REP × (reps + RIR)): one rep is worth about 2.5% of the load */
@@ -94,6 +107,21 @@ export const STRENGTH_PER_REP = 0.025;
 export const REP_BRIDGE = 4;
 /** strength to aim for next session, against last time (not in easy weeks) */
 export const NEXT_SESSION_PUSH = 1.025;
+/** after this many days without a workout, the strength to aim for in a station's first session back (instead of the
+    push), against last time there; shortest first. A deload week never gets that long. */
+export const LAYOFF_LOADS: readonly {afterDays: number; strength: number}[] = [
+  {afterDays: 21, strength: 0.95},
+  {afterDays: 42, strength: 0.9},
+];
+/** a break counts for the stations not trained since for this long after it ends; by then the rest of the training has
+    brought the strength back */
+export const LAYOFF_COUNTS_FOR_DAYS = 21;
+/** a station's first session back stays at least this far from failure */
+export const LAYOFF_MIN_RIR = 1;
+/** strengths within this share of each other count as the same (sets compared with last time, and bests) */
+export const SAME_STRENGTH_MARGIN = 0.004;
+/** a best needs this many earlier days at the station: before that, everything is new */
+export const BEST_MIN_EARLIER_DAYS = 2;
 /** a later set today, against the set before it (fatigue) */
 export const LATER_SET_STRENGTH = 0.97;
 /** a one-off gym's first sets, against the latest at one of your gyms */
@@ -123,8 +151,8 @@ export const VAR = {
   curlSL: ['curlS', 'curlL'],
   preachU: ['preacherU', 'cableCurl'],
   crunch: ['crunchM', 'crunchC'],
-  // the incline DB front raise counts as upper chest
-  frontraise: ['frontraise', 'cableFly', 'incline'],
+  // upper chest: a fly or press first, since the front raise is mostly front delts, already worked by the shoulder press
+  frontraise: ['cableFly', 'incline', 'frontraise'],
   // stable machines first; free-weight versions fill in where a gym lacks them
   incline: ['incline', 'smithInc', 'inclineDB', 'inclineBB'],
   convpress: ['convpress', 'cableChest', 'dbBench', 'bbBench'],
@@ -154,7 +182,8 @@ export const POOL = {
   fore: ['revcurl'],
   calves: ['toepress', 'toepressB'],
   quadI: ['legext', 'legextU'],
-  hams: ['curlSL', 'curlL'],
+  // seated on both days: it trains the hamstrings stretched, which grew them more than the lying curl
+  hams: ['curlSL'],
   quadC: ['legpressM', 'legpress', 'smithSquat'],
   add: ['adduct'],
   glutes: ['hipThrust'],
@@ -193,7 +222,6 @@ export const REG: Partial<Record<PoolOption, string>> = {
   dbcurl: 'both heads',
   hammerDB: 'brachialis',
   curlSL: 'lengthened',
-  curlL: 'shortened',
 };
 /** Supersets: role -> the role it follows straight after, with no rest between (Kelso shrugs after the row, on the same
     machine when the gym has it). Set by role, so the pair holds through block rotation and per-gym swaps; it breaks

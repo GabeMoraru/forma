@@ -2,19 +2,30 @@
    today's gym. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
-import {EX} from '../model/catalog.ts';
+import {EX, type EquipmentId} from '../model/catalog.ts';
 import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {sessionComparison} from '../model/progression.svelte.ts';
-import {countLoggedSets, countSets, freezeVer, pagesOf, setSeq} from '../model/select.svelte.ts';
-import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
 import {
+  countLoggedSets,
+  countSets,
+  exAt,
+  freezeVer,
+  pagesOf,
+  plannedExerciseAt,
+  setSeq,
+} from '../model/select.svelte.ts';
+import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
+import {onlyMachineOf, swapOptions} from '../model/swap.ts';
+import {
+  gymById,
   gymFor,
   gymName,
   isUnloggedWorkout,
   liveSession,
+  loggedSets,
   removeSess,
   saveCfg,
   saveSess,
@@ -90,8 +101,7 @@ export function logSet(
     rir,
   }: {slotIndex: number; setIndex: number; load: number; reps: number; rir: number},
 ): SetLogOutcome {
-  const s = store.sess[sessionId];
-  if (!s || s.done) throw new Error('logSet: no open session ' + sessionId);
+  const s = openSession(sessionId);
   const pageIndex = pagesOf(s).findIndex((page) => page.some((x) => x.i === slotIndex)),
     page = pagesOf(s)[pageIndex];
   if (!page) throw new Error('logSet: slot ' + slotIndex + ' is not on a screen of ' + sessionId);
@@ -131,6 +141,90 @@ export function logSet(
     },
     headline,
   };
+}
+
+/* ---------- swapping an exercise ---------- */
+const SWAP_LOCKED = 'Sets are logged here, so it can’t change today.';
+/** equipment a swap unticked in the gym, by draft-style slot key, for its undo (until the app closes) */
+const equipmentUntickedBySwap = new Map<string, EquipmentId[]>();
+const swapKey = (sessionId: string, slotIndex: number) => sessionId + ':' + slotIndex;
+/** the slot's exercise was swapped for today and can still be put back */
+export const isSwapped = (s: Session, slotIndex: number): boolean =>
+  !!s.ex?.[slotIndex] &&
+  !loggedSets(s, slotIndex) &&
+  (s.ex[slotIndex] !== plannedExerciseAt(s, slotIndex) || equipmentUntickedBySwap.has(swapKey(s.id, slotIndex)));
+/** Swaps a slot's exercise for this workout only (one of `swapOptions`). `gym_lacks_machine`: also unticks the machine
+    the old exercise needs, so the gym never plans it again. Returns why it can't, '' when it did. */
+export function swapExercise(
+  sessionId: string,
+  slotIndex: number,
+  exercise: string,
+  {gym_lacks_machine = false}: {gym_lacks_machine?: boolean} = {},
+): string {
+  const s = openSession(sessionId);
+  if (loggedSets(s, slotIndex)) return SWAP_LOCKED;
+  if (!swapOptions(s, slotIndex, gym_lacks_machine).includes(exercise))
+    throw new Error('swapExercise: ' + exercise + ' cannot take slot ' + slotIndex + ' of ' + sessionId);
+  const machine = gym_lacks_machine ? onlyMachineOf(exAt(s, slotIndex)) : null;
+  if (gym_lacks_machine && !machine) throw new Error('swapExercise: no single machine to untick');
+  changeExercises(s, () => {
+    s.ex = {...s.ex, [slotIndex]: exercise};
+    const gym = gymById(s.gym);
+    if (!machine || !gym) return;
+    gym.eq = gym.eq.filter((id) => id !== machine);
+    const key = swapKey(sessionId, slotIndex);
+    equipmentUntickedBySwap.set(key, [...(equipmentUntickedBySwap.get(key) ?? []), machine]);
+    saveCfg();
+  });
+  return '';
+}
+/** Puts a swapped slot's planned exercise back, and ticks again what the swap unticked. Returns why it can't, '' when
+    it did. */
+export function undoSwap(sessionId: string, slotIndex: number): string {
+  const s = openSession(sessionId),
+    key = swapKey(sessionId, slotIndex);
+  if (loggedSets(s, slotIndex)) return SWAP_LOCKED;
+  changeExercises(s, () => {
+    const {[slotIndex]: _swapped, ...pinned} = s.ex ?? {};
+    s.ex = pinned;
+    const gym = gymById(s.gym),
+      unticked = equipmentUntickedBySwap.get(key);
+    if (!unticked || !gym) return;
+    gym.eq = [...new Set([...gym.eq, ...unticked])];
+    equipmentUntickedBySwap.delete(key);
+    saveCfg();
+  });
+  return '';
+}
+/* Changes which exercises an open workout holds. A slot whose exercise changed loses its unsaved fields; the open
+   screen and the running rest stay on their slots, since a machine gone from the gym can drop another slot's screen. */
+function changeExercises(s: Session, change: () => void) {
+  const slotOnPage = (page: number) => pagesOf(s)[page]?.[0].i,
+    pageOfSlot = (slotIndex: number) => pagesOf(s).findIndex((page) => page.some((x) => x.i === slotIndex)),
+    draftSlot = (draftKey: string) => parseInt(draftKey),
+    isOpen = ui.session.id === s.id,
+    openSlot = isOpen ? slotOnPage(ui.session.page) : undefined,
+    restSlot = ui.rest?.session_id === s.id ? slotOnPage(ui.rest.page) : undefined,
+    exerciseBefore = new Map(Object.keys(ui.draft).map((draftKey) => [draftKey, exAt(s, draftSlot(draftKey))]));
+  change();
+  if (isOpen) {
+    for (const [draftKey, exercise] of exerciseBefore)
+      if (exAt(s, draftSlot(draftKey)) !== exercise) delete ui.draft[draftKey];
+    if (openSlot !== undefined) ui.session.page = Math.max(0, pageOfSlot(openSlot));
+    // a new exercise can have more or fewer sets (one per side)
+    ui.session.set = undefined;
+  }
+  if (restSlot !== undefined && ui.rest) {
+    const page = pageOfSlot(restSlot);
+    if (page < 0) endRest();
+    else ui.rest.page = page;
+  }
+  saveSess(s.id);
+}
+function openSession(sessionId: string): Session {
+  const s = store.sess[sessionId];
+  if (!s || s.done) throw new Error('no open session ' + sessionId);
+  return s;
 }
 
 /* ---------- rest between sets ---------- */
