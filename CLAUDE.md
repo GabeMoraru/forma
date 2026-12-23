@@ -30,7 +30,7 @@ Planning, schedule, gym and superset rules: `src/model/CLAUDE.md` (loads when a 
 
 ## Exercises
 
-Catalog: `model/catalog.ts`; program rules: `model/program.ts` (steps in `src/model/CLAUDE.md`). Every exercise needs `HOW` (`model/how.ts`: muscles, setup, cues; own words, repo is public), a preset in `ui/demo/form.ts` (registered via `group`) and a role that picks it; `npm run typecheck` and `test/catalog.js` name what is missing. `pose(key,u)`: stretch (0) → contraction (1). Check both endpoints and the full rep in both cameras.
+Catalog: `model/catalog.ts`; program rules: `model/program.ts` (steps in `src/model/CLAUDE.md`). Every exercise needs `HOW` (`model/how.ts`: muscles, setup, cues; own words, repo is public), a preset in `ui/demo/form.ts` (registered via `group`) and a role that picks it; `npm run typecheck` and `test/catalog.js` name what is missing. `pose(key,u)`: stretch (0) → contraction (1). Check both endpoints and the full rep in both cameras. `athlete()` (`ui/demo/studio.ts`) also makes the body map's mesh (`ui/demo/bodyMesh.ts`): a new muscle zone needs a place in `ZONES`.
 
 ## Tests
 

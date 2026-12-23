@@ -219,6 +219,10 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
 
+**Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. On the finish sheet the muscles catch one after another as the figure turns (2 s), then it rests.
+
+**Medals.** Struck metal, lit by the same dark room. Shape says the kind (round, hexagon, rounded square), metal the rank (iron, steel, bright; never gold), relief in Unbounded the number. Not earned: a blank with only its rim, no lock. A new one is struck: the blank swings in, the die hits at 450 ms (violet-white flash, one ring in the medal's shape), it rocks to rest. Without WebGL: the same medal as an SVG.
+
 **Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring.
 
 **Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; past failure is danger.

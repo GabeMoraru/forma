@@ -12,6 +12,56 @@ import open, {launch} from './support/app.js';
       reducedMotion: 'reduce',
     });
     const errors = [];
+    // The body map and a medal, on the page's own renderer: drawn, and a tap on the chest picks the chest.
+    const drawBodyMapAndMedal = (page) =>
+      page.evaluate(async () => {
+        const stage = document.createElement('div');
+        stage.style.cssText = 'position:fixed;inset:0;z-index:99';
+        stage.innerHTML = '<canvas style="width:150px;height:240px"></canvas><b style="display:block;width:72px"></b>';
+        document.body.append(stage);
+        const [canvas, medal] = stage.children;
+        const until = async (done) => {
+          while (!done()) await new Promise((resolve) => setTimeout(resolve, 20));
+        };
+        const picks = [];
+        const map = T.mountBodyMap(canvas, {
+          heat: {chest: 1, quads: 0.5},
+          mode: 'explore',
+          picked: null,
+          onPick: (muscle) => picks.push(muscle),
+        });
+        const look = {shape: 'hexagon', metal: 'steel', mark: '12', earned: true};
+        const removeMedal = T.mountMedal(medal, {look, mode: 'still'});
+        await until(() => 'ready' in canvas.dataset);
+        // rises from the ground, but never fills it
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let solid = 0,
+          orange = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] > 200) solid++;
+          if (pixels[i] > 150 && pixels[i] > pixels[i + 2] * 1.8) orange++;
+        }
+        const tap = (type, x, y) =>
+          canvas.dispatchEvent(
+            new PointerEvent(type, {clientX: x, clientY: y, isPrimary: true, button: 0, pointerId: 1, bubbles: true}),
+          );
+        canvas.setPointerCapture = () => {};
+        for (const [x, y] of [
+          [68, 58],
+          [3, 200],
+        ]) {
+          tap('pointerdown', x, y);
+          tap('pointerup', x, y);
+        }
+        const accelerated = !!T.artSurface();
+        if (accelerated) await until(() => medal.dataset.drawn === 'canvas');
+        const drawn = medal.firstChild.nodeName.toLowerCase(),
+          mark = medal.textContent;
+        map.destroy();
+        removeMedal();
+        stage.remove();
+        return {solid: solid / (pixels.length / 4), orange, picks, accelerated, drawn, mark};
+      });
     p.on('pageerror', (e) => errors.push(e.message));
     await open(p);
     await p.evaluate(() => T.demoSheet('dbcurl'));
@@ -59,6 +109,16 @@ import open, {launch} from './support/app.js';
       return {size: T.lastThumb.size, gone: gone.width, kept: kept.every((canvas) => canvas.width > 0)};
     });
     assert.deepEqual(thumbs, {size: 12, gone: 0, kept: true});
+    const software2d = await drawBodyMapAndMedal(plain);
+    assert.equal(software2d.accelerated, false);
+    // without WebGL the medal is an SVG of the same shape and mark
+    assert.deepEqual([software2d.drawn, software2d.mark.slice(-2)], ['svg', '12']);
+    const webgl = await drawBodyMapAndMedal(p);
+    if (webgl.accelerated) assert.equal(webgl.drawn, 'canvas');
+    for (const {solid, orange, picks} of [software2d, webgl]) {
+      assert(solid > 0.08 && solid < 0.6 && orange > 50, `Body map drawn: ${solid} solid, ${orange} orange`);
+      assert.deepEqual(picks, ['chest']);
+    }
     await plain.close();
     console.log('Rendered both preset views for ' + count + ' exercises');
     await p.evaluate(() => T.demoSheet('incline'));
