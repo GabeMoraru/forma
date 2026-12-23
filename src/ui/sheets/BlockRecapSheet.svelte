@@ -42,6 +42,7 @@
   const isLatest = $derived(blockJustFinished()?.id === block.id);
   const nextDate = plan(1)[0]?.date;
   const shares = canSharePictures();
+  const smallScreen = matchMedia('(max-height: 740px)').matches;
 
   const steps = $derived([
     'done',
@@ -122,7 +123,9 @@
   {#key step}
     <section class="recapScreen" data-step={step} aria-live="polite" {@attach enter} out:leave>
       {#if step === 'done'}
-        <div class="recapMedal"><Medal look={blockLook(block.name)} mode="strike" delay={200} size={208} /></div>
+        <div class="recapMedal">
+          <Medal look={blockLook(block.name)} mode="strike" delay={200} size={smallScreen ? 128 : 208} />
+        </div>
         <h3 class="recapTitle">{block.name}, done.</h3>
         <p class="note">{shortDate(recap.from)} – {shortDate(recap.to)}</p>
         <ol class="weekStrip" aria-hidden="true" style:--weeks={weeks.length}>

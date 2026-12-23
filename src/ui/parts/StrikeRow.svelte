@@ -31,9 +31,12 @@
   // nothing may move: the row is as it ends, the medal fading in
   const still = reducedMotion.matches;
   let phase = $state<'blank' | 'striking' | 'struck'>(still ? 'struck' : 'blank');
+  // the name takes over once the medal has cleared its place
+  let named = $state(still);
+  let flies = false;
   let flight: HTMLElement;
-  let returnTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(returnTimer));
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  $effect(() => () => timers.forEach(clearTimeout));
   const resting = `scale(${ROW_SIZE / STAGE_SIZE})`;
   // scrolled past the stage, it is struck where it is, only larger
   let onStage = 'scale(.44)';
@@ -44,6 +47,7 @@
       from = slot.getBoundingClientRect();
     if (stage && panel && stage.top + stage.height / 3 > panel.top) {
       onStage = `translate(${stage.left + stage.width / 2 - from.left - from.width / 2}px,${stage.top + stage.height / 2 - from.top - from.height / 2}px)`;
+      flies = true;
       onspotlight(true);
     }
     phase = 'striking';
@@ -51,16 +55,19 @@
   });
   function struck() {
     if (still) return;
-    returnTimer = setTimeout(() => {
-      phase = 'struck';
-      onspotlight(false);
-      for (const running of flight.getAnimations()) running.cancel();
-      animate(flight, [{transform: onStage}, {transform: resting}], {duration: 620, easing: EASE.sheet});
-    }, HOLD_MS);
+    timers.push(
+      setTimeout(() => {
+        phase = 'struck';
+        onspotlight(false);
+        for (const running of flight.getAnimations()) running.cancel();
+        animate(flight, [{transform: onStage}, {transform: resting}], {duration: 620, easing: EASE.sheet});
+      }, HOLD_MS),
+      setTimeout(() => (named = true), HOLD_MS + (flies ? 300 : 0)),
+    );
   }
 </script>
 
-<div class="strikeRow" data-phase={phase}>
+<div class="strikeRow" data-phase={phase} data-named={named || undefined}>
   <span class="strikeSlot" bind:this={slot}>
     <span class="strikeFlight" style:transform={resting} bind:this={flight}>
       {#await import('./Medal.svelte') then { default: Medal }}
@@ -73,9 +80,9 @@
       {/await}
     </span>
   </span>
-  {#key phase === 'struck'}
+  {#key named}
     <span class="name">
-      {#if phase === 'struck'}{name}<small>{kind}</small>{:else}{before}{/if}
+      {#if named}{name}<small>{kind}</small>{:else}{before}{/if}
     </span>
   {/key}
 </div>

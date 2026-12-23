@@ -53,19 +53,20 @@
   let medalReady = $state(false);
   // the XP has to be seen above Done
   const smallScreen = matchMedia('(max-height: 740px)').matches;
+  const shownBests = $derived(bests.length && (smallScreen ? (medal ? 0 : 1) : medal ? 2 : 3));
   let medalHasStage = $state(false);
 </script>
 
 <RewardStage heat={muscleHeat} {stats} dimmed={medalHasStage} />
 {#if medal}<StrikeRow {...medal} ready={medalReady} onspotlight={(on) => (medalHasStage = on)} />{/if}
-{#if bests.length}<BestRows {bests} delay={BESTS_AT} most={smallScreen ? 1 : medal ? 2 : 3} />{/if}
+{#if shownBests}<BestRows {bests} delay={BESTS_AT} most={shownBests} />{/if}
 {#if earned}<XpGain
     {earned}
     {xpBefore}
     {streak}
     {newBadges}
     {oneMoreFor}
-    start={bests.length ? BESTS_AT + 350 : BESTS_AT}
+    start={shownBests ? BESTS_AT + 350 : BESTS_AT}
     medalFollows={!!medal}
     onfilled={() => (medalReady = true)}
   />{/if}

@@ -229,7 +229,7 @@ export function medalSvg({shape, metal, mark, earned}: MedalLook): string {
     .join('');
   const text = mark.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`),
     letters = `x="50" y="50" dy=".35em" text-anchor="middle" font-family="Unbounded, sans-serif" font-weight="800" font-size="${mark.length > 2 ? 25 : 34}"`;
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="${light}"/><stop offset=".45" stop-color="${middle}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>${ring(1, `fill="url(#${id})" stroke="${edge}" stroke-width="1.5"`)}${earned ? ring(0.86, `fill="${dark}" fill-opacity=".55" stroke="${edge}" stroke-opacity=".5" stroke-width="1"`) + contours + `<text ${letters} fill="${dark}" transform="translate(.8 1.4)">${text}</text><text ${letters} fill="${light}">${text}</text>` : ring(0.86, `fill="none" stroke="${edge}" stroke-opacity=".45" stroke-width="1"`)}</svg>`;
+  return `<svg viewBox="-5 -5 110 110" aria-hidden="true"><defs><linearGradient id="${id}" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="${light}"/><stop offset=".45" stop-color="${middle}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>${ring(1, `fill="url(#${id})" stroke="${edge}" stroke-width="1.5"`)}${earned ? ring(0.86, `fill="${dark}" fill-opacity=".55" stroke="${edge}" stroke-opacity=".5" stroke-width="1"`) + contours + `<text ${letters} fill="${dark}" transform="translate(.8 1.4)">${text}</text><text ${letters} fill="${light}">${text}</text>` : ring(0.86, `fill="none" stroke="${edge}" stroke-opacity=".45" stroke-width="1"`)}</svg>`;
 }
 
 /* ---------- a medal on the page ---------- */

@@ -354,12 +354,10 @@
   border-radius: 18px;
   background: var(--surface-deep);
 }
-/* the name waits for the medal to clear it */
-.strikeRow[data-phase='struck'] .name {
-  animation: enter 0.42s 0.3s var(--ease-out) backwards;
+.strikeRow[data-named] .name {
+  animation: enter 0.42s var(--ease-out) backwards;
 }
-.strikeRow[data-phase='blank'] .name,
-.strikeRow[data-phase='striking'] .name {
+.strikeRow:not([data-named]) .name {
   color: var(--muted);
 }
 .strikeSlot {

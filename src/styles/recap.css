@@ -201,3 +201,22 @@
 .recapFoot .primary {
   flex: 1;
 }
+@media (max-height: 740px) {
+  .recapScreen .weekStrip {
+    margin-block: 12px 8px;
+  }
+  .recapMedal {
+    margin-bottom: 8px;
+  }
+  .recapGains {
+    margin: 4px 0;
+  }
+  .recapGains li {
+    grid-template-columns: minmax(0, 1fr) 60px auto;
+    gap: 10px;
+    padding: 9px 0;
+  }
+  .recapScreen .cueHead {
+    margin: 4px 0;
+  }
+}

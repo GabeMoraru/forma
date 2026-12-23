@@ -633,6 +633,12 @@ export function mountBodyMap(canvas: HTMLCanvasElement, options: BodyMapOptions)
     paint = loaded ?? paintInSoftware;
   }
   const release = holdArtSurface(() => load().then(redraw));
+  // the browser can drop this 2D picture too (iOS, short of memory): nothing shows until it is drawn again
+  canvas.addEventListener('contextlost', () => (canvas.style.opacity = '0'));
+  canvas.addEventListener('contextrestored', () => {
+    canvas.style.opacity = '';
+    redraw();
+  });
   const seen = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (visible && dirty) redraw();
