@@ -296,15 +296,11 @@ h2 {
   line-height: 1.14;
   letter-spacing: -0.04em;
 }
-h1 {
-  font-size: clamp(1.875rem, 3.4vw, 2.5rem);
-}
 h2 {
   font-size: 1.4375rem;
 }
 .intro h1,
 .hero h2,
-main:not(.session) > h1,
 .heading h1 {
   font:
     650 var(--t-display) / 1.12 Unbounded,
@@ -326,7 +322,6 @@ main:not(.session) > h1,
 }
 .today {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: clamp(24px, 3.5vw, 52px);
 }
 .today {
@@ -387,8 +382,6 @@ main:not(.session) > h1,
   position: absolute;
   top: -3%;
   bottom: 17%;
-  right: -4%;
-  width: 61%;
   touch-action: pan-y;
   cursor: grab;
   z-index: 0;
@@ -438,7 +431,6 @@ canvas {
 .counts {
   flex-wrap: wrap;
   margin: 21px 0 29px;
-  font-size: 0.9375rem;
 }
 .counts i {
   border-radius: 50%;
@@ -658,7 +650,6 @@ canvas {
   color: #9694aa;
 }
 .row .load svg,
-.day > svg:last-child,
 .setTabs svg {
   color: var(--mint);
 }
@@ -670,8 +661,7 @@ canvas {
   font-weight: 700;
   line-height: 1.28;
 }
-.name small,
-td small {
+.name small {
   display: block;
   font-size: 0.8125rem;
   margin-top: 4px;
@@ -1182,38 +1172,13 @@ td {
   padding: 10px 2px;
   border-bottom: 1px solid var(--line);
 }
-th,
-td small {
+th {
   font-size: 0.75rem;
   color: var(--muted);
-}
-.effort {
-  display: inline-block;
-  font-size: 0.75rem;
-  border-radius: 6px;
-  background: #39364a;
-  padding: 3px;
-  color: #ded6ff;
-  margin: 1px;
-}
-.effort[data-value='0'],
-.effort[data-value='-1'] {
-  background: #663f79;
-  color: white;
-}
-details {
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
 }
 summary {
   padding: 13px 0;
   transition: transform 0.2s;
-}
-details[open] ol {
-  animation: enter 0.3s var(--curve);
-  font-size: 0.875rem;
-  color: var(--muted);
-  line-height: 1.75;
 }
 .choices {
   margin-top: 10px;
@@ -1358,16 +1323,6 @@ details[open] ol {
 .setTabs button {
   font-size: 0.875rem;
 }
-.setTabs button[aria-pressed='true'] {
-  background: #3b325a;
-  color: #dacfff;
-}
-.setTabs button:only-child {
-  background: none;
-  min-height: 25px;
-  text-align: left;
-  justify-content: flex-start;
-}
 /* a stepper: the value over a full-width row of - and + (44px targets, and the number keeps the width) */
 .step {
   display: grid;
@@ -1488,10 +1443,6 @@ details[open] ol {
 .hint {
   font-size: 0.875rem;
   margin-top: 19px;
-}
-.hint span {
-  font-size: 0.8125rem;
-  color: var(--violet);
 }
 .goal {
   box-shadow: inset 0 0 0 1px #9883e8;
@@ -1842,7 +1793,6 @@ h2.fieldLabel {
 }
 .celebrate circle,
 .celebrate path {
-  fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1858,6 +1808,7 @@ h2.fieldLabel {
 .celebrate path {
   stroke-width: 7;
   animation: draw 0.42s 0.5s var(--ease-out) both;
+  fill: none;
 }
 @keyframes draw {
   from {
@@ -2188,8 +2139,6 @@ h2.fieldLabel {
     margin: 12px 0 17px;
   }
   .model {
-    width: 58%;
-    right: -4%;
     bottom: 21%;
   }
   .meta {
@@ -2224,10 +2173,6 @@ h2.fieldLabel {
   }
   .counts {
     margin-top: 6px;
-  }
-  .model {
-    right: -6%;
-    width: 57%;
   }
   .load {
     font-size: 0.875rem;
@@ -2441,7 +2386,6 @@ dialog:has(.studio) {
   color: #b7b6cb;
   font-size: 0.75rem;
   justify-content: center;
-  padding: 5px;
   background: #161721;
 }
 .dmKey {
@@ -2596,8 +2540,6 @@ dialog:has(.studio) {
   height: 61px;
   border-radius: 12px;
   flex: none;
-  background: radial-gradient(ellipse at 48% 40%, #40425b, #282837);
-  filter: none;
 }
 .row:has(.repPreview) {
   padding-block: 10px;
@@ -2627,18 +2569,10 @@ dialog:has(.studio) {
 .cueLine > svg {
   color: var(--muted);
 }
-.cueLine .repPreview {
-  width: 78px;
-  height: 70px;
-}
 @media (max-width: 440px) {
   .repPreview {
     width: 56px;
     height: 50px;
-  }
-  .cueLine .repPreview {
-    width: 64px;
-    height: 57px;
   }
   .cueLine {
     margin: 0 0 12px;
@@ -2647,20 +2581,10 @@ dialog:has(.studio) {
   }
 }
 @media (max-height: 740px) {
-  .cueLine .repPreview {
-    width: 52px;
-    height: 47px;
-  }
   .cueLine {
     font-size: 0.8125rem;
     margin: 0 0 8px;
   }
-}
-a.primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
 }
 select {
   background: var(--raised);
@@ -2862,7 +2786,6 @@ main.welcome {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 60%, #8072bf, #473e75 55%, #292541);
   /* square bottom: it meets .sampleTools, rounded corners there showed dark notches */
   border-radius: 0;
 }
@@ -2881,7 +2804,6 @@ main.welcome {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: #151322ef;
   padding: 10px 14px;
   border-radius: 24px;
   font-size: 0.8125rem;
@@ -2895,7 +2817,6 @@ main.welcome {
   right: 10px;
   width: 44px;
   border-radius: 50%;
-  background: #161428af;
 }
 #sample:focus-visible {
   outline-offset: -4px;
@@ -2925,13 +2846,11 @@ main.welcome {
 }
 #sampleName {
   text-align: center;
-  font-weight: 600;
 }
 #sampleName small {
   display: flex;
   justify-content: center;
   gap: 5px;
-  margin-top: 8px;
 }
 #sampleName i {
   width: 6px;
@@ -3042,11 +2961,6 @@ main.welcome {
   .showcase {
     animation: reveal 0.7s var(--curve);
   }
-
-  .enter .bar i {
-    animation: stretch 0.65s var(--curve);
-    transform-origin: left;
-  }
   .row > svg:last-child,
   #go svg {
     transition: transform 0.24s var(--curve);
@@ -3109,15 +3023,6 @@ main.welcome {
 }
 main.setup section {
   margin-bottom: 26px;
-}
-#off {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 12px;
-}
-#off .primary {
-  grid-column: 1/-1;
-  margin: 0 0 14px;
 }
 /* two columns of equipment down to 360px */
 @media (max-width: 440px) {
@@ -3358,13 +3263,6 @@ main.setup section {
 }
 .legend .k.dead {
   background: linear-gradient(var(--muted), var(--muted)) center/100% 2px no-repeat;
-}
-.legend .k.free {
-  background: var(--raised);
-}
-.legend .k.rest {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--muted);
 }
 .exGym {
   margin: 6px 0 4px;
@@ -3629,7 +3527,6 @@ main.setup section {
 #sampleName {
   font-weight: 550;
   letter-spacing: -0.025em;
-  font-size: 1rem;
 }
 .hero .model {
   right: -4%;
@@ -3803,8 +3700,7 @@ main.setup section {
   .contours path {
     stroke-dasharray: 1;
   }
-  .enter .contours path,
-  dialog .contours path {
+  .enter .contours path {
     animation: drawCurve 1.05s var(--curve) backwards;
     animation-delay: calc(var(--i) * 18ms);
   }
@@ -3887,10 +3783,6 @@ main.setup section {
 .histBox details[open] table {
   animation: enter 0.3s var(--curve);
 }
-.histBox details {
-  margin-top: 0;
-  border-top: 0;
-}
 .histBox details table {
   margin-bottom: 12px;
 }
@@ -3944,7 +3836,6 @@ main.setup section {
 @media (prefers-reduced-motion: no-preference) {
   select,
   input,
-  textarea,
   label,
   summary,
   a {
@@ -4228,24 +4119,6 @@ main.setup section {
   margin: 0 0 12px;
   padding: 12px 4px 0;
 }
-dialog .ssFlow em {
-  display: none;
-}
-.ssFlow em {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 4px;
-  padding: 4px 8px 4px 6px;
-  border-radius: 9px;
-  background: var(--violet-soft);
-  color: var(--violet);
-  font-style: normal;
-  font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
 .ssFlow b {
   flex: none;
   display: grid;
@@ -4421,18 +4294,6 @@ dialog .ssPick {
 }
 .ssFlow i:first-of-type {
   min-width: 64px;
-}
-@media (max-width: 400px) {
-  .ssFlow em {
-    font-size: 0;
-    gap: 0;
-    padding: 5px;
-    margin-right: 2px;
-  }
-  .ssFlow em svg {
-    width: 14px;
-    height: 14px;
-  }
 }
 .ssFlow strong small {
   font-size: 0.75rem;

@@ -9,7 +9,7 @@
 </script>
 
 <div class="ssFlow" role="img" aria-label="A then B with no rest, then {timeLabel(rest)} rest">
-  <em><Icon name="link" size={13} />Superset</em><b>A</b><i><span>No rest</span></i><b>B</b><i></i><strong>
+  <b>A</b><i><span>No rest</span></i><b>B</b><i></i><strong>
     <Icon name="clock" size={14} />{timeLabel(rest)}<small>rest</small>
   </strong>
 </div>
