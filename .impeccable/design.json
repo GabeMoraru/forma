@@ -399,6 +399,14 @@
       "description": "One per muscle under the 3D body map; the orange line is how much of its work is done.",
       "html": "<button class=\"ds-muscle\" aria-pressed=\"true\"><span>Chest</span><small>8 of 8</small><i></i></button>",
       "css": ".ds-muscle { position: relative; display: grid; justify-content: start; min-height: 48px; width: 112px; padding: 6px 10px 8px; border: 0; border-radius: 12px; background: #101017; color: #f7f6fc; font: 650 13px Manrope, -apple-system, sans-serif; text-align: left; } .ds-muscle[aria-pressed='true'] { background: #322950; } .ds-muscle small { color: #b3b2c6; font-size: 12px; } .ds-muscle i { position: absolute; inset: auto 10px 4px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, #a8332a, #ff6749); }"
+    },
+    {
+      "name": "Cheer Button",
+      "kind": "button",
+      "refersTo": "button-round",
+      "description": "Cheers a friend's workout in one tap: the outline heart fills violet, beats and lets four small hearts rise.",
+      "html": "<button class=\"ds-cheer\" aria-pressed=\"true\" aria-label=\"Cheered Upper A\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\"><path d=\"M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z\"/></svg></button>",
+      "css": ".ds-cheer { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #292938; color: #b3b2c6; } .ds-cheer svg { fill: none; stroke: currentColor; stroke-width: 1.8; } .ds-cheer[aria-pressed='true'] { background: #beaaff26; color: #beaaff; } .ds-cheer[aria-pressed='true'] svg { fill: currentColor; }"
     }
   ],
   "narrative": {

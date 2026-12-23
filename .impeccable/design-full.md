@@ -237,6 +237,8 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Select.** Raised, 12px corners, a small muted chevron of our own.
 
+**Friends.** The week's board gives each person their pips and "3 of 4" (mint "On target") by their own target; a place number only once they have started, ties share it, and nobody is marked last, late or missing. Weeks together wear the streak's flame. A cheer is violet, never danger: the heart fills from the bottom, beats twice and lets four small hearts drift up. When you and a friend both finish the week, the two avatars slide together, touch, and the flame catches (1.7 s, once). With no friends yet, your avatar stands beside a dashed open place over the invitation. News from friends is a violet dot.
+
 **Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
 
 **Sheet.** Surface panel rising from the bottom on `--ease-sheet`, dragged down to close.

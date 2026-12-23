@@ -22,8 +22,11 @@ export interface SharedProfile {
   streak: number;
   best: number;
   week: {monday: string; done: number; target: number};
-  /** XP earned in `week`, for the weekly board */
+  /** XP earned in `week`: older builds rank their board by it */
   weekXp: number;
+  /** the finished weeks since the last missed one, before `week`, newest last: h = on target, k = kept
+      (app/friendsWeek.ts; profiles from older builds have none) */
+  weeks?: string;
   recent: {id: string; date: string; label: string; sets: number; minutes: number | null}[];
   badges: string[];
   /** the username, also in name (profiles shared before usernames have none) */
@@ -115,6 +118,8 @@ const isText = (x: unknown): x is string => typeof x === 'string';
 const clampWhole = (x: number, lowest: number, highest: number) => Math.min(highest, Math.max(lowest, Math.round(x)));
 /** far more than any planned workout holds: a shared count past it is made up */
 const MAX_SETS_PER_WORKOUT = 100;
+/** a year of weeks at most (app/friendsWeek.ts MAX_SHARED_WEEKS) */
+const SHARED_WEEKS = /^[hk]{0,52}$/;
 /** far past any real XP (a workout earns a few hundred), best streak (weeks) and workout name */
 const MAX_SHARED_XP = 10_000_000;
 const MAX_SHARED_STREAK = 2000;
@@ -175,6 +180,7 @@ export function parseProfile(json: string): SharedProfile | null {
       done: workoutsThisWeek,
       target: clampWhole(shared.week.target, 0, WEEK_TARGET),
     },
+    weeks: isText(shared.weeks) && SHARED_WEEKS.test(shared.weeks) ? shared.weeks : undefined,
     weekXp: clampWhole(shared.weekXp, 0, Math.min(xp, workoutsThisWeek * MAX_XP_PER_WORKOUT)),
     recent: shared.recent
       .filter((w, i) => shared.recent.findIndex((other) => other.id === w.id) === i)

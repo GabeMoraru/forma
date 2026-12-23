@@ -470,9 +470,10 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Friends',
         points: [
-          'Sign in, then share from Progress → Friends. Add friends by username.',
-          'They see level, streak and workouts. Never weights, reps or RIR.',
-          'The board ranks the week’s XP. Tap the heart to cheer a workout.',
+          'Sign in, then share from Progress → Friends. Invite a friend, or add them by username.',
+          'They see your level, streak, weeks and workouts. Never weights, reps or RIR.',
+          'The week’s board goes by each person’s own target. Tap a heart to cheer a workout.',
+          'Weeks together count the weeks in a row you both hit your targets. Rest weeks and saved weeks don’t break them.',
         ],
       },
     ],
