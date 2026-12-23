@@ -332,7 +332,7 @@ html[data-nav] .logger {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--violet);
   box-shadow: 0 0 0 2px var(--bg);
   animation: pop 0.4s var(--ease-spring) both;
 }

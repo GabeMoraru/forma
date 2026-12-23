@@ -108,7 +108,12 @@ const shots = process.env.SHOTS;
               `[data-wd="${other}"][data-mode=${mode === 'rest' ? 'pref' : 'rest'}]`,
               'usual-back',
             );
-            results.calendar = await moving('.cd[data-day]:not([disabled]):not(.now)', 'calendar');
+            // a workout skipped in its day's sheet slides to its new day on the calendar behind
+            await tap('.cd.workout:not(.now)');
+            await settled();
+            // past the sheet's double-tap guard, which a short fade leaves time for
+            await p.waitForTimeout(400);
+            results.calendar = await moving('#skipDay', 'calendar', '.calGrid');
             await tap('[data-view=today]');
             await settled();
             // a tab switch slides the screen (and the tab's fill) over

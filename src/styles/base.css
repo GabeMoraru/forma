@@ -21,6 +21,8 @@
   --surface-deep: #101017;
   --raised: #292938;
   --line: #333343;
+  /* the only edge of a field or an empty mark: 3:1 on night and surface */
+  --line-strong: #6d6b88;
   --text: #f7f6fc;
   --muted: #b3b2c6;
   --violet: #beaaff;
@@ -254,7 +256,7 @@ canvas {
 input,
 textarea {
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
   font-size: 1rem;
   width: 100%;
@@ -335,13 +337,16 @@ button:active {
   }
 }
 select {
-  background: var(--raised);
+  appearance: none;
+  background: var(--raised)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b3b2c6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
   border: none;
   border-radius: 12px;
   font: inherit;
   font-size: 0.9375rem;
   color: var(--text);
-  padding: 10px 12px;
+  padding: 10px 26px 10px 12px;
   min-height: 44px;
   width: 100%;
 }

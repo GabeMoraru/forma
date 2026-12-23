@@ -7,6 +7,7 @@ colors:
   surface-deep: '#101017'
   raised: '#292938'
   line: '#333343'
+  line-strong: '#6d6b88'
   text: '#f7f6fc'
   muted: '#b3b2c6'
   stage-violet: '#beaaff'

@@ -31,11 +31,17 @@
   justify-self: center;
   margin: -10px 0 -18px;
 }
-/* under Start: a skip (with Undo), or why Start or the gym couldn't change */
+/* under Start: why it couldn't, the last change to the plan (with Undo), or a missed workout */
 .heroNote {
   grid-column: 1;
   margin: 14px 0 0;
-  text-align: center;
+}
+/* time off: what waits, in place of the gym and the counts */
+.hero .backWith {
+  margin: 6px 0 21px;
+  max-width: 56%;
+  font-size: 0.8125rem;
+  font-weight: 660;
 }
 /* how the week that just ended went, under the week chip, once */
 .weekResult {

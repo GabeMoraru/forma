@@ -39,6 +39,9 @@ export const ui = $state({
   syncProblem: '' as '' | 'unreachable' | 'paused' | 'failed',
   /** how the week that just ended went (points.svelte.ts weekSummary), shown once on Today */
   endedWeekSummary: '',
+  /** the last change to the plan (app/planChanges.svelte.ts), said that day on the screen it was made from,
+      with its undo (`shownPlanChange`) */
+  planChange: null as {text: string; view: View; date: DateKey; undo: () => void} | null,
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},
   /** typed but not yet logged values, by "<slot>_<set>" + L (load), R (reps) or I (RIR) */

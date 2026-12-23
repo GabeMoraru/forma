@@ -1,7 +1,15 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
 import {MUSC, rirLabel} from '../../model/catalog.ts';
-import {POINTS, SKIPS_EXCUSED, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
+import {
+  POINTS,
+  SKIPS_EXCUSED,
+  STREAK_MAX_WEEKS,
+  STREAK_SAVER_WEEKS,
+  STREAK_STEP,
+  WEEK_TARGET,
+} from '../../model/points.svelte.ts';
+import {MAX_BREAK_DAYS} from '../../model/schedule.svelte.ts';
 import {
   ACCESSORY_MUSCLES,
   BLOCK_WEEKS,
@@ -179,9 +187,10 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Calendar',
         points: [
-          'Tap a workout to make that day No lift.',
-          'Tap a rest day to force a workout there.',
-          'Rest: Forma may use the day to catch up. No lift: never.',
+          'Tap a day to move its workout, change its gym or skip it.',
+          'Tap a rest day to train then. The workouts after it shift.',
+          'Tap a finished workout to see its sets.',
+          `Away or ill? Take time off, up to ${MAX_BREAK_DAYS} days. The plan waits and your streak holds.`,
         ],
       },
     ],
@@ -455,15 +464,18 @@ export const GUIDE: GuideSection[] = [
           `Train ${WEEK_TARGET} days a week (fewer if your schedule allows fewer). No target on off weeks.`,
           'Change your plan mid-week and the target follows the days left.',
           `Each week on target: +${Math.round(STREAK_STEP * 100)}% XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
-          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Silent misses reset it.`,
+          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Time off has no target.`,
+          `${numberWord(STREAK_SAVER_WEEKS).replace(/^./, (letter) => letter.toUpperCase())} weeks on target earn a streak saver: it covers one short week with at least one workout. You hold one at most.`,
+          `Back after a missed week? Your first workout earns +${POINTS.comeback} XP.`,
         ],
       },
       {
         heading: 'Friends',
         points: [
-          'Sign in, then share from Progress → Friends. Add friends by username.',
-          'They see level, streak and workouts. Never weights, reps or RIR.',
-          'The board ranks the week’s XP. Tap the heart to cheer a workout.',
+          'Sign in, then share from Progress → Friends. Invite a friend, or add them by username.',
+          'They see your level, streak, weeks and workouts. Never weights, reps or RIR.',
+          'The week’s board goes by each person’s own target. Tap a heart to cheer a workout.',
+          'Weeks together count the weeks in a row you both hit your targets. Rest weeks and saved weeks don’t break them.',
         ],
       },
     ],

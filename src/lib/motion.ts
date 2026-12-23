@@ -76,33 +76,47 @@ export function arrive(
   return animate(element, frames, options);
 }
 
+type GlideOptions = number | KeyframeAnimationOptions;
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
  * lands, instead of jumping there (FLIP); one inside another slides by what is left. Without movement under reduced
  * motion.
  */
-export function glide(
-  elements: Iterable<Element>,
-  change: () => void,
-  options: number | KeyframeAnimationOptions = 360,
-) {
-  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = 360) {
+  const slide = glideFromHere(elements);
   change();
-  const moved = new Map<Element, {dx: number; dy: number}>();
+  slide(options);
+}
+/** glide() for a change made elsewhere (a screen redrawing): call the returned slide once it is drawn. `options` can
+    depend on the element (a delay each); returns the elements that moved. */
+export function glideFromHere(elements: Iterable<Element>) {
+  const before = new Map([...elements].map((element) => [element, element.getBoundingClientRect()]));
+  return (options: GlideOptions | ((element: Element) => GlideOptions)) => slideFrom(before, options);
+}
+function slideFrom(before: Map<Element, DOMRect>, options: GlideOptions | ((element: Element) => GlideOptions)) {
+  // every new place is measured before anything slides: an animation would move what is inside it
+  const shifts = new Map<Element, {dx: number; dy: number}>();
   for (const [element, from] of before) {
     if (!element.isConnected) continue;
     const to = element.getBoundingClientRect();
-    moved.set(element, {dx: from.left - to.left, dy: from.top - to.top});
+    shifts.set(element, {dx: from.left - to.left, dy: from.top - to.top});
   }
-  for (const [element, {dx, dy}] of moved) {
+  const moved: Element[] = [];
+  for (const [element, shift] of shifts) {
     let around = element.parentElement;
-    while (around && !moved.has(around)) around = around.parentElement;
-    const carried = around && moved.get(around),
-      x = dx - (carried?.dx ?? 0),
-      y = dy - (carried?.dy ?? 0);
-    if (Math.abs(x) >= 1 || Math.abs(y) >= 1)
-      animate(element, [{transform: `translate(${x}px,${y}px)`}, {transform: 'none'}], options);
+    while (around && !shifts.has(around)) around = around.parentElement;
+    const carried = around && shifts.get(around),
+      dx = shift.dx - (carried?.dx ?? 0),
+      dy = shift.dy - (carried?.dy ?? 0);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    moved.push(element);
+    animate(
+      element,
+      [{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}],
+      typeof options === 'function' ? options(element) : options,
+    );
   }
+  return moved;
 }
 
 let running: ViewTransition | undefined;

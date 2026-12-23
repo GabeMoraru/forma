@@ -10,8 +10,8 @@ import {blockEnd, blocks, slotAt} from './plan.svelte.ts';
 import {DELOAD_DAYS, MAX_TRAINING_DAYS_IN_A_ROW, MAX_TRAINING_DAYS_PER_WEEK} from './program.ts';
 import {countSets} from './select.svelte.ts';
 import {roundOfSet} from './sets.ts';
-import {doneList, isLiftDay, isVisit, liveSession, store} from './store.svelte.ts';
-import type {DateKey, Session, SetEntry} from './types.ts';
+import {dayMode, doneList, inBreak, isLiftDay, isVisit, liveSession, store} from './store.svelte.ts';
+import type {DateKey, PlanMarks, Session, SetEntry} from './types.ts';
 
 /** XP per event, before the streak bonus */
 export const POINTS = {
@@ -25,12 +25,16 @@ export const POINTS = {
   week: 100,
   /** the last workout of a block */
   block: 300,
+  /** the first workout after a missed week: the week target it lost, so missing one on purpose never pays */
+  comeback: 100,
 } as const;
 /** training days a week, when the usual week, the days-in-a-row limit and deload weeks allow that many */
 export const WEEK_TARGET = MAX_TRAINING_DAYS_PER_WEEK;
 /** streak bonus: +10% per week on target, up to +50% */
 export const STREAK_STEP = 0.1,
   STREAK_MAX_WEEKS = 5;
+/** weeks on target that earn a streak saver (one held at most): it keeps the streak through one short week */
+export const STREAK_SAVER_WEEKS = 4;
 const LEVEL_XP = 500;
 
 export const multiplierFor = (streak: number) => 1 + STREAK_STEP * Math.min(STREAK_MAX_WEEKS, streak);
@@ -43,9 +47,9 @@ export function levelOf(xp: number) {
 }
 
 /* ---------- weeks ---------- */
-/** hit: target reached; held: short, but only by announced skips (streak holds); missed: streak resets;
-    rest: nothing to do (deload, no lift days); open: this week, target not reached yet */
-export type WeekResult = 'hit' | 'held' | 'missed' | 'rest' | 'open';
+/** hit: target reached; held: short, but only by announced skips (streak holds); saved: short, with a workout done, and
+    a streak saver spent (streak holds); missed: streak resets; rest: nothing to do (deload, time off, no lift days); open: this week, target not reached yet */
+export type WeekResult = 'hit' | 'held' | 'saved' | 'missed' | 'rest' | 'open';
 export interface Week {
   monday: DateKey;
   target: number;
@@ -57,6 +61,10 @@ export interface Week {
   streak: number;
   /** the streak bonus this week's workouts earn (from the streak before it) */
   multiplier: number;
+  /** a streak saver is ready once this week counts */
+  saver: boolean;
+  /** a missed week came before, with no workout since: this week's first one earns the comeback bonus */
+  comeback: boolean;
 }
 
 // the dead (deload) week after each block's last workout
@@ -71,46 +79,63 @@ const deadDays = $derived.by(() => {
 });
 /** a day of a deload week (no target, no workouts) */
 export const isDeadDay = (d: DateKey) => deadDays.has(d);
-const forcedDay = (d: DateKey) => !!store.cfg.on[d] && !store.cfg.skip[d] && !deadDays.has(d);
+const forcedDay = (d: DateKey, {on, skip, breaks}: PlanMarks) =>
+  !!on[d] && !skip[d] && !deadDays.has(d) && !inBreak(d, breaks);
 /** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
-/** announced skips (cfg.skip) in the calendar week of `date` */
-export const skipsInWeek = (date: DateKey) =>
-  Object.keys(store.cfg.skip).filter((d) => monday(d) === monday(date)).length;
 /** The week's plan days, Monday first: lift days from the first workout on, outside deload. This week's days that have
     passed keep what they were when last seen (cfg.weekLiftDays), so a later change of plan (usual week, forced days, a
     deload starting) re-judges only the days left and never forgives a day already missed. */
-function planDaysOf(week: DateKey, first: DateKey): boolean[] {
+function planDaysOf(week: DateKey, first: DateKey, marks: PlanMarks = store.cfg): boolean[] {
   const seen = store.cfg.weekLiftDays,
     kept = seen?.monday === week ? seen.days : null;
   return [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const d = add(week, i);
-    return kept && d < today() ? !!kept[i] : d >= first && !deadDays.has(d) && isLiftDay(d);
+    // time off can't be taken for days past, so it always counts, also when the days were last kept before it
+    return kept && d < today()
+      ? !!kept[i] && !inBreak(d, marks.breaks)
+      : d >= first && !deadDays.has(d) && isLiftDay(d, marks);
   });
 }
 /* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: plan days, never more than MAX_TRAINING_DAYS_IN_A_ROW in a row
    counting the days trained before and the forced days just after (into next week too). A day already trained always
    counts, whatever the settings say now, so the target never drops below what was done. `excused` skipped days count
    as closed (the target after announced skips); other skips stay open. */
-function capacity(week: DateKey, planDays: boolean[], trained: Set<DateKey>, excused: number) {
+function capacity(week: DateKey, planDays: boolean[], trained: Set<DateKey>, excused: number, marks: PlanMarks) {
   let run = 0,
     n = 0;
   while (run < MAX_TRAINING_DAYS_IN_A_ROW && trained.has(add(week, -run - 1))) run++;
   for (let i = 0; i < 7; i++) {
     const d = add(week, i);
     let open = trained.has(d) || planDays[i];
-    if (open && !trained.has(d) && store.cfg.skip[d] && excused > 0) {
+    if (open && !trained.has(d) && marks.skip[d] && excused > 0) {
       open = false;
       excused--;
     }
     let ahead = 0;
-    while (ahead < MAX_TRAINING_DAYS_IN_A_ROW && forcedDay(add(d, ahead + 1))) ahead++;
+    while (ahead < MAX_TRAINING_DAYS_IN_A_ROW && forcedDay(add(d, ahead + 1), marks)) ahead++;
     if (open && (trained.has(d) || run + ahead < MAX_TRAINING_DAYS_IN_A_ROW)) {
       n++;
       run++;
     } else run = 0;
   }
   return Math.min(WEEK_TARGET, n);
+}
+/** An open week's target as its plan days still allow, never above the target first seen (cfg.weekTargets), and that
+    target with announced skips taken out: SKIPS_EXCUSED, plus one for each extra day added that week (a workout moved
+    off its day is no skip). */
+function openWeekTargets(week: DateKey, first: DateKey, trained: Set<DateKey>, marks: PlanMarks) {
+  const planDays = planDaysOf(week, first, marks),
+    extraDays = [0, 1, 2, 3, 4, 5, 6]
+      .map((i) => add(week, i))
+      .filter((d) => forcedDay(d, marks) && dayMode(d) !== 'pref').length,
+    target = Math.min(store.cfg.weekTargets?.[week]?.[0] ?? WEEK_TARGET, capacity(week, planDays, trained, 0, marks));
+  return {target, excused: Math.min(target, capacity(week, planDays, trained, SKIPS_EXCUSED + extraDays, marks))};
+}
+/** the training days that keep the streak in the week of `date` (this one or a later one), were the plan marked so */
+export function daysToKeepStreak(date: DateKey, marks: PlanMarks = store.cfg): number {
+  const done = doneList();
+  return openWeekTargets(monday(date), done[0]?.date ?? today(), new Set(done.map((s) => s.date)), marks).excused;
 }
 /** distinct training days, by week: two workouts on one day count once */
 const daysIn = (done: Session[]) => {
@@ -135,33 +160,52 @@ const allWeeks = $derived.by(() => {
     days = daysIn(done),
     stillOpen = weekWithOpenWorkout();
   const out: Week[] = [];
-  let streak = 0;
+  let streak = 0,
+    saver = false,
+    weeksTowardSaver = 0,
+    comeback = false;
   // from the first workout's week (this week at the latest: a workout dated ahead of this device's clock waits)
   for (let m = monday(first < today() ? first : today()); m <= now; m = add(m, 7)) {
     // A sealed week keeps its target, excused and count for good (today's settings and clock never rewrite history).
-    // An open one: what its plan days still allow, never above the target first seen (cfg.weekTargets), with this
-    // week's announced skips taken out live
     const sealed = sealedEntry(m),
-      planDays = sealed ? [] : planDaysOf(m, first),
-      target = sealed
-        ? sealed[0]
-        : Math.min(store.cfg.weekTargets?.[m]?.[0] ?? WEEK_TARGET, capacity(m, planDays, trained, 0)),
-      excused = sealed ? sealed[1] : Math.min(target, capacity(m, planDays, trained, SKIPS_EXCUSED)),
+      {target, excused} = sealed
+        ? {target: sealed[0], excused: sealed[1]}
+        : openWeekTargets(m, first, trained, store.cfg),
       count = sealed?.[2] ?? days.get(m)?.size ?? 0,
       multiplier = multiplierFor(streak);
     const result: WeekResult =
-      target === 0
-        ? 'rest'
-        : count >= target
-          ? 'hit'
-          : (m === now || m === stillOpen) && !sealed
-            ? 'open'
-            : excused < target && count >= excused
-              ? 'held'
-              : 'missed';
-    if (result === 'hit') streak++;
-    else if (result === 'missed') streak = 0;
-    out.push({monday: m, target, excused, done: count, result, streak, multiplier});
+        target === 0
+          ? 'rest'
+          : count >= target
+            ? 'hit'
+            : (m === now || m === stillOpen) && !sealed
+              ? 'open'
+              : excused < target && count >= excused
+                ? 'held'
+                : saver && streak && count
+                  ? 'saved'
+                  : 'missed',
+      earnsComeback = comeback;
+    if (result === 'hit') {
+      streak++;
+      if (!saver && ++weeksTowardSaver === STREAK_SAVER_WEEKS) {
+        saver = true;
+        weeksTowardSaver = 0;
+      }
+    } else if (result === 'saved') saver = false;
+    else if (result === 'missed') streak = weeksTowardSaver = 0;
+    comeback = result === 'missed' || (comeback && !count);
+    out.push({
+      monday: m,
+      target,
+      excused,
+      done: count,
+      result,
+      streak,
+      multiplier,
+      saver,
+      comeback: earnsComeback,
+    });
   }
   return out;
 });
@@ -174,14 +218,30 @@ const weekWithOpenWorkout = () => {
 /** every week from the first workout's to this one, oldest first */
 export const weeks = (): Week[] => allWeeks;
 
-/** one line on how a finished week went, shown once on Today when it ends */
+/** Coming back after missed weeks, until the first workout: how many there were, and whether they ended a streak. */
+export function comeback(): {weeksMissed: number; streakEnded: boolean} | null {
+  const thisWeek = allWeeks.at(-1);
+  if (!thisWeek?.comeback || thisWeek.done) return null;
+  let weeksMissed = 0,
+    streakEnded = false;
+  for (const w of allWeeks.slice(0, -1).reverse()) {
+    if (w.result === 'rest') continue;
+    if (w.result !== 'missed') break;
+    weeksMissed++;
+    // the bonus it paid came from the streak it then ended
+    streakEnded = w.multiplier > 1;
+    // trained in it: the weeks before were another absence
+    if (w.done) break;
+  }
+  return {weeksMissed, streakEnded};
+}
+/** One line on how a finished week went, shown once on Today when it ends. A missed week gets none: Today's note
+    looks ahead instead (schedule.svelte.ts `planNote`). */
 export function weekSummary(w: Week): string {
   if (w.result === 'hit') return `Week on target: ${w.streak}-week streak`;
   if (w.result === 'held') return 'Streak kept: you told Forma about the skip';
-  // a streak that was already 0 has nothing to reset
-  if (w.result === 'missed')
-    return w.multiplier > 1 ? 'Last week came up short. Streak reset.' : 'Last week came up short.';
-  return 'Rest week done';
+  if (w.result === 'saved') return `Streak saved. Hit ${STREAK_SAVER_WEEKS} weeks on target to earn another saver.`;
+  return w.result === 'missed' ? '' : 'Rest week done';
 }
 const sameNumbers = (a: readonly number[] | undefined, b: readonly number[]) =>
   !!a && a.length === b.length && a.every((x, i) => x === b[i]);
@@ -293,6 +353,9 @@ const ledger = $derived.by(() => {
   const all = weeks(),
     byWeek = new Map(all.map((w) => [w.monday, w])),
     lastWeek = all.at(-1),
+    // the first workout dated after this week (the clock was set back) keeps its comeback bonus too
+    comebackAhead = lastWeek && (lastWeek.result === 'missed' || (lastWeek.comeback && !lastWeek.done)),
+    firstDateAhead = doneList().find((s) => lastWeek && monday(s.date) > lastWeek.monday)?.date,
     lastOfBlock = new Set(blocks().map(blockEnd)),
     daysSoFar = new Map<DateKey, Set<DateKey>>(),
     out = new Map<string, SessionPoints>();
@@ -310,6 +373,8 @@ const ledger = $derived.by(() => {
     const lines = [...own];
     if (week?.result === 'hit' && newDay && seen.size === week.target)
       lines.push({label: 'Week target', xp: POINTS.week});
+    if ((week ? week.comeback : comebackAhead && s.date === firstDateAhead) && newDay && seen.size === 1)
+      lines.push({label: 'Comeback', xp: POINTS.comeback});
     if (lastOfBlock.has(index)) lines.push({label: 'Block done', xp: POINTS.block});
     const base = lines.reduce((sum, x) => sum + x.xp, 0),
       bonus = Math.round(base * (bonusWeek.multiplier - 1));
@@ -329,6 +394,8 @@ export interface Progress {
   to: number;
   streak: number;
   best: number;
+  /** a streak saver is ready */
+  saver: boolean;
   /** this week: its target and its streak bonus (`week.multiplier`) */
   week: Week;
   workouts: number;
@@ -347,6 +414,7 @@ const progress = $derived.by((): Progress => {
     to: levelStart(level + 1),
     streak,
     best: Math.max(0, ...all.map((w) => w.streak)),
+    saver: !!all.at(-1)?.saver,
     week: all.at(-1) as Week,
     workouts: ledger.size,
   };

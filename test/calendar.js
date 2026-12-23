@@ -1,6 +1,6 @@
-// Usual week shows on the calendar. Run: node test/calendar.js (needs Playwright + Chromium).
-// A weekday's Lift/No lift tap must visibly change that weekday's days ahead, even where no workout moves. A forced day
-// that would be a 3rd in a row is refused; dead week days take no tap.
+// The calendar. Run: node test/calendar.js (needs Playwright + Chromium).
+// The usual week shows on it; a day opens a sheet that moves, skips or adds its workout, each with Undo; a finished day
+// opens its workout. A forced day that would be a 3rd in a row is refused; an off week day offers no workout.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -10,39 +10,54 @@ try {
   await page.clock.setFixedTime(new Date('2026-12-18T12:00:00'));
   await open(page);
   for (const selector of ['#go', '[data-gid]', '#gymForm .primary', '#setupDone']) await page.click(selector);
-  // Wednesday is No lift for a new user; Dec 23 and 30 have no workout either way
+  // Wednesday is No lift for a new user
   const wednesdays = ['2026-12-23', '2026-12-30'];
-  const look = () =>
+  const workoutsOn = () =>
     page.evaluate(
-      (days) =>
-        days.map((d) => {
-          const tile = document.querySelector(`.cd[data-day="${d}"]`);
-          return {state: tile.className, background: getComputedStyle(tile).backgroundColor};
-        }),
+      (days) => days.map((d) => document.querySelectorAll(`.cd.workout[data-day="${d}"]`).length),
       wednesdays,
     );
-  const noLift = await look();
-  assert(
-    noLift.every((x) => x.state.includes('rest')),
-    'Wednesdays start as No lift',
-  );
+  const planned = () => page.locator('.dayWorkout').evaluateAll((all) => all.map((x) => x.style.gridArea).join());
+  const before = await planned();
+  assert.deepEqual(await workoutsOn(), [0, 0], 'Wednesdays start without a workout');
+  // Tuesday off and Wednesday on: the workouts move there
+  await page.click('[data-wd="2"][data-mode=rest]');
   await page.click('[data-wd="3"][data-mode=pref]');
-  await page.waitForTimeout(600);
-  const lift = await look();
-  // channels summed: near-identical greys (about 18 apart) read as no change on a phone
-  const distance = (a, b) => {
-    const [x, y] = [a, b].map((c) => c.match(/\d+/g).map(Number));
-    return x.slice(0, 3).reduce((sum, v, k) => sum + Math.abs(v - y[k]), 0);
-  };
-  lift.forEach((x, i) =>
-    assert(
-      distance(x.background, noLift[i].background) > 40,
-      `${wednesdays[i]} barely changes after Wednesday turned Lift: ${noLift[i].background} -> ${x.background}`,
-    ),
-  );
+  await page.waitForFunction((d) => document.querySelector(`.cd.workout[data-day="${d}"]`), wednesdays[0]);
+  assert.deepEqual(await workoutsOn(), [1, 1], 'a Lift day gets its workouts');
   await page.click('[data-wd="3"][data-mode=rest]');
-  await page.waitForTimeout(600);
-  assert.deepEqual(await look(), noLift, 'No lift again restores the Wednesdays');
+  await page.click('[data-wd="2"][data-mode=pref]');
+  await page.waitForFunction((d) => !document.querySelector(`.cd.workout[data-day="${d}"]`), wednesdays[0]);
+  assert.equal(await planned(), before, 'and back: the plan is as it was');
+
+  // a day opens its sheet; nothing changes until an action is tapped, and every change can be undone
+  const plan = () => page.evaluate(() => T.plan(6).map((x) => x.date + ' ' + x.tpl));
+  const marks = () => page.evaluate(() => JSON.stringify([T.store.cfg.skip, T.store.cfg.on, T.store.cfg.breaks ?? []]));
+  const openDay = async (date) => {
+    await page.click(`.cd[data-day="${date}"]`);
+    await page.waitForSelector('dialog[open] #dayFacts');
+  };
+  const untouched = [await plan(), await marks()];
+  await openDay('2026-12-22');
+  assert.deepEqual([await plan(), await marks()], untouched, 'opening a day changes nothing');
+  await page.click('#moveDay');
+  await page.click('[data-move="2026-12-23"]');
+  assert.match(await page.locator('#calChange').innerText(), /moved to Wed 23/);
+  const moved = await plan();
+  assert.equal(
+    moved.find((x) => x.startsWith('2026-12-23'))?.slice(11),
+    untouched[0].find((x) => x.startsWith('2026-12-22'))?.slice(11),
+    'the same workout, a day later',
+  );
+  await page.click('#undoChange');
+  assert.deepEqual([await plan(), await marks()], untouched, 'Undo puts the plan back');
+  // an extra day taken out again is no skip
+  await openDay('2026-12-25');
+  await page.click('#trainDay');
+  assert(await page.evaluate(() => T.store.cfg.on['2026-12-25']), 'an extra day');
+  await openDay('2026-12-25');
+  await page.click('#skipDay');
+  assert.equal(await marks(), untouched[1], 'removing it leaves no mark');
   // a rest day that would be the 3rd training day in a row stays rest, and says why
   await page.evaluate(() => {
     T.store.cfg.days[5].s = 'rest';
@@ -52,9 +67,15 @@ try {
     }
   });
   await page.waitForTimeout(300);
-  await page.click('.cd[data-day="2026-12-18"]');
-  assert.equal(await page.locator('#calRefusal').innerText(), 'That would be 3 days in a row', 'said under the month');
+  await openDay('2026-12-18');
+  await page.click('#trainDay');
+  assert.equal(await page.locator('#dayRefusal').innerText(), 'That would be 3 days in a row', 'said under the button');
   assert.equal(await page.evaluate(() => T.store.cfg.on['2026-12-18']), undefined, 'the day is not forced');
+  await page.click('#shClose');
+  // a finished day opens its workout
+  await page.click('.cd[data-day="2026-12-17"]');
+  await page.waitForSelector('dialog[open] #workoutFacts');
+  await page.click('#shClose');
   // 47 workouts done: the next ends the block, then the dead week before the next block (the deload) takes no tap
   await page.evaluate(() => {
     for (let n = 0, d = '2026-09-01'; n < 45; d = T.add(d, 1))
@@ -74,12 +95,12 @@ try {
       }
   });
   await page.waitForTimeout(300);
-  if (!(await page.locator('.cd.dead').count())) await page.click('#calNext');
-  await page.waitForTimeout(300);
-  const deadDays = page.locator('.cd.dead');
-  assert((await deadDays.count()) > 0, 'a dead week shows');
-  assert(await deadDays.evaluateAll((all) => all.every((x) => x.disabled)), 'dead week days are disabled');
-  console.log('Passed Usual week shows on the calendar');
+  // changed under the month, so it is drawn by now
+  if (!(await page.locator('.cd.deload').count())) await page.click('#calNext');
+  await page.locator('.cd.deload').last().click();
+  assert.match(await page.locator('#dayFacts').innerText(), /^Off week until .* Recover before Block 2\.$/);
+  assert.equal(await page.locator('#trainDay').count(), 0, 'an off week day takes no workout');
+  console.log('Passed the calendar');
 } finally {
   await browser.close();
 }

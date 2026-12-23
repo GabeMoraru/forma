@@ -7,6 +7,7 @@ colors:
   surface-deep: '#101017'
   raised: '#292938'
   line: '#333343'
+  line-strong: '#6d6b88'
   text: '#f7f6fc'
   muted: '#b3b2c6'
   stage-violet: '#beaaff'
@@ -167,7 +168,7 @@ Near-black violet-tinted neutrals, one violet light, and mint as the sign of wor
 
 ### Neutral
 
-- **Night** (#0d0d15): the page. **Surface** (#191922): cards and sheets. **Surface Deep** (#101017): wells inside a card (steppers, rest bar). **Raised** (#292938): choices and quiet buttons. **Line** (#333343): hairlines.
+- **Night** (#0d0d15): the page. **Surface** (#191922): cards and sheets. **Surface Deep** (#101017): wells inside a card (steppers, rest bar). **Raised** (#292938): choices and quiet buttons. **Line** (#333343): hairlines. **Line Strong** (#6d6b88): the only edge of a field or an empty mark, on night or surface (3:1).
 - **Text** (#f7f6fc) and **Muted** (#b3b2c6): what is read first, and everything beside it.
 
 ### Named Rules
@@ -218,6 +219,10 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
 
+**Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. On the finish sheet the muscles catch one after another as the figure turns (2 s), then it rests.
+
+**Medals.** Struck metal, lit by the same dark room. Shape says the kind (round, hexagon, rounded square), metal the rank (iron, steel, bright; never gold), relief in Unbounded the number. Not earned: a blank with only its rim, no lock. A new one is struck: the blank swings in, the die hits at 450 ms (violet-white flash, one ring in the medal's shape), it rocks to rest. Without WebGL: the same medal as an SVG.
+
 **Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
 
 **Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
@@ -229,6 +234,12 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 **Set track.** One 5px pill per exercise: raised, violet with a glow when open, mint when done.
 
 **Rows.** Thumbnail, bold name, muted detail and a chevron, divided by hairlines; a superset gets its own outlined card.
+
+**Calendar.** Rest days are a muted number, nothing else. A workout is a solid violet-tinted tile (mint-tinted once done) lying behind its number, named Upper or Lower; time off and off weeks are one quiet band across their days; a missed workout is a dashed outline, a skipped day a small cross, today a violet ring. No legend: a tap opens the day's sheet. When the plan changes, each workout tile slides from its old day to its new one, nearest first (560ms, `--ease-sheet`, 45ms apart).
+
+**Select.** Raised, 12px corners, a small muted chevron of our own.
+
+**Friends.** The week's board gives each person their pips and "3 of 4" (mint "On target") by their own target; a place number only once they have started, ties share it, and nobody is marked last, late or missing. Weeks together wear the streak's flame. A cheer is violet, never danger: the heart fills from the bottom, beats twice and lets four small hearts drift up. When you and a friend both finish the week, the two avatars slide together, touch, and the flame catches (1.7 s, once). With no friends yet, your avatar stands beside a dashed open place over the invitation. News from friends is a violet dot.
 
 **Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
 

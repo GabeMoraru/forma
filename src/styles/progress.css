@@ -98,6 +98,7 @@
   background: var(--mint);
 }
 .weekStrip [data-result='held'],
+.weekStrip [data-result='saved'],
 .stripKey [data-result='held'] {
   box-shadow: inset 0 0 0 2px var(--violet);
 }

@@ -18,6 +18,8 @@
   const STATE: Record<DayStatusKind, string> = {
     done: 'done',
     workout: 'plan',
+    missed: 'rest',
+    break: 'dead',
     skipped: 'skip',
     deload: 'dead',
     liftDay: 'rest',
@@ -44,6 +46,7 @@
   const RESULT: Record<WeekResult, string> = {
     hit: 'On target',
     held: 'Short by announced skips',
+    saved: 'Kept by a streak saver',
     missed: 'Missed',
     rest: 'No target',
     open: 'This week',
@@ -71,6 +74,7 @@
     <dd>{progress.best}<small>wk</small></dd>
   </div>
 </dl>
+{#if progress.saver}<p class="note" id="streakSaver">1 streak saver ready: it covers one short week.</p>{/if}
 
 {#if canShare()}
   <button class="row friendsLink" id="friendsLink" onclick={() => openFriends('forward', () => openProgress('back'))}>
