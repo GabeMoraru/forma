@@ -1,5 +1,5 @@
 /* Motion primitives shared by components, actions and the 3D demos. Everything respects reduced motion.
-   Curves and durations are the CSS tokens in app.css :root (--ease-*, --dur-*), the one place they are defined. */
+   Curves and durations are the CSS tokens in base.css :root (--ease-*, --dur-*), the one place they are defined. */
 import {tick} from 'svelte';
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,7 +9,7 @@ function cssToken(name: string): string {
   let value = tokens.get(name);
   if (!value) {
     value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    if (!value) throw new Error('Missing CSS motion token ' + name + ' (app.css :root)');
+    if (!value) throw new Error('Missing CSS motion token ' + name + ' (base.css :root)');
     tokens.set(name, value);
   }
   return value;
@@ -100,7 +100,7 @@ export function glide(
 let running: ViewTransition | undefined;
 /**
  * Runs `update` (a screen change) as a View Transition where the browser has them: the screen slides by
- * `direction` and shared elements morph (CSS in app.css under html[data-nav]). Elsewhere it just runs `update`.
+ * `direction` and shared elements morph (CSS in shell.css under html[data-nav]). Elsewhere it just runs `update`.
  */
 export function viewTransition(direction: 'push' | 'pop', update: () => void): ViewTransition | undefined {
   if (reducedMotion.matches || !document.startViewTransition) {

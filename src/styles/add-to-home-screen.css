@@ -1,0 +1,510 @@
+/* Add to Home Screen guide (sheets/InstallSheet.svelte): a miniature iOS Safari. Scenes change by transform and opacity;
+   the touch dot moves 0.45s into a scene (SETTLE_MS), arrives, then presses. */
+.a2hsPhone {
+  --k: 1;
+  width: 212px;
+  margin: 0 auto calc(404px * (var(--k) - 1));
+  padding: 6px;
+  border-radius: 34px;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #3a3a48,
+    0 20px 40px -20px #000;
+  transform: scale(var(--k));
+  transform-origin: top center;
+}
+@media (max-height: 760px) {
+  .a2hsPhone {
+    --k: 0.78;
+  }
+}
+@media (max-height: 640px) {
+  .a2hsPhone {
+    --k: 0.55;
+  }
+}
+.a2hsScreen {
+  position: relative;
+  height: 392px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: var(--bg);
+  font-size: 8px;
+  line-height: 1.2;
+  isolation: isolate;
+}
+.a2hsScreen .glyph {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.a2hsScreen img {
+  display: block;
+  border-radius: 22%;
+}
+.a2hsScreen b {
+  font-weight: 700;
+}
+.a2hsPage {
+  position: absolute;
+  inset: 0;
+  padding: 26px 12px 0;
+}
+.a2hsBrand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font:
+    600 11px Unbounded,
+    sans-serif;
+}
+.a2hsBrand svg {
+  width: 14px;
+}
+.a2hsTitle {
+  display: block;
+  margin: 14px 0 8px;
+  font:
+    700 15px Unbounded,
+    sans-serif;
+}
+.a2hsCal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.a2hsCal i {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.a2hsCal i:nth-child(16),
+.a2hsCal i:nth-child(17) {
+  background: var(--mint);
+}
+.a2hsCal i:nth-child(n + 20) {
+  background: #3a3358;
+}
+.a2hsBar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.a2hsRound,
+.a2hsUrl {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #2a2a33;
+  color: #e8e8ee;
+}
+.a2hsRound {
+  width: 28px;
+}
+.a2hsUrl {
+  flex: 1;
+  justify-content: space-between;
+  padding: 0 8px 0 3px;
+  font-size: 9px;
+}
+.a2hsMenuBtn {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.a2hsDim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.a2hsMenu,
+.a2hsShare,
+.a2hsAdd,
+.a2hsHome {
+  position: absolute;
+}
+.a2hsMenu {
+  left: 22px;
+  bottom: 44px;
+  width: 128px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: #2e2d38;
+  box-shadow: 0 10px 30px #000a;
+  opacity: 0;
+  transform: scale(0.3);
+  transform-origin: 18px 100%;
+  transition:
+    transform 0.32s var(--ease-spring),
+    opacity 0.2s;
+}
+.a2hsMenu span,
+.a2hsList span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 9px;
+}
+.a2hsShare,
+.a2hsAdd {
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 10px;
+  border-radius: 22px;
+  box-shadow: 0 -10px 30px #0008;
+  transform: translateY(105%);
+  transition: transform 0.42s var(--ease-sheet);
+}
+.a2hsShare {
+  height: 300px;
+  background: #26252e;
+}
+.a2hsHead,
+.a2hsAddCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 8px;
+  color: #b9b9c4;
+}
+.a2hsHead {
+  padding-bottom: 8px;
+}
+.a2hsHead img {
+  width: 30px;
+}
+.a2hsHead b,
+.a2hsAddCard b {
+  display: block;
+  font-size: 9px;
+  color: var(--text);
+}
+.a2hsRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 0;
+  border-top: 1px solid #ffffff14;
+  font-size: 7px;
+  color: #c9c9d3;
+}
+.a2hsRow span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.a2hsRow i {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+}
+.a2hsPerson {
+  border-radius: 50%;
+  background: linear-gradient(#a3a6d8, #7c80b8);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+.a2hsApp {
+  border-radius: 7px;
+}
+.a2hsActions i {
+  border-radius: 50%;
+  background: #3a3944;
+  color: #eee;
+}
+.a2hsMore .glyph {
+  transition: rotate 0.3s var(--ease-out);
+}
+.a2hsList {
+  margin-top: 6px;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: #3a3944;
+}
+.a2hsAdd {
+  top: 60px;
+  background: #1f1e26;
+}
+.a2hsAddHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 8px;
+}
+.a2hsAddBtn {
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #0a84ff;
+  color: #fff;
+  font-weight: 700;
+}
+.a2hsAddCard {
+  margin-bottom: 8px;
+  padding: 9px;
+  border-radius: 12px;
+  background: #2c2b35;
+}
+.a2hsAddCard img {
+  width: 34px;
+}
+.a2hsToggle {
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text);
+}
+.a2hsToggle i {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: #34c759;
+}
+.a2hsToggle i:after {
+  content: '';
+  position: absolute;
+  top: 1.5px;
+  right: 1.5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+}
+.a2hsHome {
+  inset: 0;
+  padding: 40px 14px 0;
+  background: radial-gradient(120% 80% at 30% 10%, #4b3a8f, #15132a 60%, #0b0a14);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.a2hsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px 12px;
+  justify-items: center;
+}
+.a2hsGrid i,
+.a2hsDock i,
+.a2hsNew img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #ffffff1f;
+}
+.a2hsNew {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: -11px;
+  color: #fff;
+}
+.a2hsDock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-radius: 18px;
+  background: #ffffff1a;
+}
+/* the scenes */
+.a2hsScreen[data-step='1'] .a2hsMenu {
+  opacity: 1;
+  transform: none;
+}
+.a2hsScreen:is([data-step='2'], [data-step='3'], [data-step='4']) .a2hsDim {
+  opacity: 0.45;
+}
+.a2hsScreen[data-step='2'] .a2hsShare {
+  transform: translateY(104px);
+}
+.a2hsScreen[data-step='3'] .a2hsShare,
+.a2hsScreen[data-step='4'] .a2hsAdd {
+  transform: none;
+}
+.a2hsScreen[data-step='3'] .a2hsMore .glyph {
+  rotate: 180deg;
+}
+.a2hsScreen[data-step='5'] .a2hsHome {
+  opacity: 1;
+}
+.a2hsScreen[data-step='5'] .a2hsNew {
+  animation: a2hsPop 0.55s var(--ease-spring) 0.35s both;
+}
+@keyframes a2hsPop {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+/* the tapped element lights up as the dot presses it */
+.a2hsScreen .hit {
+  background: #ffffff33;
+  transition: background-color 0.12s;
+}
+.a2hsScreen .a2hsMore.hit {
+  background: #5d5c69;
+}
+.a2hsScreen .a2hsAddBtn.hit {
+  background: #5aaeff;
+}
+.a2hsTouch {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    translate 0.48s var(--ease-out),
+    opacity 0.2s;
+}
+.a2hsTouch.shown {
+  opacity: 1;
+}
+.a2hsTouch b {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: #ffffffb0;
+  box-shadow:
+    0 0 0 1px #0003,
+    0 4px 12px #0007;
+}
+.a2hsTouch.pressing b {
+  animation: a2hsPress 0.4s var(--ease-out);
+}
+.a2hsTouch b:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+}
+.a2hsTouch.pressing b:after {
+  animation: a2hsRing 0.5s ease-out 0.1s;
+}
+@keyframes a2hsPress {
+  40% {
+    scale: 0.7;
+    background: #fff;
+  }
+}
+@keyframes a2hsRing {
+  from {
+    opacity: 0.8;
+    scale: 0.6;
+  }
+  to {
+    opacity: 0;
+    scale: 2;
+  }
+}
+/* the clip: framed and timed like the exercise demos (.dmStage, .repCycle, .playback) */
+.a2hsClip {
+  overflow: hidden;
+  border-radius: 18px;
+  background: #161721;
+}
+.a2hsStage {
+  padding: 14px 0;
+  background: radial-gradient(ellipse at 50% 40%, #343a56, #1c1f31 62%, #111119);
+}
+/* one color: the exercise bar colors its tempo phases (.repCycle span:nth-child) */
+.repCycle.a2hsCycle span i {
+  background: var(--violet);
+}
+.a2hsCycle .past i {
+  transform: none;
+}
+.a2hsCycle .now i {
+  animation: a2hsFill var(--ms) linear both;
+}
+@keyframes a2hsFill {
+  to {
+    transform: none;
+  }
+}
+.a2hsClip.paused :is(.a2hsCycle i, .a2hsTouch b, .a2hsTouch b:after, .a2hsNew) {
+  animation-play-state: paused;
+}
+.a2hsBottom {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 12px;
+}
+.a2hsBottom .playback {
+  min-height: 44px;
+  margin: 0;
+}
+/* the label pulses as Pause and Play swap, like the caption beside it */
+.a2hsPlaybackLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* two lines tall, so the sheet keeps its height as most captions change */
+.a2hsSay {
+  flex: 1;
+  min-height: 2.8em;
+  text-align: right;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* reduced motion: the dot jumps and the scenes fade */
+  .a2hsScreen :is(.a2hsMenu, .a2hsShare, .a2hsAdd, .a2hsHome, .a2hsDim) {
+    transition: opacity 0.15s linear !important;
+  }
+  .a2hsScreen :is(.a2hsShare, .a2hsAdd) {
+    opacity: 0;
+  }
+  /* the progress bar shows the current scene whole */
+  .a2hsCycle .now i {
+    transform: none;
+  }
+  .a2hsScreen[data-step='2'] .a2hsShare,
+  .a2hsScreen[data-step='3'] .a2hsShare,
+  .a2hsScreen[data-step='4'] .a2hsAdd {
+    opacity: 1;
+  }
+}

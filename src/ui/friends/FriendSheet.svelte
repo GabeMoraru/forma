@@ -1,5 +1,7 @@
 <!-- One friend: their level, streak and week, recent workouts to cheer, and Remove. -->
 <script lang="ts">
+  import '../../styles/progress.css';
+  import '../../styles/friends.css';
   import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
   import {animate, EASE} from '../../lib/motion.ts';

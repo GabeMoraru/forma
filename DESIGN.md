@@ -160,8 +160,8 @@ Do:
 - Do animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.
 - Do keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.
 - Do honor reduced motion: no movement, opacity fades of 150ms or less.
-- Do read colors from the variables in `src/styles/app.css`.
+- Do read colors from the variables in `src/styles/base.css`.
 - Do show pressed states with `:active`.
 Components (8): Primary Button, Text Button, Round Button, Surface Card, Stepper, Choice Group, Rest Bar, Tab Bar
-Map: src/styles/app.css
+Map: src/styles/app.css (the region files in cascade order)
 Full: .impeccable/design-full.md (read a section when you need its detail)

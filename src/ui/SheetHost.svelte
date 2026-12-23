@@ -9,7 +9,7 @@
   const content = $derived(sheet.content);
   // a closed sheet's content (and any demo in it) goes once the close animation is over
   let shown = $state<SheetContent | null>(null);
-  // on phones the sheet is pinned to the bottom edge (app.css) and slides; on wide screens it is a centered card
+  // on phones the sheet is pinned to the bottom edge (shell.css) and slides; on wide screens it is a centered card
   const bottomSheet = matchMedia('(max-width: 800px)');
   // the close animation in progress: the dialog stays open (and modal) until it ends
   let exit: Animation | undefined, exitBackdrop: Animation | undefined;

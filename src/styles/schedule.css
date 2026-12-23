@@ -1,0 +1,402 @@
+/* Schedule: training plan, usual week, calendar */
+.timeline .tl {
+  min-height: 64px;
+  position: relative;
+  overflow: clip;
+  padding-inline: 16px;
+  gap: 12px;
+  align-items: flex-start;
+}
+.timeline .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+  flex: none;
+  box-shadow: 0 0 0 4px var(--surface);
+}
+.timeline .current .dot {
+  background: var(--violet);
+}
+.timeline .dead .name {
+  color: var(--muted);
+}
+.timeline .dead .dot {
+  background: var(--surface);
+  border: 2px dashed var(--line);
+}
+/* Training plan: a rail of blocks and off weeks; the current block shows how far through it is */
+.timeline {
+  position: relative;
+}
+/* the dot sits on the title line, not the middle of a two-line row */
+.timeline .tl .dot {
+  position: relative;
+  z-index: 1;
+  margin-top: 4px;
+}
+/* the rail runs from dot to dot through rows of any height; each row clips its own two pieces */
+.timeline .tl:not(:first-child) .dot::before,
+.timeline .tl:not(:last-child) .dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 200px;
+  margin-left: -1px;
+  background: var(--line);
+}
+.timeline .tl .dot::before {
+  bottom: calc(100% + 4px);
+}
+.timeline .tl .dot::after {
+  top: calc(100% + 4px);
+}
+/* dividers start where the text does, past the rail (padding, dot, gap) */
+.timeline .row + .row:before {
+  left: 38px;
+  right: 16px;
+}
+.timeline .dead.tl {
+  min-height: 52px;
+}
+.timeline .current .name {
+  flex: 1;
+}
+.tlProgress {
+  display: block;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: var(--surface-deep);
+  overflow: hidden;
+}
+.tlProgress b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #a88ff5, #cdbdff);
+  transform-origin: left;
+  animation: tlFill 0.7s 0.25s var(--ease-out) backwards;
+}
+@keyframes tlFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tlProgress b {
+    animation: none;
+  }
+}
+.timeline .name small span {
+  margin: 0 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd:active:not(:disabled) {
+    transform: none;
+  }
+}
+/* Usual week: one compact line per weekday: day, Lift/No lift, gym */
+.row.wk {
+  min-height: 0;
+  padding-block: 7px;
+}
+.wkDay {
+  flex: none;
+  width: 2.4rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+.wkBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wkBody > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.wkBody .choices {
+  flex-grow: 1.15;
+}
+/* with several gyms, Lift/No lift keeps one column width whether or not the day has a gym picker */
+.surface:has(select) .wkBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.wk select {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+  text-overflow: ellipsis;
+  padding-inline: 10px;
+  font-size: 0.875rem;
+}
+.wk select.away {
+  opacity: 0;
+  transform: translateX(-10px) scale(0.96);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk select {
+    transition: opacity 0.15s linear;
+  }
+  .wk select.away {
+    transform: none;
+  }
+}
+.surface .row.wk:before {
+  left: 14px;
+}
+.wk .choices {
+  margin: 0;
+  background: var(--surface-deep);
+  border-radius: 13px;
+  padding: 3px;
+  gap: 0;
+}
+.wk .choices button {
+  min-height: 44px;
+  font-size: 0.8125rem;
+  border-radius: 10px;
+}
+.cal .surface {
+  padding: 14px;
+}
+.wk .choices button[aria-pressed='false'] {
+  background: transparent;
+  color: var(--muted);
+}
+.wk .choices button[data-mode='rest'][aria-pressed='true'] {
+  color: #ece9ff;
+  background: #37374b;
+}
+.cal .cd:disabled:not(.done, .now) {
+  opacity: 0.66;
+}
+.calNav {
+  display: flex;
+  gap: 6px;
+}
+.calNav .round:disabled {
+  opacity: 0.3;
+}
+.calHead,
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+.calHead span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+.cd {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  border: 0;
+  background: var(--raised);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  font: inherit;
+  transition:
+    background 0.25s var(--curve),
+    transform 0.2s var(--curve);
+}
+.cd b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.cd small {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-height: 12px;
+}
+.cd:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.cd.lift {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+.cd.done {
+  background: var(--mint);
+  color: #0d2a22;
+}
+/* Usual week No lift days ahead look like a No lift date, so a weekday's mode shows on the calendar */
+.cd.off,
+.cd.rest:not(:disabled) {
+  background: #532f3f;
+  color: #ffc6ce;
+}
+.cd.dead {
+  background: transparent;
+  color: var(--muted);
+  position: relative;
+  overflow: visible;
+}
+.cd.dead::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 42%;
+  height: 2px;
+  background: var(--muted);
+  opacity: 0.7;
+}
+.cd.free:not(:disabled) small {
+  color: var(--muted);
+}
+.cd.now {
+  box-shadow: inset 0 0 0 2px var(--violet);
+}
+.cd:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.cd.done:disabled,
+.cd.now:disabled {
+  opacity: 1;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    column-gap: 14px;
+  }
+}
+.calHint {
+  margin-top: 8px;
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+.legend .k {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--raised);
+}
+.legend .k.lift {
+  background: var(--violet);
+}
+.legend .k.done {
+  background: var(--mint);
+}
+.legend .k.off {
+  background: #bc7383;
+}
+.legend .k.dead {
+  background: linear-gradient(var(--muted), var(--muted)) center/100% 2px no-repeat;
+}
+.calendarLayout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 36px;
+  align-items: start;
+}
+.calendarLayout .note {
+  margin: 0 0 14px;
+}
+.week > section {
+  margin-top: 30px;
+}
+#viewPlan {
+  max-width: 480px;
+}
+@media (max-width: 800px) {
+  .calendarLayout {
+    display: block;
+  }
+  .calendarLayout > section + section {
+    margin-top: 26px;
+  }
+  .cal .surface {
+    padding: 10px;
+  }
+  .calGrid,
+  .calHead {
+    gap: 4px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .cd {
+    width: 100%;
+    border-radius: 9px;
+  }
+  .cd small {
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 370px) {
+  /* seven days across a 320 px screen: thinner frame and gaps, so a day and its "No lift" fit */
+  .cal .surface {
+    padding: 6px;
+  }
+  .calGrid,
+  .calHead {
+    gap: 3px;
+  }
+  .cd small {
+    font-size: 0.6875rem;
+  }
+  .wk.row {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .surface .row.wk:before {
+    left: 8px;
+  }
+  /* "No lift" fills a 320 px day: today's ring goes outside it */
+  .cd.now {
+    box-shadow: 0 0 0 2px var(--violet);
+  }
+  .wkDay {
+    width: 2.1rem;
+    font-size: 0.875rem;
+  }
+  .cd small svg {
+    display: none;
+  }
+}
+/* the month name slides with the grid (Calendar.svelte shift) */
+#calTitle {
+  display: inline-block;
+}
+/* Schedule, in Safari: the Add to Home Screen guide again */
+.homeScreenOffer {
+  margin-top: 26px;
+}
+.homeScreenOffer .row {
+  min-height: 64px;
+}

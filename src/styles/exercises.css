@@ -1,0 +1,106 @@
+/* Exercises: one section per muscle group, its header sticks under the search bar */
+.libGroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+}
+.libHead {
+  grid-column: 1/-1;
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + 66px);
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 0 6px;
+  background: var(--bg);
+  font-size: var(--t-label);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  box-shadow: 0 1px 0 var(--line);
+}
+.libHead small {
+  color: var(--muted);
+  font-weight: 600;
+}
+.libGroup + .libGroup {
+  margin-top: 10px;
+}
+.libHead + .row + .row:before {
+  display: none;
+}
+.libTrend {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  color: var(--mint);
+}
+.libTrend.down {
+  color: var(--muted);
+}
+.libTrend small {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+#matches .empty {
+  grid-column: 1/-1;
+}
+#matches .row:active,
+.sampleTools button:active {
+  background: var(--raised);
+}
+@media (max-width: 800px) {
+  .libGroup {
+    display: block;
+  }
+  .libHead + .row + .row:before {
+    display: block;
+  }
+}
+/* the page scrolls under the status bar: the bar sticks below it */
+.hist .tools {
+  display: flex;
+  gap: 9px;
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 2;
+  background: var(--bg);
+  padding-block: 10px;
+  margin: 8px 0 10px;
+}
+.hist .search,
+.hist select {
+  border-radius: 14px;
+  background-color: var(--raised);
+}
+.hist .search:focus-within {
+  background: var(--surface);
+}
+#matches .row {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 72px);
+}
+#muscleFilter {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 44%;
+  font-size: 0.9375rem;
+}
+#resultCount {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-bottom: 12px;
+}
+@media (max-width: 800px) {
+  .hist .tools {
+    align-items: stretch;
+  }
+  .hist .search {
+    margin: 0;
+    padding-inline: 10px;
+  }
+  #muscleFilter {
+    padding-inline: 8px;
+  }
+}

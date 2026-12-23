@@ -17,7 +17,7 @@
     {say: 'Open Forma from your Home Screen and sign in again', ms: 2800},
   ];
   const TAPS = SCENES.length - 1;
-  // a scene's entrance (app.css: .a2hsShare 0.42s) is over by then; the dot aims once it has finished
+  // a scene's entrance (add-to-home-screen.css: .a2hsShare 0.42s) is over by then; the dot aims once it has finished
   const SETTLE_MS = 450;
   // the press: after the dot's travel (.a2hsTouch, 0.48 s); it waits for the dot if the aim ran late
   const PRESS_AT_MS = 1100;
@@ -55,7 +55,7 @@
   function centerWithin(element: HTMLElement, root: HTMLElement) {
     const a = element.getBoundingClientRect(),
       b = root.getBoundingClientRect(),
-      scale = b.width / root.offsetWidth; // the phone shrinks on short screens (app.css .a2hsPhone)
+      scale = b.width / root.offsetWidth; // the phone shrinks on short screens (add-to-home-screen.css .a2hsPhone)
     return {x: (a.left + a.width / 2 - b.left) / scale, y: (a.top + a.height / 2 - b.top) / scale};
   }
 

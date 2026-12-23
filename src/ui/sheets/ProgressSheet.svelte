@@ -1,5 +1,7 @@
 <!-- Progress: level and XP, the streak, this week against its target, recent weeks and badges. -->
 <script lang="ts">
+  import '../../styles/guide.css';
+  import '../../styles/progress.css';
   import {today} from '../../lib/clock.svelte.ts';
   import {add, dow, monday, WEEKDAY_LETTERS} from '../../lib/dates.ts';
   import {badges, points, weeks, type WeekResult} from '../../model/points.svelte.ts';

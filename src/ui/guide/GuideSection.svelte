@@ -1,5 +1,6 @@
 <!-- One Guide section: its gist, then short groups of bullets. -->
 <script lang="ts">
+  import '../../styles/guide.css';
   import Icon from '../Icon.svelte';
   import {openGuideSection} from '../sheets/index.ts';
   import {GUIDE, type GuideSection} from './content.ts';

@@ -1,0 +1,413 @@
+/* Today: the hero card, this week, plan and up next */
+#date {
+  color: var(--muted);
+}
+.today {
+  display: grid;
+  gap: clamp(24px, 3.5vw, 52px);
+  grid-template-columns: 1fr 1.06fr;
+  grid-template-rows: auto auto auto 1fr;
+  row-gap: 15px;
+}
+.today > * {
+  min-width: 0;
+}
+.overview {
+  display: contents;
+}
+.overview > .heading {
+  grid-area: 1/1;
+  margin-bottom: 0;
+}
+.plan {
+  grid-area: 1/2/5;
+  min-width: 0;
+}
+.up {
+  grid-column: 1;
+}
+.skipDay {
+  grid-column: 1;
+  justify-self: center;
+  margin: -10px 0 -18px;
+}
+/* under Start: a skip (with Undo), or why Start or the gym couldn't change */
+.heroNote {
+  grid-column: 1;
+  margin: 14px 0 0;
+  text-align: center;
+}
+/* how the week that just ended went, under the week chip, once */
+.weekResult {
+  grid-column: 1;
+  margin: -8px 0 14px;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-column: 1;
+  color: #19142d;
+  padding: clamp(23px, 2.4vw, 32px);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 85% 20%, #efe9ff, transparent 48%),
+    linear-gradient(125deg, #ded7ff, #b79fff 60%, #815de3);
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    inset 0 -2px 3px #4622b644,
+    var(--elev-hero);
+}
+.model {
+  position: absolute;
+  top: -3%;
+  bottom: 17%;
+  touch-action: pan-y;
+  cursor: grab;
+  z-index: 0;
+}
+.model:active {
+  cursor: grabbing;
+  transform: scale(0.97);
+  filter: none;
+}
+.model:focus-visible {
+  outline-color: #251c49;
+  outline-offset: -14px;
+  border-radius: 50%;
+}
+.model:before {
+  content: '';
+  position: absolute;
+  width: 73%;
+  height: 13%;
+  bottom: 5%;
+  left: 13%;
+  background: radial-gradient(ellipse, #32147173, transparent 70%);
+  /* --bob (-1 up .. 1 down) is set by the idling dumbbell: the shadow tightens as it nears */
+  transform: rotate(-7deg) scale(calc(1 - 0.05 * var(--bob, 0)));
+  opacity: calc(0.88 + 0.12 * var(--bob, 0));
+}
+/* only the hero dumbbell: a filter on the 3D canvases would re-rasterize every frame */
+.model canvas {
+  filter: drop-shadow(3px 13px 8px #2a0b6a36);
+}
+.copy {
+  position: relative;
+  pointer-events: none;
+}
+.counts,
+.place {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+}
+.counts {
+  flex-wrap: wrap;
+  margin: 21px 0 29px;
+}
+.counts i {
+  border-radius: 50%;
+  background: currentColor;
+  width: 4px;
+  height: 4px;
+  margin: 0 2px;
+}
+.hero h2 {
+  margin: 2px 0 3px;
+  font-size: clamp(2.125rem, 4vw, 3.0625rem);
+}
+.place {
+  pointer-events: auto;
+  gap: 5px;
+}
+.hero .counts,
+.hero .place {
+  font-weight: 660;
+}
+/* a session on a later day: its date under the name */
+.hero .when {
+  margin: 2px 0 6px;
+  font-size: var(--t-body);
+  font-weight: 750;
+  color: #3a2a78;
+}
+.hero .counts {
+  max-width: 62%;
+  row-gap: 2px;
+}
+.hero .place {
+  max-width: 56%;
+  text-align: left;
+}
+/* a long gym name stays one line: its chevron keeps clear of the dumbbell */
+.placeName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero .place:focus-visible,
+.hero .start:focus-visible {
+  outline-color: var(--bg);
+}
+.start {
+  background: linear-gradient(180deg, #221c3b, #140f26);
+  box-shadow:
+    inset 0 1px 0 #ffffff1c,
+    0 14px 24px -14px #1d0b58;
+}
+/* hero material: a lit top edge and a hairline rim, behind the copy */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(172deg, #ffffff47, #ffffff00 38%);
+  box-shadow: inset 0 0 0 1px #ffffff33;
+}
+.datebox {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: #c7c6d6;
+  font-size: 0.75rem;
+  line-height: 1.22;
+  font-weight: 500;
+  background: #2a2a36;
+}
+.datebox b {
+  font-size: 1.1875rem;
+  color: var(--text);
+  font-weight: 650;
+}
+.plan .heading,
+.up .heading {
+  margin-bottom: 4px;
+}
+.up .heading {
+  margin-top: 6px;
+}
+.up .row {
+  min-height: 80px;
+}
+@media (max-width: 940px) {
+  .hero {
+    padding: 23px;
+  }
+  .counts {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 800px) {
+  .today {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .overview > .heading {
+    margin-bottom: 11px;
+  }
+  .hero {
+    padding: clamp(20px, 5.8vw, 32px);
+  }
+  .hero h2 {
+    margin-top: 0;
+    font-size: clamp(1.625rem, 8vw, 2.8125rem);
+  }
+  .hero .place {
+    max-width: 64%;
+  }
+  .place,
+  .counts {
+    font-size: 0.875rem;
+  }
+  .counts {
+    margin: 10px 0 21px;
+  }
+  .start {
+    min-height: 51px;
+    font-size: 1rem;
+  }
+  .plan,
+  .up {
+    margin-top: 18px;
+  }
+  .up {
+    order: 5;
+  }
+  .up .heading {
+    margin-top: 0;
+  }
+  .skipDay {
+    margin: 0 0 -16px;
+    align-self: center;
+  }
+}
+@media (max-width: 440px) {
+  .hero .place,
+  .hero .counts {
+    font-size: 0.8125rem;
+  }
+  .plan .heading {
+    margin-bottom: 1px;
+  }
+  .datebox b {
+    font-size: 1rem;
+  }
+  .model {
+    bottom: 21%;
+  }
+}
+@media (max-width: 370px) {
+  .hero {
+    padding: 17px;
+  }
+  .place,
+  .counts {
+    font-size: 0.8125rem;
+  }
+  .counts {
+    margin-top: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model:active,
+  .start:active {
+    transform: none;
+  }
+}
+@keyframes stretch {
+  from {
+    transform: scaleX(0.25);
+  }
+}
+.hero .model {
+  right: -4%;
+  width: 56%;
+}
+.hero .contours {
+  left: 26%;
+  opacity: 0.62;
+}
+.weekMeter {
+  display: grid;
+  gap: 5px;
+  text-align: right;
+  font-size: 0.75rem;
+}
+.weekMeter span {
+  display: flex;
+  gap: 3px;
+}
+.weekMeter i {
+  height: 4px;
+  width: 6px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--line);
+}
+/* done weeks mint, this week violet */
+.weekMeter .elapsed {
+  background: var(--mint);
+}
+.weekMeter .active {
+  flex-grow: 2.2;
+  background: var(--violet);
+}
+.plan .surface,
+.up .surface {
+  background: none;
+  box-shadow: none;
+}
+.plan .row,
+.up .row,
+#matches .row {
+  padding-inline: 0;
+  background: none;
+  border-radius: 0;
+}
+.plan .row + .row:before,
+.up .row + .row:before,
+#matches .row + .row:before {
+  left: 0;
+  right: 0;
+}
+@media (max-width: 440px) {
+  .weekMeter span {
+    gap: 2px;
+  }
+}
+@media (max-width: 360px) {
+  .hero .model {
+    width: 53%;
+    right: -4%;
+  }
+  .hero .counts {
+    font-size: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .enter .weekMeter .elapsed,
+  .enter .weekMeter .active {
+    animation: stretch 0.45s var(--curve) backwards;
+    animation-delay: calc(var(--i) * 38ms);
+  }
+}
+/* Today: this week against its target */
+.weekChip {
+  width: fit-content;
+  min-height: 44px;
+  margin: -6px 0 14px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.weekPips {
+  display: flex;
+  gap: 4px;
+}
+.weekPips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--raised);
+  transition: background-color var(--dur-base);
+}
+.weekPips i.on {
+  background: var(--mint);
+}
+.chipStreak {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+}
+.chipStreak svg {
+  color: var(--warn);
+}
+.shareOffer {
+  display: flex;
+  align-items: center;
+  margin: -4px 0 16px;
+  padding-right: 6px;
+  border-radius: 18px;
+  background: var(--violet-soft);
+}
+.shareOffer .row {
+  flex: 1;
+  min-height: 64px;
+  padding: 10px 14px;
+}
+.shareOffer .round {
+  color: var(--muted);
+}

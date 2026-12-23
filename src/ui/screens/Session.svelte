@@ -75,7 +75,7 @@
   const tabName = ({e, k}: SetPosition) =>
     pg && pg.length > 1 ? pairSetName('AB'[e], pg[e].sl, k) : setName((pg as SlotView[])[e].sl, k);
 
-  // the rest digits update four times a second while it runs; the ring drains as one CSS animation (app.css)
+  // the rest digits update four times a second while it runs; the ring drains as one CSS animation (session.css)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
   let now = $state(Date.now());
   $effect(() => {

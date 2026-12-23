@@ -1,6 +1,7 @@
 <!-- Friends: the share switch, friend requests, this week's board (you and your friends by XP this week), adding friends
      by username, cheers, and your username. -->
 <script lang="ts">
+  import '../../styles/friends.css';
   import {onMount} from 'svelte';
   import {flip} from 'svelte/animate';
   import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
