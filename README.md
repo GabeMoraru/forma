@@ -7,7 +7,7 @@ Hypertrophy planner and workout logger (Upper/Lower ×2), live at https://liftfo
 
 ## Exercise demonstrations
 
-`src/ui/demo/form.ts` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.ts` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.ts` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
+`src/ui/demo/form.ts` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.ts` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.ts` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. `src/ui/demo/bodyMap.ts` turns the same athlete into the body map; it and the medals (`src/ui/art/medal.ts`) share one more WebGL canvas (`src/ui/art/surface.ts`). All assets ship with the app.
 
 The anatomical model, grip inset, equipment and movement guides share 3D exercise landmarks in both presets and during rotation. Each demonstration loops automatically at the exercise’s programmed tempo. No model downloads or asset generation are required.
 
