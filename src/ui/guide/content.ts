@@ -223,6 +223,7 @@ export const GUIDE: GuideSection[] = [
           'How many more full reps you could do when you stop.',
           'RIR 2: stop with 2 clean reps left. RIR 0: the next full rep would fail.',
           'Most people have more left than they think. RIR 1 means one more rep at an all-out effort, not one more easy rep.',
+          'Hit the target weight and reps, and its RIR is already picked. Change it if the set felt different.',
           'Log it honestly. The next target is built on it.',
         ],
       },
@@ -240,7 +241,7 @@ export const GUIDE: GuideSection[] = [
           `Most exercises: ${minutes(REST_SECONDS)}.`,
           `Leg presses and hack squat: ${minutes(LONG_REST_SECONDS)}. They are the most demanding lifts.`,
           `One side at a time: ${UNILATERAL_REST_SECONDS} s between sides and after the set.`,
-          'The timer starts when you log a set. The next set unlocks when it ends.',
+          'The timer starts when you log a set. Set the next weight and reps while it runs. The set unlocks when it ends.',
         ],
       },
       {
@@ -301,7 +302,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Warm-up sets',
         points: [
-          `Forma lists them next to each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
+          `Forma gives their weights by each exercise: ${COMPOUND_WARMUP_SETS} for compounds, ${ISOLATION_WARMUP_SETS} for isolations.`,
           'None when the muscle is already warm from an earlier exercise, or in the second half of a superset.',
           'Climb toward your working weight, far from failure.',
           'Use the same technique as your working sets.',
@@ -349,7 +350,7 @@ export const GUIDE: GuideSection[] = [
         heading: 'In the app',
         points: [
           'Every exercise has a 3D demo with setup and form cues: open it from Exercises.',
-          'Save seat and pad settings in Machine setup so every week starts the same.',
+          'Save seat, pads and your own reminders in Setup and notes, so every week starts the same.',
         ],
       },
     ],
@@ -391,7 +392,8 @@ export const GUIDE: GuideSection[] = [
         heading: 'Swaps',
         points: [
           'Change a gym’s equipment early in a block. Later swaps break the comparison with last week.',
-          'A machine out of order? Untick it: its fill-in takes over until it’s back.',
+          'A machine taken? Swap exercise in the workout changes it for that day only.',
+          'Not at this gym at all? Say so in the same place and it stays swapped.',
         ],
       },
     ],
@@ -453,7 +455,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest. Left and right make one set.`,
           `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged (optional ones aside).`,
-          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
+          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down, unless you remove a set.`,
         ],
       },
       {

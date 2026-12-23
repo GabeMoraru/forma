@@ -16,7 +16,7 @@
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, loadAndReps, plural} from '../../lib/format.ts';
-  import {animate, arrive, EASE, glide, reducedMotion} from '../../lib/motion.ts';
+  import {animate, arrive, EASE, glide, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import {personalBest} from '../../model/bests.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {logKey, stationKey} from '../../model/keys.ts';
@@ -173,14 +173,16 @@
     // what that moves slides to its new place
     if (dir) show();
     else
-      glide(document.querySelectorAll(swap ? BELOW_HEADER : BELOW_HEADER + ',#exHead h1,#exHead .meta'), () =>
-        flushSync(show),
+      glide(
+        document.querySelectorAll(swap ? BELOW_HEADER : BELOW_HEADER + ',#exHead h1,#exHead .meta,#exHead .exThumb'),
+        () => flushSync(show),
       );
     // on a phone the workout scrolls inside main, not the window
     if (dir) document.querySelector('main')?.scrollTo(0, 0);
     const arrival = [
       {
-        opacity: 0.25,
+        // the next set of the same exercise is much the same screen: it only stirs
+        opacity: dir || swap ? 0.25 : 0.6,
         transform: dir ? `translateX(${Math.sign(dir) * 38}px) rotateY(${-7 * Math.sign(dir)}deg)` : 'translateY(8px)',
       },
       {opacity: 1, transform: 'none'},
@@ -255,7 +257,14 @@
     if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
     // what was logged shows where it went: the set's check draws, a spark flies to its pill, the rest bar opens
     // under Log set ("All sets logged" after the last one); an update pops the numbers just saved
-    if (outcome.rest) startRest(outcome.rest);
+    const {rest: nextRest} = outcome;
+    if (nextRest)
+      glide(
+        document.querySelectorAll('#log,#exercise .exRef,#exercise .nextBar'),
+        () => flushSync(() => startRest(nextRest)),
+        // on top of the glide and entrance `move` just started
+        {duration: 260, composite: 'add'},
+      );
     tick().then(() => {
       // the set's check draws itself (again, for an update)
       const drawCheck = () =>
@@ -295,11 +304,11 @@
         animate(document.getElementById('list'), [{transform: 'scale(1.15)'}, {transform: 'none'}]);
         if (pageIndex === at.page && !best) drawCheck();
       }
-      animate(document.getElementById('log'), [
-        {transform: 'scale(.95)'},
-        {transform: 'scale(1.015)'},
-        {transform: 'none'},
-      ]);
+      animate(
+        document.getElementById('log'),
+        [{transform: 'scale(.95)'}, {transform: 'scale(1.015)'}, {transform: 'none'}],
+        {duration: 340, composite: 'add'},
+      );
     });
   }
   function remove(slotIndex: number, setIndex: number) {
@@ -351,27 +360,38 @@
 
   /** the sheet a swap was picked in is mostly out of the way: the turn is seen whole */
   const SHEET_LEAVES_MS = 130;
+  let turning = false;
+  const refsArrive = (refs: Element) => (turning ? {duration: 0} : rise(refs));
   /** The exercise's card turns over like a page and shows the new exercise on its other side. */
   async function turnOver(direction: 1 | -1, change: () => string, delay = 0) {
     const card = document.querySelector('#exercise .exBody'),
       turned = (degrees: number) => ({transform: `perspective(1100px) rotateY(${degrees * direction}deg)`});
-    const away = animate(card, [turned(0), turned(-90)], {
+    // short of edge-on (90): a sliver stays in sight while the other side is put on
+    const EDGE = 84;
+    const away = animate(card, [turned(0), turned(-EDGE)], {
       duration: 190,
       delay,
       easing: EASE.in,
       fill: 'forwards',
     });
-    await away?.finished.catch(() => {});
-    flushSync(() => (swapProblem = change()));
+    if (away) await away.finished.catch(() => {});
+    else if (delay) await new Promise((done) => setTimeout(done, REDUCED_FADE_MS));
+    // the new side is on, settled, before it shows: nothing on it fades or rises by itself
+    turning = true;
+    card?.classList.add('turning');
+    glide(document.querySelectorAll('#exercise .nextBar'), () => flushSync(() => (swapProblem = change())));
     away?.cancel();
-    arrive(
+    const back = arrive(
       card,
       [
-        {...turned(90), opacity: 0.4},
+        {...turned(EDGE), opacity: 0.4},
         {...turned(0), opacity: 1},
       ],
-      {duration: 520, easing: EASE.spring},
+      380,
     );
+    await back?.finished.catch(() => {});
+    turning = false;
+    card?.classList.remove('turning');
   }
   function swap(slotIndex: number) {
     if (!s) return;
@@ -413,7 +433,8 @@
   {@const gated = resting && restHere && !done}
   {@const caption = rirCaption(s, i, id, p, rv, gated)}
   {@const warmup = warmupLabel(s, i)}
-  {@const secondsLeft = rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil((rest.ends_at - now) / 1000)) : 0}
+  {@const secondsLeft =
+    rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil(Math.min(rest.total_ms, rest.ends_at - now) / 1000)) : 0}
   {@const count = countLoggedSets(s)}
   {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
@@ -628,7 +649,7 @@
       </div>
       <!-- a superset's A/B pick swaps the reference rows: they rise in for the other exercise -->
       {#key key}
-        <div class="exRef exTools" in:rise>
+        <div class="exRef exTools" in:refsArrive>
           {#if exHistory(key, s.id).length}
             <button class="row" id="exHistory" onclick={() => openExerciseSheet(ex, s.gym)}>
               <Icon name="hist" />

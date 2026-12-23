@@ -196,13 +196,16 @@
 }
 .step .fieldLabel {
   display: inline-block;
+  /* the two share one spot: one is gone (80 ms) before the other comes */
   transition:
-    opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring);
+    opacity var(--dur-fast) var(--ease-out) 0.07s,
+    transform var(--dur-base) var(--ease-spring) 0.07s;
 }
 .step.offTarget .fieldLabel {
   opacity: 0;
   transform: translateY(-8px);
+  transition-duration: 0.08s;
+  transition-delay: 0s;
 }
 .setFields .step .toTarget {
   position: relative;
@@ -225,9 +228,9 @@
   transform: translateY(8px);
   visibility: hidden;
   transition:
-    opacity var(--dur-fast) var(--ease-in),
-    transform var(--dur-fast) var(--ease-in),
-    visibility 0s var(--dur-fast);
+    opacity 0.08s var(--ease-in),
+    transform 0.08s var(--ease-in),
+    visibility 0s 0.08s;
 }
 /* a finger-sized target around the small chip */
 .setFields .step .toTarget::before {
@@ -240,8 +243,8 @@
   transform: none;
   visibility: visible;
   transition:
-    opacity var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-spring),
+    opacity var(--dur-base) var(--ease-out) 0.07s,
+    transform var(--dur-base) var(--ease-spring) 0.07s,
     visibility 0s;
 }
 .setFields .step.offTarget .toTarget:active {
@@ -363,6 +366,7 @@
 #rir button {
   transition:
     opacity 0.15s,
+    color var(--dur-fast),
     background-color var(--dur-fast);
 }
 .effort.gated #rir button {
@@ -370,6 +374,10 @@
 }
 .effort.gated #rir .goal {
   opacity: 0.75;
+}
+/* the card turning over (turnOver, Session.svelte) */
+.turning * {
+  transition: none !important;
 }
 /* the swap sheet: Do it later lines up with the thumbnails above it */
 .swapLater > svg:first-child {
@@ -533,6 +541,7 @@
   height: 76px;
   margin: -38px 0 0 -38px;
   border: 2.5px solid var(--mint);
+  opacity: 0;
   border-radius: 50%;
   pointer-events: none;
 }
