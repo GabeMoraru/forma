@@ -9,27 +9,41 @@ import {DEMO} from '../demo/form.ts';
 import {shortName} from '../names.ts';
 import type {Session} from '../../model/types.ts';
 import {friends} from '../../app/friends.svelte.ts';
-import {isReloadingForNewBuild} from '../../app/update.ts';
 import {isHomeScreenApp} from '../../lib/platform.ts';
-import DemoSheet from './DemoSheet.svelte';
-import InstallSheet from './InstallSheet.svelte';
-import MachineSetupSheet from './MachineSetupSheet.svelte';
-import SlotSheet from './SlotSheet.svelte';
-import SwapSheet from './SwapSheet.svelte';
-import UnavailableSheet from './UnavailableSheet.svelte';
+import {loadLazySheet, loadMoreSheets} from './lazy.ts';
+import type JumpSheet from './JumpSheet.svelte';
+import type SwapSheet from './SwapSheet.svelte';
 import {markWeekRecapSeen} from '../../app/recaps.ts';
-import {slotAt} from '../../model/plan.svelte.ts';
+import {slotAt, workoutName} from '../../model/plan.svelte.ts';
 import {blockRecap, weekRecap} from '../../model/recap.ts';
-import {exAt, pagesOf} from '../../model/select.svelte.ts';
+import {countLoggedSets, countSets, exAt, pagesOf} from '../../model/select.svelte.ts';
 
 type SwapActions = Pick<ComponentProps<typeof SwapSheet>, 'onswap' | 'onlater'>;
 /** a station's machine settings, note and weight step; Back returns to the sheet it came from (`back`), else closes */
-export function openMachineSetup(station: string, back?: () => void) {
-  openSheet(EX[exerciseOfStation(station)].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
+export async function openMachineSetup(station: string, back?: () => void) {
+  const title = EX[exerciseOfStation(station)].n,
+    {MachineSetupSheet} = await loadLazySheet(title, loadMoreSheets);
+  return openSheet(title, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
 }
 /** what can take a slot's exercise today; a tap swaps at once (`onswap`) or leaves it for later */
-export function openSwapSheet(session: Session, slotIndex: number, actions: SwapActions) {
-  openSheet('Swap ' + shortName(exAt(session, slotIndex)), SwapSheet, {session, slotIndex, ...actions});
+export async function openSwapSheet(session: Session, slotIndex: number, actions: SwapActions) {
+  const title = 'Swap ' + shortName(exAt(session, slotIndex)),
+    {SwapSheet} = await loadLazySheet(title, loadMoreSheets);
+  return openSheet(title, SwapSheet, {session, slotIndex, ...actions});
+}
+/** a workout's exercises, to jump to one */
+export async function openJumpSheet(session: Session, view: Omit<ComponentProps<typeof JumpSheet>, 'session'>) {
+  const {JumpSheet} = await loadLazySheet(workoutName(session), loadMoreSheets);
+  return openSheet(workoutName(session), JumpSheet, {session, ...view});
+}
+/** sets are missing: asks before finishing */
+export async function openFinishSheet(session: Session) {
+  const {FinishSheet} = await loadLazySheet('Finish session?', loadMoreSheets);
+  return openSheet('Finish session?', FinishSheet, {
+    count: countLoggedSets(session),
+    total: countSets(session),
+    onconfirm: () => finishWorkout(session),
+  });
 }
 /** Finishes a workout and shows how it went. The sheet's code comes first, so both happen at once; when it can't load,
     the workout finishes without it (Today says so). */
@@ -46,16 +60,19 @@ export function finishWorkout(s: Session) {
   });
 }
 /** an exercise's form demo and cues */
-export function demoSheet(ex: string, back?: () => void) {
+export async function demoSheet(ex: string, back?: () => void) {
   if (!DEMO[ex]) return;
+  const {DemoSheet} = await loadLazySheet(EX[ex].n, loadMoreSheets);
   return openSheet(EX[ex].n, DemoSheet, {ex, back});
 }
 /** a planned slot's targets, history, setup and form; a superset opens as one sheet with an A/B switch */
-export function openSlotSheet(session: Session, index: number, pick = 0, arrival: SheetArrival = 'forward') {
+export async function openSlotSheet(session: Session, index: number, pick = 0, arrival: SheetArrival = 'forward') {
   const page = pagesOf(session).find((q) => q.some((x) => x.i === index));
   const pair = !!page && page.length > 1;
-  openSheet(
-    pair ? 'Superset' : EX[exAt(session, index)].n,
+  const title = pair ? 'Superset' : EX[exAt(session, index)].n,
+    {SlotSheet} = await loadLazySheet(title, loadMoreSheets);
+  return openSheet(
+    title,
     SlotSheet,
     {session, index: pair ? page[pick].i : index, note: pair ? '' : timeLabel(slotAt(session, index).rest)},
     {arrival},
@@ -68,9 +85,11 @@ export function canAddToHomeScreen() {
   return iOS && !isHomeScreenApp();
 }
 /** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gym setup anywhere) */
-export const openHomeScreenGuide = () => openSheet('Add to Home Screen', InstallSheet, {});
-/* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
-   so they open offline too. */
+export async function openHomeScreenGuide() {
+  const {InstallSheet} = await loadLazySheet('Add to Home Screen', loadMoreSheets);
+  return openSheet('Add to Home Screen', InstallSheet, {});
+}
+/* Sheets whose code loads on first open (lazy.ts). */
 const FINISH_WAITS_MS = 2500;
 const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),
   loadGuideSection = () => import('../guide/GuideSection.svelte'),
@@ -83,6 +102,7 @@ const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),
   loadFriendSheet = () => import('../friends/FriendSheet.svelte');
 export const warmLazySheets = () =>
   Promise.all([
+    loadMoreSheets(),
     loadGuideSheet(),
     loadGuideSection(),
     loadGuideContent(),
@@ -96,21 +116,6 @@ export const warmLazySheets = () =>
     loadFriendsSheet(),
     loadFriendSheet(),
   ]);
-/** a lazy sheet's code; when it can't load (offline before it was ever cached) the sheet opens saying why, then it
-    fails */
-async function loadLazySheet<Module>(title: string, load: () => Promise<Module>): Promise<Module> {
-  try {
-    return await load();
-  } catch (error) {
-    // after a deploy the app reloads onto the new build instead (app/update.ts)
-    if (!isReloadingForNewBuild())
-      openSheet(title, UnavailableSheet, {
-        message: navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.',
-      });
-    throw error;
-  }
-}
-
 /** the Guide's contents; its code loads on first open */
 export async function openGuide(arrival: SheetArrival = 'forward') {
   const {default: GuideSheet} = await loadLazySheet('Guide', loadGuideSheet);

@@ -9,7 +9,6 @@
   import {goTo} from '../../app/navigation.ts';
   import {endTimeOff, shownPlanChange, skipToday, trainOn} from '../../app/planChanges.svelte.ts';
   import {startSess} from '../../app/session.ts';
-  import {openSheet} from '../../app/sheet.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {dow, nice, pd, weekdayAndDayOfMonth, WEEKDAYS} from '../../lib/dates.ts';
   import {plural} from '../../lib/format.ts';
@@ -28,7 +27,7 @@
     totalLogged,
     unloggedSessionToday,
   } from '../../model/store.svelte.ts';
-  import type {PlannedSession, Session} from '../../model/types.ts';
+  import type {PlannedSession} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
@@ -36,8 +35,7 @@
   import ExerciseRows from '../parts/ExerciseRows.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
-  import FinishSheet from '../sheets/FinishSheet.svelte';
-  import {finishWorkout, openFriends, openProgress} from '../sheets/index.ts';
+  import {openFinishSheet, openFriends, openProgress} from '../sheets/index.ts';
   import {openDay, openTimeOff, openWorkout} from '../sheets/schedule.ts';
   import PlanChange from '../parts/PlanChange.svelte';
   import RecapCard from '../parts/RecapCard.svelte';
@@ -111,13 +109,6 @@
     refusal = '';
     void redrawn();
   });
-  function finishLeftOpen(s: Session) {
-    openSheet('Finish session?', FinishSheet, {
-      count: countLoggedSets(s),
-      total: countSets(s),
-      onconfirm: () => finishWorkout(s),
-    });
-  }
   const progress = $derived(points());
   // the week chip holds while a sheet is open (the finish sheet plays the result first)
   $effect(() => {
@@ -279,7 +270,7 @@
           </button>{/if}
       </p>
     {/if}
-    {#if leftOpen}<button class="text skipDay" id="finishLeftOpen" onclick={() => finishLeftOpen(leftOpen)}>
+    {#if leftOpen}<button class="text skipDay" id="finishLeftOpen" onclick={() => openFinishSheet(leftOpen)}>
         Finish it as it is
       </button>{/if}
     {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>

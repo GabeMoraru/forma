@@ -24,9 +24,9 @@ await build({
     rolldownOptions: {output: {entryFileNames: nextNames, chunkFileNames: nextNames}},
   },
 });
-const LAZY_SHEET_CHUNK = /^(GuideSheet|GuideSection|content|ProgressSheet|FriendsSheet|FriendSheet)-.+\.js$/;
+const LAZY_SHEET_CHUNK = /^(GuideSheet|GuideSection|content|moreSheets|ProgressSheet|FriendsSheet|FriendSheet)-.+\.js$/;
 const lazySheetChunks = readdirSync(join(currentDir, 'assets')).filter((name) => LAZY_SHEET_CHUNK.test(name));
-assert.equal(lazySheetChunks.length, 6, `lazy sheet chunks: ${lazySheetChunks}`);
+assert.equal(lazySheetChunks.length, 7, `lazy sheet chunks: ${lazySheetChunks}`);
 
 // a static host like GitHub Pages: a missing file is a 404, and a deploy swaps every file at once.
 // Served under a sub-path: the build's relative URLs (vite.config.ts base './') work at liftforma.com/ and under any path.
@@ -199,7 +199,7 @@ try {
   // (its lazy sheets cached first: once idle the new build loads them, and a deploy before that would reload it too)
   for (const giveUpAt = Date.now() + 15000; ; await page.waitForTimeout(100)) {
     const cachedNames = (await cachedPaths(page)).map((path) => path.split('/').pop());
-    if (cachedNames.filter((name) => LAZY_SHEET_CHUNK.test(name) && name.includes('-next-')).length === 6) break;
+    if (cachedNames.filter((name) => LAZY_SHEET_CHUNK.test(name) && name.includes('-next-')).length === 7) break;
     assert.ok(Date.now() < giveUpAt, 'the new build caches its lazy sheets');
   }
   // a tap since coming back: no reload under the finger, the next return tries again

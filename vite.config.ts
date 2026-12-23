@@ -15,5 +15,5 @@ export default defineConfig({
   // the live preview over Wi-Fi: http://<mac>.local (services/cloud.svelte.ts then uses the Firebase emulators)
   server: {allowedHosts: ['.local']},
   // the Firebase chunk (~146 kB gzipped) loads after the first screen
-  build: {target: ['es2022', 'safari16', 'chrome111'], chunkSizeWarningLimit: 700},
+  build: {target: ['es2022', 'safari16', 'chrome111'], chunkSizeWarningLimit: 700, modulePreload: {polyfill: false}},
 });

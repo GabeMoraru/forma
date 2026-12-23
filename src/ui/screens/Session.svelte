@@ -12,7 +12,6 @@
     swapExercise,
     undoSwap,
   } from '../../app/session.ts';
-  import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {countWord, fmtL, loadAndReps, plural} from '../../lib/format.ts';
@@ -46,10 +45,15 @@
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
-  import {demoSheet, finishWorkout, openMachineSetup, openSwapSheet} from '../sheets/index.ts';
+  import {
+    demoSheet,
+    finishWorkout,
+    openFinishSheet,
+    openJumpSheet,
+    openMachineSetup,
+    openSwapSheet,
+  } from '../sheets/index.ts';
   import {openExerciseSheet} from '../sheets/exercise.ts';
-  import FinishSheet from '../sheets/FinishSheet.svelte';
-  import JumpSheet from '../sheets/JumpSheet.svelte';
 
   const s = $derived(ui.session.id ? store.sess[ui.session.id] : undefined);
   const pages = $derived(s ? pagesOf(s) : []);
@@ -334,7 +338,7 @@
   }
   function jump() {
     if (!s) return;
-    openSheet(workoutName(s), JumpSheet, {session: s, pages, current: pageIndex, onjump: (n: number) => move(n)});
+    openJumpSheet(s, {pages, current: pageIndex, onjump: (n: number) => move(n)});
   }
   const ASKS_RIR = 'How many reps were left?';
   /** a set's RIR: the one picked, the one logged, else its target while the weight and reps are still the target's */
@@ -487,7 +491,7 @@
           return;
         }
         if (mainDone) return finishWorkout(s);
-        openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finishWorkout(s)});
+        openFinishSheet(s);
       }}
     >
       Finish

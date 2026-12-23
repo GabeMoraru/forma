@@ -1,5 +1,5 @@
 /* The first screen's styles, in cascade order: at equal specificity a later file wins. The Guide, Progress and Friends
-   sheets, and finishing a workout, import theirs themselves; those load after these, in any order. */
+   sheets, Add to Home Screen, and finishing a workout, import theirs themselves; those load after these, in any order. */
 @import './base.css';
 @import './components.css';
 @import './supersets.css';
@@ -11,4 +11,3 @@
 @import './gym-setup.css';
 @import './exercise-demo.css';
 @import './first-run.css';
-@import './add-to-home-screen.css';

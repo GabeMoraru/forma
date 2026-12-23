@@ -3,8 +3,7 @@ import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
 import {today} from '../../lib/clock.svelte.ts';
 import {totalLogged} from '../../model/store.svelte.ts';
 import type {DateKey, Session} from '../../model/types.ts';
-import ChooseGymSheet from './ChooseGymSheet.svelte';
-import VisitGymSheet from './VisitGymSheet.svelte';
+import {loadLazySheet, loadMoreSheets} from './lazy.ts';
 
 /** One date's gym only: the others follow Usual week. Locked once a set is logged, so sets stay with the machine they
     were done on: returns why it can't change (Today shows it), '' when the sheet opened. `then`: starting early at the
@@ -22,17 +21,20 @@ export function chooseGym(
     then?.();
   };
   const choices = () => chooseGym(current, {date, live, then, back});
-  openSheet(
-    then ? 'Start early?' : 'Training location',
-    ChooseGymSheet,
-    {
-      current,
-      date,
-      early: !!then,
-      pick,
-      other: () => openSheet('Other gym', VisitGymSheet, {date, done: pick}, {onClose: choices}),
-    },
-    {onClose: back},
+  const title = then ? 'Start early?' : 'Training location';
+  void loadLazySheet(title, loadMoreSheets).then(({ChooseGymSheet, VisitGymSheet}) =>
+    openSheet(
+      title,
+      ChooseGymSheet,
+      {
+        current,
+        date,
+        early: !!then,
+        pick,
+        other: () => openSheet('Other gym', VisitGymSheet, {date, done: pick}, {onClose: choices}),
+      },
+      {onClose: back},
+    ),
   );
   return '';
 }

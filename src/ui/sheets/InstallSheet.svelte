@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '../../styles/add-to-home-screen.css';
   import {onMount} from 'svelte';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import Icon from '../Icon.svelte';
