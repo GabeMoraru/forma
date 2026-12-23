@@ -291,9 +291,14 @@ export function planNote(): {text: string; add?: DateKey} | null {
       day = missed.date === add(today(), -1) ? 'yesterday' : WEEKDAYS[dow(missed.date)],
       catchUp = catchUpDay(),
       {excused, target} = points().week,
-      aim = excused < target ? 'save the week' : 'stay on target';
-    if (catchUp === today()) return {text: `${name} was due ${day}. Train today to ${aim}.`};
-    if (catchUp) return {text: `${name} was due ${day}. Add ${WEEKDAYS[dow(catchUp)]} to ${aim}.`, add: catchUp};
+      saves = excused < target;
+    if (catchUp === today())
+      return {text: `${name} was due ${day}. Train today to ${saves ? 'save the week' : 'stay on target'}.`};
+    if (catchUp)
+      return {
+        text: `${name} was due ${day}. One more day ${saves ? 'saves the week' : 'keeps you on target'}.`,
+        add: catchUp,
+      };
     return {
       text: `${name} was due ${day}. It moved to ${next.date === today() ? 'today' : weekdayAndDayOfMonth(next.date)}.`,
     };
@@ -365,8 +370,9 @@ export function dayStatus(d: DateKey): DayStatus {
   return {kind, open: false};
 }
 const isOffWeekDay = (d: DateKey) => isDeadDay(d) || upcomingDeloadDays.has(d);
-/** the off week a date is in: its last day and the block that follows */
-export function offWeekOf(d: DateKey): {until: DateKey; blockName: string} {
+/** the off week a date is in: its last day and the block that follows (null: none) */
+export function offWeekOf(d: DateKey): {until: DateKey; blockName: string} | null {
+  if (!isOffWeekDay(d)) return null;
   let until = d;
   while (isOffWeekDay(add(until, 1))) until = add(until, 1);
   const ahead = timeline(),

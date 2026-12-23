@@ -61,15 +61,14 @@
     <p class="note">Machine taken or missing? Swap it during a workout.</p>
   </section>
 {:else}
-  <div class="heading"><h1>Gym setup</h1></div>
-  <p class="note">Tap a gym to name it and check its equipment. New gyms start with everything selected.</p>
+  <div class="heading">
+    <h1>Gyms</h1>
+    {#if gyms().length < 3}
+      <button class="text" id="addGym" onclick={() => openGymSheet()}><Icon name="plus" size={16} />Add gym</button>
+    {/if}
+  </div>
+  <p class="note">Tap a gym to rename it or change its equipment.</p>
   <section>
-    <div class="heading">
-      <h2>Your gyms</h2>
-      {#if gyms().length < 3}
-        <button class="text" id="addGym" onclick={() => openGymSheet()}><Icon name="plus" size={16} />Add gym</button>
-      {/if}
-    </div>
     <div class="surface" use:reveal>
       {#each gyms() as g (g.id)}
         <!-- an added gym opens into the list, a removed one folds away -->

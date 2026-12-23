@@ -266,9 +266,7 @@
 }
 .bestName {
   display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .bestRows .name small {
   font-size: 0.75rem;

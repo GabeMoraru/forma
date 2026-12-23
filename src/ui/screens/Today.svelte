@@ -14,9 +14,11 @@
   import {dow, nice, pd, weekdayAndDayOfMonth, WEEKDAYS} from '../../lib/dates.ts';
   import {plural} from '../../lib/format.ts';
   import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
-  import {currentBreak, passedOverTemplates, plan, planNote} from '../../model/schedule.svelte.ts';
+  import {currentBreak, offWeekOf, passedOverTemplates, plan, planNote} from '../../model/schedule.svelte.ts';
   import {sessionComparison} from '../../model/progression.svelte.ts';
-  import {countLoggedSets, countSets, slotsOf} from '../../model/select.svelte.ts';
+  import {totalSets, muscleSets} from '../../model/muscles.ts';
+  import {slotsOf} from '../../model/select.svelte.ts';
+  import {setsAsked, setsAskedLogged} from '../../model/sets.ts';
   import {
     doneList,
     gymFor,
@@ -54,18 +56,19 @@
   const session = $derived(live || (next ? preview(next as PlannedSession) : null));
   const isToday = $derived(session?.date === today());
   const early = $derived(!live && !isToday);
-  // time off under way: the hero says until when
+  // time off under way: the hero says until when, and the next workout waits below with the others
   const timeOff = $derived(!live && inBreak(today()) ? currentBreak() : undefined);
+  const offWeek = $derived(offWeekOf(today()));
   // a workout left open since an earlier day: it can be finished as it is
   const leftOpen = $derived(live && live.date < today() ? live : undefined);
   // today's workout is done: the hero shows it, and the next one waits below for its day (one workout a day)
   const finishedToday = $derived(live ? undefined : doneList().findLast((s) => s.date === today()));
   const setsUp = $derived(finishedToday ? sessionComparison(finishedToday).up : 0);
-  const upcoming = $derived(finishedToday ? planned : planned.slice(1));
+  const upcoming = $derived(finishedToday ? planned : planned.slice(timeOff ? 0 : 1));
   // the workout's size leaves out its optional exercises: the list below sets them apart
   const slotCount = $derived(session ? slotsOf(session).filter((x) => !x.sl.optional).length : 0);
   const noExercises = $derived(!slotCount);
-  const allSets = $derived(session ? countSets(session) : 0);
+  const allSets = $derived(session ? setsAsked(session) : 0);
   const block = $derived(session ? blockOf(session) : null);
   // workouts the planner passed over: their exercises need equipment this gym lacks (the queue moves on)
   const skippedTpls = $derived(live || !next ? [] : passedOverTemplates(next.tpl));
@@ -112,9 +115,9 @@
     void redrawn();
   });
   function finishLeftOpen(s: Session) {
-    openSheet('Finish session?', FinishSheet, {
-      count: countLoggedSets(s),
-      total: countSets(s),
+    openSheet('Finish workout?', FinishSheet, {
+      count: setsAskedLogged(s),
+      total: setsAsked(s),
       onconfirm: () => finishWorkout(s),
     });
   }
@@ -150,6 +153,9 @@
   }
 </script>
 
+{#snippet chipStreak()}
+  {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
+{/snippet}
 {#snippet title()}
   <div class="heading">
     <h1>Today</h1>
@@ -169,10 +175,15 @@
             ? 'Streak kept'
             : `${week.done} of ${week.target} this week`}
       </span>
-      {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
+      {@render chipStreak()}
     </button>
+  {:else if offWeek}
+    <button class="weekChip" id="weekChip" onclick={() => openProgress()}>Off week {@render chipStreak()}</button>
   {/if}
-  <RecapCard quiet={!!note} />
+{/snippet}
+
+{#snippet recap()}<RecapCard otherwise={shareOffer} />{/snippet}
+{#snippet shareOffer()}
   {#if canShare() && !store.cfg.share && ui.serverData && doneList().length}
     <!-- signed in and never set up sharing (as the server's settings tell): once there is a workout to
          share, invite them, until they open Friends or close this -->
@@ -193,7 +204,7 @@
   <div>
     {@render title()}
     <p class="empty">
-      {store.cfg.days?.some((d) => d.s === 'pref') ? 'No days available this week.' : 'No lift days set.'}
+      {store.cfg.days?.some((d) => d.s === 'pref') ? 'No days available this week.' : 'No lift days picked.'}
     </p>
     <button class="primary" id="openWeek" onclick={() => goTo('week')}>Edit schedule</button>
   </div>
@@ -213,7 +224,7 @@
             <i bind:this={heroCheck}><Icon name="check" size={16} /></i>Done today
           </p>
           <div class="counts" id="heroCounts">
-            {plural(totalLogged(done), 'set')}{#if setsUp}<i></i>{setsUp} up on last time{/if}
+            {plural(totalSets(muscleSets([done])), 'set')}{#if setsUp}<i></i>{setsUp} improved{/if}
           </div>
         </div>
         <button class="start" id="reviewWorkout" onclick={() => openWorkout(done.id)}>
@@ -225,16 +236,14 @@
           {#if timeOff}<p class="when" id="heroWhen">Until {nice(timeOff.to)}</p>
           {:else if leftOpen}<p class="when" id="heroWhen">Started {nice(leftOpen.date)}</p>
           {:else if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
-          {#if timeOff}
-            <p class="backWith">Next: {workoutName(session)}<br />{nice(session.date)}</p>
-          {:else if live || isToday}
+          {#if live || (isToday && !timeOff)}
             <button class="place" id="place" use:pulse={session.gym} onclick={() => changeGym(session.gym)}>
               <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span><Icon
                 name={live && totalLogged(live) ? 'lock' : 'down'}
                 size={15}
               />
             </button>
-          {:else}
+          {:else if !timeOff}
             <span class="place">
               <Icon name="pin" size={17} /><span class="placeName">{gymName(session.gym)}</span>
             </span>
@@ -242,7 +251,7 @@
           {#if !timeOff}
             <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
               {plural(slotCount, 'exercise')} <i></i>
-              {live ? countLoggedSets(live) + '/' : ''}{plural(allSets, 'set')}
+              {live ? setsAskedLogged(live) + '/' : ''}{plural(allSets, 'set')}
             </div>
           {/if}
         </div>
@@ -254,7 +263,7 @@
           </button>
         {:else}
           <button class="start" id="start" onclick={start}>
-            <Icon name="play" size={18} />{live ? 'Resume session' : early ? 'Start early' : 'Start session'}
+            <Icon name="play" size={18} />{live ? 'Resume workout' : early ? 'Start early' : 'Start workout'}
           </button>
         {/if}
       {/if}
@@ -269,8 +278,8 @@
           </button>{/if}
       </div>
     {:else if note}
-      <p class="note heroNote" id="missedNote" transition:grow>
-        {note.text}{#if note.add}{@const day = note.add}<button
+      <p class="note heroNote planChange" id="missedNote" transition:grow>
+        <span>{note.text}</span>{#if note.add}{@const day = note.add}<button
             class="text"
             id="addDay"
             onclick={() => refuse(trainOn(day))}
@@ -285,7 +294,8 @@
     {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>
         Can’t train today?
       </button>{/if}
-    <CheerCard />
+    <!-- one card at most, under what today is about: a missed workout's note, else cheers, a recap, then the invite -->
+    {#if !note}<CheerCard otherwise={recap} />{/if}
     <section class="up">
       <div class="heading"><h2>Up next</h2></div>
       <div class="surface">
@@ -294,19 +304,19 @@
             <span class="datebox">{WEEKDAYS[dow(x.date)]}<b>{pd(x.date).getDate()}</b></span><span class="name">
               {workoutName(x)}<small>{gymName(x.gym)}</small>
             </span><span class="tag">
-              {plural(countSets(preview(x as PlannedSession, i + (finishedToday ? 0 : 1))), 'set')}
+              {plural(setsAsked(preview(x as PlannedSession, i + (finishedToday || timeOff ? 0 : 1))), 'set')}
             </span><Icon name="right" size={17} />
           </button>
         {:else}
-          <p class="empty">No later sessions planned</p>
+          <p class="empty">No later workouts planned</p>
         {/each}
       </div>
     </section>
   </div>
-  {#if session && block && !finishedToday}
+  {#if session && block && !finishedToday && !timeOff}
     <section class="plan" bind:this={planSection}>
       <div class="heading">
-        <h2>Session plan</h2>
+        <h2>Workout plan</h2>
         <small class="weekMeter">
           Week {session.micro} of {block.len}<span aria-hidden="true">
             {#each {length: block.len}, i (i)}<i

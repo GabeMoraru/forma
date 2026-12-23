@@ -67,7 +67,7 @@ export function canAddToHomeScreen() {
     iOS = /iP(hone|ad|od)/.test(agent) || (agent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   return iOS && !isHomeScreenApp();
 }
-/** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gym setup anywhere) */
+/** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gyms anywhere) */
 export const openHomeScreenGuide = () => openSheet('Add to Home Screen', InstallSheet, {});
 /* Sheets whose code loads on first open. With the service worker, app/update.ts loads them all once the app is idle,
    so they open offline too. */

@@ -11,7 +11,7 @@ try {
   await open(page);
   for (const selector of ['#go', '[data-gid]', '#gymForm .primary', '#setupDone', '#viewPlan', '[data-view=week]'])
     await page.click(selector);
-  // Wednesday is No lift for a new user
+  // Wednesday is Rest for a new user
   const wednesdays = ['2026-12-23', '2026-12-30'];
   const workoutsOn = () =>
     page.evaluate(

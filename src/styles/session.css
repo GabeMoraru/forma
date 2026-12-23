@@ -143,6 +143,12 @@
 .setTabs button {
   font-size: 0.875rem;
 }
+/* 2 sets per side on a narrow phone: Left over Left, never one left over */
+@media (max-width: 360px) {
+  .setTabs:not(.ss):has(> :nth-child(4):last-child) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 /* a stepper: the value over a full-width row of - and + (44px targets, and the number keeps the width) */
 .step {
   display: grid;

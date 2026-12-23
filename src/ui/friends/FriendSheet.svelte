@@ -48,7 +48,7 @@
     <div style="--i:1" class={[thisWeek?.target && thisWeek.done >= thisWeek.target && 'won']}>
       <dt>This week</dt>
       <dd>
-        {#if !thisWeek}–{:else if thisWeek.target}{thisWeek.done}<small>/{thisWeek.target}</small>{:else}Rest{/if}
+        {#if !thisWeek}–{:else if thisWeek.target}{thisWeek.done}<small>/{thisWeek.target}</small>{:else}Off{/if}
       </dd>
     </div>
     <div style="--i:2">

@@ -5,6 +5,7 @@ import {untrack} from 'svelte';
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
 import {errorCode, isConnectionError, isTimeout, reportUnlessConnectionError} from '../lib/errors.ts';
+import {muscleSets, totalSets} from '../model/muscles.ts';
 import {workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, weeks} from '../model/points.svelte.ts';
 import {
@@ -52,7 +53,7 @@ const profile = $derived.by((): SharedProfile => {
       id: s.id,
       date: s.date,
       label: workoutName(s),
-      sets: totalLogged(s),
+      sets: totalSets(muscleSets([s])),
       minutes: workoutMinutes(s),
     }));
   doneList().forEach((s) => {

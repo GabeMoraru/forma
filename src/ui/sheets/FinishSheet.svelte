@@ -3,4 +3,4 @@
 </script>
 
 <p class="note">{count} of {total} sets logged. The rest won’t count.</p>
-<button class="primary" id="confirmFinish" onclick={onconfirm}>Finish session</button>
+<button class="primary" id="confirmFinish" onclick={onconfirm}>Finish workout</button>

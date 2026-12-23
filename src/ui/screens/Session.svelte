@@ -30,7 +30,14 @@
     warmupPlan,
   } from '../../model/progression.svelte.ts';
   import {countLoggedSets, countSets, exAt, pagesOf, setSeq, warmupSets} from '../../model/select.svelte.ts';
-  import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
+  import {
+    isSetLogged,
+    pageHasSetsLeft,
+    readSetEntry,
+    setsAsked,
+    setsAskedLogged,
+    type SetPosition,
+  } from '../../model/sets.ts';
   import {loggedSets, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Prescription, Session, SlotView} from '../../model/types.ts';
   import {DEMO} from '../demo/form.ts';
@@ -444,11 +451,9 @@
   {@const warmup = warmupLabel(s, i)}
   {@const secondsLeft =
     rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil(Math.min(rest.total_ms, rest.ends_at - now) / 1000)) : 0}
-  {@const count = countLoggedSets(s)}
-  {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
   <!-- every set the workout asks for is in; optional exercises may still wait -->
-  {@const mainDone = count >= total}
+  {@const mainDone = countLoggedSets(s) >= countSets(s)}
   {@const ends = mainDone && (last || !pages.some((q) => pageHasSetsLeft(s, q)))}
   {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
 
@@ -487,7 +492,11 @@
           return;
         }
         if (mainDone) return finishWorkout(s);
-        openSheet('Finish session?', FinishSheet, {count, total, onconfirm: () => finishWorkout(s)});
+        openSheet('Finish workout?', FinishSheet, {
+          count: setsAskedLogged(s),
+          total: setsAsked(s),
+          onconfirm: () => finishWorkout(s),
+        });
       }}
     >
       Finish
@@ -638,9 +647,9 @@
           {/if}
           <button class="primary" id="log" disabled={gated} onclick={log}>
             <i class="sheen" aria-hidden="true"></i>
-            {#if gated}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
-                ? 'Update set'
-                : 'Log set'}{/if}
+            {#if gated}<Icon name="lock" />Log {pair ? tabName(seq[pos]) : tabName(seq[pos]).toLowerCase()} after rest{:else}<Icon
+                name="check"
+              />{done ? 'Update set' : 'Log set'}{/if}
           </button>
           <!-- one line for both: Remove set, then that it is gone -->
           {#if done || removedSet?.set === id}
@@ -676,7 +685,7 @@
           {:else if !loggedSets(s, i)}
             <button class="row" id="swapExercise" transition:grow onclick={() => swap(i)}>
               <Icon name="swap" />
-              <span class="name">Swap exercise<small>Machine taken or missing</small></span>
+              <span class="name">Swap exercise</span>
               <Icon name="right" size={17} />
             </button>
           {/if}

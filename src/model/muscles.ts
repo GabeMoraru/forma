@@ -5,7 +5,7 @@ import {slotIndexOfLogKey, templateOfLogKey} from './keys.ts';
 import {preview, slotAt} from './plan.svelte.ts';
 import {plan} from './schedule.svelte.ts';
 import {exerciseOfLoggedSlot, slotsOf} from './select.svelte.ts';
-import {roundOfSet, setsPerSide} from './sets.ts';
+import {setsIn, setsPerSide} from './sets.ts';
 import {doneList} from './store.svelte.ts';
 import type {DateKey, MuscleGroup, Session} from './types.ts';
 
@@ -23,8 +23,7 @@ export function muscleSets(sessions: Session[]): Map<MuscleGroup, MuscleSets> {
         slotIndex = slotIndexOfLogKey(key),
         exercise = exerciseOfLoggedSlot(s, tpl, slotIndex);
       if (!exercise || !EX[exercise]) continue;
-      const perSide = !!slotAt({...s, tpl}, slotIndex)?.sides,
-        sets = new Set(entries.flatMap((x, k) => (x ? [perSide ? roundOfSet(k) : k] : []))).size;
+      const sets = setsIn(entries, !!slotAt({...s, tpl}, slotIndex)?.sides);
       if (!sets) continue;
       const muscle = EX[exercise].g,
         total = out.get(muscle) ?? {sets: 0, exercises: new Map<string, number>()};

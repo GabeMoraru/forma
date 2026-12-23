@@ -75,12 +75,12 @@ const check = (ok, name, info) => {
     await reload();
     s = await screen();
     check(s.main !== 'welcome' && s.gyms.join() === 'Garage', 'a reload keeps you signed in with your setup', s);
-    // sign out from Gym setup: the device copy goes too
+    // sign out from Gyms: the device copy goes too
     await p.evaluate(() => T.goTo('setup'));
     await p.waitForTimeout(200);
     check(
       (await p.locator('#signOut').count()) === 1 && /a@x\.co/.test(await p.locator('.account').innerText()),
-      'Gym setup shows the account and Sign out',
+      'Gyms shows the account and Sign out',
       await p.locator('main').innerText(),
     );
     await p.click('#signOut');

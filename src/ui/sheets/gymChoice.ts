@@ -13,17 +13,17 @@ export function chooseGym(
   current: string,
   {date = today(), live, then, back}: {date?: DateKey; live?: Session; then?: () => void; back?: () => void} = {},
 ): string {
-  if (live && totalLogged(live)) return 'Location is locked after the first logged set';
+  if (live && totalLogged(live)) return 'The gym is locked after the first logged set';
   // the pick outlives the sheet (Other gym opens another), so it closes over plain values, not component props
   const pick = (g: string) => {
-    // Today's location pulses to the new gym
+    // Today's gym pulses to the new gym
     closeSheet();
     setGymOn(date, g, live);
     then?.();
   };
   const choices = () => chooseGym(current, {date, live, then, back});
   openSheet(
-    then ? 'Start early?' : 'Training location',
+    then ? 'Start early?' : 'Change gym',
     ChooseGymSheet,
     {
       current,

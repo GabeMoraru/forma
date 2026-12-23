@@ -249,7 +249,7 @@ export function weekSummary(w: Week): string {
     return `Streak kept: ${hadTimeOff ? 'time off never breaks it' : 'you told Forma about the skip'}`;
   }
   if (w.result === 'saved') return `Streak saved. Hit ${STREAK_SAVER_WEEKS} weeks on target to earn another saver.`;
-  return w.result === 'missed' ? '' : 'Rest week done';
+  return w.result === 'missed' ? '' : 'Off week done';
 }
 const sameNumbers = (a: readonly number[] | undefined, b: readonly number[]) =>
   !!a && a.length === b.length && a.every((x, i) => x === b[i]);

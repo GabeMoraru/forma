@@ -39,17 +39,14 @@
   grid-column: 1;
   margin: 14px 0 0;
 }
-/* time off: what waits, in place of the gym and the counts */
-.hero .backWith {
-  margin: 6px 0 21px;
-  max-width: 56%;
-  font-size: 0.8125rem;
-  font-weight: 660;
+/* time off: no gym or counts between the date and the button */
+.hero .when:last-child {
+  margin-bottom: 58px;
 }
-/* how the week that just ended went, under the week chip, once */
+/* how the week that just ended went, once */
 .weekResult {
   grid-column: 1;
-  margin: -8px 0 14px;
+  margin: 16px 0 0;
 }
 .hero {
   position: relative;
@@ -426,7 +423,8 @@
 .shareOffer {
   display: flex;
   align-items: center;
-  margin: -4px 0 16px;
+  grid-column: 1;
+  margin-top: 16px;
   padding-right: 6px;
   border-radius: 18px;
   background: var(--violet-soft);

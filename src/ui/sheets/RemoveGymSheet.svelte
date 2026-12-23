@@ -7,7 +7,7 @@
   function remove() {
     removeGym(id);
     saveCfg();
-    // its row in Gym setup folds away
+    // its row in Gyms folds away
     closeSheet();
   }
 </script>

@@ -1,6 +1,7 @@
 <!-- Today's one line looking back: a block just finished (through its off week), else last week, else how a week
-     without a recap ended. `quiet`: another note on Today comes first. -->
+     without a recap ended. `otherwise`: what takes the place when there is none. -->
 <script lang="ts">
+  import type {Snippet} from 'svelte';
   import {closeBlockCard, markWeekRecapSeen, waitingBlock, waitingWeekRecap} from '../../app/recaps.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {plural} from '../../lib/format.ts';
@@ -10,9 +11,9 @@
   import {grow} from '../motion.ts';
   import {openBlockRecap, openWeekRecap} from '../sheets/index.ts';
 
-  let {quiet}: {quiet: boolean} = $props();
+  let {otherwise}: {otherwise: Snippet} = $props();
   const block = $derived(waitingBlock());
-  const week = $derived(block || quiet ? null : waitingWeekRecap());
+  const week = $derived(block ? null : waitingWeekRecap());
   const blockLine = $derived.by(() => {
     if (!block) return '';
     const bests = blockBests(block);
@@ -49,6 +50,6 @@
     openWeekRecap,
     markWeekRecapSeen,
   )}
-{:else if ui.endedWeekSummary && !quiet}
+{:else if ui.endedWeekSummary}
   <p class="note weekResult" id="weekResult" role="status" transition:grow>{ui.endedWeekSummary}</p>
-{/if}
+{:else}{@render otherwise()}{/if}

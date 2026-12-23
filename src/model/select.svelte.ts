@@ -322,8 +322,9 @@ export function warmupSets(s: AnySession, i: number): number {
   const e = EX[views[at].ex];
   return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? COMPOUND_WARMUP_SETS : ISOLATION_WARMUP_SETS;
 }
-const mainSlotsOf = (s: AnySession) => slotsOf(s).filter((x) => !x.sl.optional);
-/** the sets a session asks for: optional exercises don't count */
+export const mainSlotsOf = (s: AnySession) => slotsOf(s).filter((x) => !x.sl.optional);
+/** the log entries a session asks for (each side of a set is one): optional exercises don't count. What the user sees
+    counts sets instead (sets.ts `setsAsked`). */
 export const countSets = (s: AnySession) => mainSlotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);
 /** how many of those are logged */
 export const countLoggedSets = (s: Session) => mainSlotsOf(s).reduce((sum, x) => sum + loggedSets(s, x.i), 0);

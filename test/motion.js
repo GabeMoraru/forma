@@ -100,7 +100,7 @@ const shots = process.env.SHOTS;
             const ghosts = await pill();
             reducedMotion === 'reduce'
               ? assert.equal(ghosts, 0)
-              : assert(ghosts > 0, 'Lift/No lift pill is cut off once the save syncs');
+              : assert(ghosts > 0, 'Lift/Rest pill is cut off once the save syncs');
             await pill();
             results.usualWeek = await moving(`[data-wd="${other}"][data-mode=${mode}]`, 'usual-week');
             results.usualBack = await moving(
@@ -256,7 +256,7 @@ const shots = process.env.SHOTS;
             await p.keyboard.press('Escape');
             await closedCleanly('Escape');
 
-            // a double tap on Finish session: the reward sheet that arrives under the second tap stays up
+            // a double tap on Finish workout: the reward sheet that arrives under the second tap stays up
             await tap('#finish');
             await settle(true).catch(() => {});
             const box = await p.locator('#confirmFinish').boundingBox(),

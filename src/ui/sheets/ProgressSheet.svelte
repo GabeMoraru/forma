@@ -76,7 +76,7 @@
     held: 'Short by skips or time off',
     saved: 'Kept by a streak saver',
     missed: 'Missed',
-    rest: 'No target',
+    rest: 'Off week',
     open: 'This week',
   };
   // the key names only what the strip shows
@@ -136,7 +136,7 @@
     <span class="weekNote" data-result={week.result}>
       {week.done} of {week.target} workouts{week.result === 'held' && progress.streak ? ' · streak kept' : ''}
     </span>
-  {:else}<span class="weekNote">Rest week</span>{/if}
+  {:else}<span class="weekNote">Off week</span>{/if}
 </div>
 <BodyMap bind:picked {heat} {values} details={muscleDetails} />
 

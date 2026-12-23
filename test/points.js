@@ -412,7 +412,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await p.waitForTimeout(50);
     assert.equal(await p.locator('#missedNote').count(), 0, 'due today is not missed');
     await at('2027-01-20');
-    assert.match(await note(), /^Lower A was due yesterday\. Add Sun to stay on target\./);
+    assert.match(await note(), /^Lower A was due yesterday\. One more day keeps you on target\./);
     assert.equal(await p.evaluate(() => T.dayStatus('2027-01-19').kind), 'missed');
     await finishOn('2027-01-20', 5);
     await p.locator('#missedNote').waitFor({state: 'detached'});

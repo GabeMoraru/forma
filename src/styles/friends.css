@@ -25,6 +25,15 @@
 .friendRow .name {
   overflow-wrap: anywhere;
 }
+@media (max-width: 360px) {
+  /* a 20-letter username stays on one line */
+  .friendRow {
+    gap: 8px;
+  }
+  .friendRow .name {
+    font-size: 0.9375rem;
+  }
+}
 .board .won {
   color: var(--mint);
 }
@@ -243,6 +252,7 @@
   color: var(--on-violet);
 }
 .friendRow em {
+  margin-left: 0.3em;
   white-space: nowrap;
   font-style: normal;
   color: var(--muted);

@@ -310,7 +310,7 @@ import open, {launch} from './support/app.js';
     await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await q.waitForTimeout(300);
     assert.equal(await q.evaluate(() => T.today()), '2026-12-19');
-    assert.match(await q.locator('#start').innerText(), /Start session/, 'yesterday’s unlogged workout is not resumed');
+    assert.match(await q.locator('#start').innerText(), /Start workout/, 'yesterday’s unlogged workout is not resumed');
     await tapQ('#start');
     await q.locator('#exHead').waitFor();
     assert.deepEqual(
@@ -328,7 +328,7 @@ import open, {launch} from './support/app.js';
     );
     await tapQ('#back');
     await q.waitForTimeout(400);
-    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    assert.match(await q.locator('#start').innerText(), /Resume workout/);
     await tapQ('#skipT');
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
     assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
@@ -336,7 +336,7 @@ import open, {launch} from './support/app.js';
     await tapQ('#undoChange');
     await q.waitForTimeout(300);
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
-    assert.match(await q.locator('#start').innerText(), /Resume session/);
+    assert.match(await q.locator('#start').innerText(), /Resume workout/);
     // dumbbells only: Upper A done, Lower A has nothing at this gym, so Upper B is next and Today says why
     await q.evaluate(() => {
       const s = T.store.sess['s_2026-12-19_UA'];

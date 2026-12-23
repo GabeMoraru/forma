@@ -132,7 +132,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           `${easyWeeks} ${EASY_WEEKS === 1 ? 'is' : 'are'} easy: learn the machines and dial in your setups.`,
           `Weeks ${EASY_WEEKS + 1}-${BLOCK_WEEKS} build: sets go up and RIR comes down.`,
-          'Then an Off week: no lifting, so you recover before the next block.',
+          'Then an off week: no lifting, so you recover before the next block.',
         ],
       },
       {
@@ -280,7 +280,7 @@ export const GUIDE: GuideSection[] = [
           'Reps climb until you reach the top of the range.',
           'Then the weight goes up and the reps drop back.',
           `Light weights: reps go up to ${REP_BRIDGE} past the range, then the weight goes up.`,
-          'Your last session shows next to each set.',
+          'Last time shows under each weight and reps.',
         ],
       },
       {
@@ -350,7 +350,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'In the app',
         points: [
-          'Every exercise has a 3D demo with setup and form cues: open it from Exercises.',
+          'Every exercise has a 3D demo with setup and form cues: tap its picture in a workout.',
           'Save seat, pads and your own reminders in Setup and notes, so every week starts the same.',
         ],
       },
@@ -484,7 +484,7 @@ export const GUIDE: GuideSection[] = [
           'Sign in, then share from Progress → Friends. Invite a friend, or add them by username.',
           'They see your level, streak, weeks and workouts. Never weights, reps or RIR.',
           'The week’s board goes by each person’s own target. Tap a heart to cheer a workout.',
-          'Weeks together count the weeks in a row you both hit your targets. Rest weeks and saved weeks don’t break them.',
+          'Weeks together count the weeks in a row you both hit your targets. Off weeks and saved weeks don’t break them.',
         ],
       },
     ],
@@ -493,26 +493,15 @@ export const GUIDE: GuideSection[] = [
     id: 'terms',
     title: 'Glossary',
     summary: 'The words Forma uses.',
-    lead: 'Short definitions for the terms you’ll see.',
+    lead: 'RIR, rest and supersets are under Reading a set. Blocks and focus have their own section.',
     parts: [
       {
-        heading: 'Training',
+        heading: 'Terms',
         points: [
-          'RIR: reps in reserve, the full reps left when you stop.',
           'Failure: the point where the next full rep won’t go up.',
           'Compound: works several joints, like a press or row.',
           'Isolation: works one joint, like a curl or raise.',
           'Unilateral: one side at a time. Each set is done once per side.',
-          'Superset: two exercises back to back, no rest between.',
-        ],
-      },
-      {
-        heading: 'Planning',
-        points: [
-          `Block: ${BLOCK_WEEKS} weeks of training with its own focus muscles.`,
-          `Easy week: ${EASY_WEEKS === 1 ? 'the first week' : `the first ${EASY_WEEKS} weeks`} of a block, lighter.`,
-          'Off week: a week with no lifting between blocks.',
-          'Focus: the muscles a block favors.',
           'Fill-in: an exercise used when your gym lacks a machine.',
         ],
       },

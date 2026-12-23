@@ -5,8 +5,9 @@
   import {slotIndexOfLogKey, templateOfLogKey} from '../../model/keys.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
   import {exerciseOfLoggedSlot, slotsOf} from '../../model/select.svelte.ts';
+  import {muscleSets, totalSets} from '../../model/muscles.ts';
   import {sideOfSet} from '../../model/sets.ts';
-  import {gymName, totalLogged, workoutMinutes} from '../../model/store.svelte.ts';
+  import {gymName, workoutMinutes} from '../../model/store.svelte.ts';
   import type {Session, SetEntry} from '../../model/types.ts';
   import {tick} from 'svelte';
   import {animate, EASE, scrollIntoSight} from '../../lib/motion.ts';
@@ -58,7 +59,9 @@
 </script>
 
 <p class="note" id="workoutFacts">
-  {[minutes && minutes + ' min', gymName(session.gym), plural(totalLogged(session), 'set')].filter(Boolean).join(' · ')}
+  {[minutes && minutes + ' min', gymName(session.gym), plural(totalSets(muscleSets([session])), 'set')]
+    .filter(Boolean)
+    .join(' · ')}
 </p>
 {#if exercises.length}
   <p class="setKey"><span>Tap a set to correct it</span><span>Weight × reps · RIR</span></p>
