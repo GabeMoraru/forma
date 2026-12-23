@@ -2,7 +2,7 @@
    the plan (skipping today, today's gym): app/planChanges.svelte.ts. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
-import {EX, type EquipmentId} from '../model/catalog.ts';
+import type {EquipmentId} from '../model/catalog.ts';
 import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, type SessionPoints} from '../model/points.svelte.ts';
@@ -18,7 +18,7 @@ import {
   plannedExerciseAt,
   setSeq,
 } from '../model/select.svelte.ts';
-import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
+import {nextSetAfter, pageHasSetsLeft, removeLoggedSet, restAfterSet, type NextSet} from '../model/sets.ts';
 import {onlyMachineOf, swapOptions} from '../model/swap.ts';
 import {
   gymById,
@@ -87,12 +87,12 @@ export interface SetLogOutcome {
   next: NextSet | null;
   /** a new set: the rest to start once the logger has moved on (`startRest`); null for an update */
   rest: Parameters<typeof startRest>[0] | null;
-  /** what the rest bar says without a countdown: "Go: <superset partner>", "Next set" or "All sets logged" */
+  /** what the rest bar says without a countdown: "No rest. Go" (to the superset partner), "Next set" or "All sets logged" */
   headline: string;
 }
 /** Saves a set (a new entry, or an update of one already logged) and pins the slot's exercise for the session. Says
     where the logger goes next and the rest before it; the caller moves the logger, then starts that rest (leaving a
-    screen ends its "Go: B" rest, so the new rest must start after the move). */
+    screen ends its "No rest. Go", so the new rest must start after the move). */
 export function logSet(
   sessionId: string,
   {
@@ -129,7 +129,7 @@ export function logSet(
   }
   const next = nextSetAfter(s, pagesOf(s), pageIndex, position),
     seconds = next ? restAfterSet(page, logged, next.set) : null,
-    headline = !next ? 'All sets logged' : seconds === null ? 'Go: ' + EX[page[1 - logged.e].ex].n : 'Next set';
+    headline = !next ? 'All sets logged' : seconds === null ? 'No rest. Go' : 'Next set';
   return {
     updated: false,
     next,
@@ -143,6 +143,52 @@ export function logSet(
     },
     headline,
   };
+}
+
+/** Changes a set of a finished workout: XP, history and bests follow from it. */
+export function correctSet(
+  sessionId: string,
+  slotIndex: number,
+  setIndex: number,
+  corrected: Pick<SetEntry, 'load' | 'reps' | 'rir'>,
+) {
+  const {s, slotKey, entry} = loggedSetOf(sessionId, slotIndex, setIndex);
+  if (!s.done) throw new Error('correctSet: ' + sessionId + ' is still open (logSet updates it)');
+  // the mark of a rest skipped after it stays
+  s.log[slotKey][setIndex] = {...entry, ...corrected, ts: setLoggedAt(s, slotKey, setIndex)};
+  void saveSess(s.id);
+}
+/** a workout keeps one set: without any it would not be one */
+export const isLastSet = (s: Session) => !!s.done && totalLogged(s) === 1;
+/** Takes a logged set back, in an open or a finished workout, with the rest that followed it. The slot keeps its
+    exercise (`s.ex`): two devices' copies merge their pins, so one dropped here would come back. Returns the undo. */
+export function removeSet(sessionId: string, slotIndex: number, setIndex: number): () => void {
+  const {s, slotKey, entry} = loggedSetOf(sessionId, slotIndex, setIndex);
+  if (isLastSet(s)) throw new Error('removeSet: the last set of ' + sessionId);
+  const removed = {...entry},
+    plannedBefore = s.planned,
+    r = ui.rest;
+  removeLoggedSet(s, slotIndex, setIndex);
+  // "All sets logged" is no longer true either
+  if (r?.session_id === s.id && (r.nothing_left_to_log || (r.logged.slot === slotKey && r.logged.k === setIndex)))
+    endRest();
+  void saveSess(s.id);
+  return () => {
+    const now = store.sess[sessionId];
+    // gone, or logged again since: that one stays
+    if (!now || now.log[slotKey]?.[setIndex]) return;
+    now.log[slotKey][setIndex] = {...removed, ts: setLoggedAt(now, slotKey, setIndex)};
+    if (plannedBefore !== undefined) now.planned = plannedBefore;
+    void saveSess(now.id);
+  };
+}
+function loggedSetOf(sessionId: string, slotIndex: number, setIndex: number) {
+  const s = store.sess[sessionId];
+  if (!s) throw new Error('no session ' + sessionId);
+  const slotKey = logKey(s.tpl, slotIndex),
+    entry = s.log[slotKey]?.[setIndex];
+  if (!entry) throw new Error('set ' + setIndex + ' of slot ' + slotIndex + ' is not logged');
+  return {s, slotKey, entry};
 }
 
 /* ---------- swapping an exercise ---------- */
@@ -187,14 +233,17 @@ export function undoSwap(sessionId: string, slotIndex: number): string {
     key = swapKey(sessionId, slotIndex);
   if (loggedSets(s, slotIndex)) return SWAP_LOCKED;
   changeExercises(s, () => {
-    const {[slotIndex]: _swapped, ...pinned} = s.ex ?? {};
-    s.ex = pinned;
     const gym = gymById(s.gym),
       unticked = equipmentUntickedBySwap.get(key);
-    if (!unticked || !gym) return;
-    gym.eq = [...new Set([...gym.eq, ...unticked])];
-    equipmentUntickedBySwap.delete(key);
-    saveCfg();
+    if (unticked && gym) {
+      gym.eq = [...new Set([...gym.eq, ...unticked])];
+      equipmentUntickedBySwap.delete(key);
+      saveCfg();
+    }
+    // pinned, not left out: another copy of the workout still holds the swap, and merging takes in pins it lacks
+    const {[slotIndex]: _swapped, ...pinned} = s.ex ?? {},
+      planned = plannedExerciseAt(s, slotIndex);
+    s.ex = planned ? {...pinned, [slotIndex]: planned} : pinned;
   });
   return '';
 }

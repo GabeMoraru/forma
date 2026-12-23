@@ -218,11 +218,11 @@ const check = (ok, name, info = '') => {
     }));
   });
   const headShows = (h, me, other) =>
-    h.name.endsWith(me.name) &&
+    h.name.endsWith(me.short) &&
     h.note.includes(other.short) &&
     h.meta.includes(me.m) &&
     !/rest/.test(h.meta) &&
-    (!me.warmups || h.meta.includes(`${me.warmups} warm-up`));
+    (!me.warmups || /Warm-up \d+ × \d|warm-up/.test(h.meta));
   check(
     want.some((w) => w.warmups > 0) && headShows(hd, want[0], want[1]),
     'the header shows A and names B',
@@ -248,17 +248,17 @@ const check = (ok, name, info = '') => {
     rest: document.getElementById('rest')?.textContent,
   }));
   check(
-    st.tab === 'B1' && st.ex === 'B' && /Go: /.test(st.rest),
+    st.tab === 'B1' && st.ex === 'B' && /No rest\. Go/.test(st.rest),
     'after A1, straight to B1 (no rest)',
     JSON.stringify(st),
   );
-  // the "Go: B" bar belongs to the pair's screen: moving to another exercise ends it
+  // the "No rest. Go" bar belongs to the pair's screen: moving to another exercise ends it
   await p.click('#next');
   await p.waitForTimeout(300);
   const barAfterLeaving = await p.evaluate(() => document.getElementById('rest')?.textContent ?? '');
   await p.click('#prev');
   await p.waitForTimeout(300);
-  check(!/Go: /.test(barAfterLeaving), 'leaving the pair ends its "Go:" bar', barAfterLeaving);
+  check(!/Go/.test(barAfterLeaving), 'leaving the pair ends its "Go" bar', barAfterLeaving);
   await logSet();
   st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,

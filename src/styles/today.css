@@ -145,7 +145,8 @@
   color: #3a2a78;
 }
 /* today's workout is done: a mint check on the card's own ink; it throws the spark that fills this week's pip */
-.heroDone {
+.hero .heroDone {
+  margin-top: 8px;
   display: flex;
   align-items: center;
   gap: 7px;

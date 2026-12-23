@@ -36,6 +36,9 @@ export const pill: Action<HTMLElement> = (group) => {
     const from = (ghostNow ?? previous).getBoundingClientRect();
     stopRunning?.();
     group.classList.add('pillMoving');
+    // its fill at once, not fading in from the old look: the ghost wears it from its first frame, and hands it back
+    // whole at the end
+    next.style.transitionProperty = 'transform';
     const look = getComputedStyle(next);
     const ghost = document.createElement('i');
     ghost.className = 'pill';
@@ -70,6 +73,8 @@ export const pill: Action<HTMLElement> = (group) => {
       ghost.remove();
       next.classList.remove('pillTarget');
       group.classList.remove('pillMoving');
+      void getComputedStyle(next).backgroundColor;
+      next.style.removeProperty('transition-property');
     };
     stopRunning = end;
     slide.onfinish = end;
@@ -128,19 +133,22 @@ export const popIn = (node: Element): TransitionConfig =>
   reducedMotion.matches
     ? fade(node, {duration: REDUCED_FADE_MS})
     : scale(node, {start: 0.6, duration: 420, easing: backOut});
+/** how long a personal best's spark flies: the rest bar's line (RestBar.svelte) arrives as it lands */
+export const BEST_SPARK_MS = 420;
 /**
  * A mint spark arcs from `from` (where the tap was) into `target`: across on one curve, up on another, so the path
- * bends like a throw. Two nested transforms, nothing laid out. Returns the ms until it lands (0: it did not fly).
+ * bends like a throw. Two nested transforms, nothing laid out. A personal best's is twice the size and always takes
+ * `BEST_SPARK_MS`. Returns the ms until it lands (0: it did not fly).
  */
-export function flySpark(from: DOMRect, target: Element | null | undefined): number {
+export function flySpark(from: DOMRect, target: Element | null | undefined, is_personal_best = false): number {
   if (!target || reducedMotion.matches) return 0;
   const to = target.getBoundingClientRect(),
     dx = to.left + to.width / 2 - (from.left + from.width / 2),
     dy = to.top + to.height / 2 - (from.top + from.height / 2),
-    duration = Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
+    duration = is_personal_best ? BEST_SPARK_MS : Math.round(Math.min(620, Math.max(380, Math.hypot(dx, dy) * 0.9)));
   const across = document.createElement('i'),
     up = document.createElement('i');
-  across.className = 'setSpark';
+  across.className = is_personal_best ? 'setSpark best' : 'setSpark';
   across.setAttribute('aria-hidden', 'true');
   across.style.left = from.left + from.width / 2 + 'px';
   across.style.top = from.top + from.height / 2 + 'px';
@@ -167,6 +175,26 @@ export function flySpark(from: DOMRect, target: Element | null | undefined): num
   );
   flight.onfinish = flight.oncancel = () => across.remove();
   return duration;
+}
+
+/** One mint ring spreads from the middle of `target` and fades, `delay` ms from now. */
+export function ringOut(target: Element | null | undefined, delay: number) {
+  if (!target || reducedMotion.matches) return;
+  const at = target.getBoundingClientRect(),
+    ring = document.createElement('i');
+  ring.className = 'bestRing';
+  ring.setAttribute('aria-hidden', 'true');
+  ring.style.left = at.left + at.width / 2 + 'px';
+  ring.style.top = at.top + at.height / 2 + 'px';
+  document.body.append(ring);
+  const spread = ring.animate(
+    [
+      {transform: 'scale(.12)', opacity: 1},
+      {transform: 'none', opacity: 0},
+    ],
+    {duration: 420, delay, easing: EASE.out, fill: 'backwards'},
+  );
+  spread.onfinish = spread.oncancel = () => ring.remove();
 }
 
 /** A field that refused what was typed shakes. */

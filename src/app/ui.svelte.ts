@@ -20,7 +20,7 @@ export interface RestState {
   ends_at: number | null;
   total_ms: number;
   finished: boolean;
-  /** shown instead of a countdown when there is no rest, e.g. "Go: Kelso shrug" or "All sets logged" */
+  /** shown instead of a countdown when there is no rest, e.g. "No rest. Go" or "All sets logged" */
   headline: string;
   /** true once nothing is left to log after this set (it was an update, or the last set): the bar shows a check */
   nothing_left_to_log: boolean;

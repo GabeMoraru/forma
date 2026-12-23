@@ -84,20 +84,7 @@
     </div>
   </section>
 {/if}
-{#if store.cfg.onboarding}
-  <div class="obNext">
-    <button
-      class="primary"
-      id="setupDone"
-      onclick={() => {
-        void saveCfg();
-        goTo('week');
-      }}
-    >
-      Next: your week <Icon name="arrow" />
-    </button>
-  </div>
-{:else}
+{#if !store.cfg.onboarding}
   <!-- the Home Screen guide from the welcome, again -->
   <div class="surface homeScreenOffer">
     <button class="row" id="homeScreenGuide" onclick={openHomeScreenGuide}>
@@ -130,4 +117,18 @@
   {:else if signOutStop === 'failed'}
     <p class="note problem" id="signOutFailed" role="alert" transition:grow>Could not sign out. Try again.</p>
   {/if}
+{/if}
+{#if store.cfg.onboarding}
+  <div class="obNext">
+    <button
+      class="primary"
+      id="setupDone"
+      onclick={() => {
+        void saveCfg();
+        goTo('week');
+      }}
+    >
+      Next: your week <Icon name="arrow" />
+    </button>
+  </div>
 {/if}

@@ -5,7 +5,6 @@
     flex-direction: column;
   }
   .obNext {
-    order: 1;
     position: sticky;
     bottom: max(14px, var(--bottom));
     z-index: 3;
@@ -16,8 +15,11 @@
       0 36px 0 36px var(--bg),
       0 -14px 26px 8px #0d0d15e6;
   }
-  main:has(> .obSteps) > .account {
-    order: 2;
+  main:has(> .obSteps) .note {
+    margin-block: 0 14px;
+  }
+  main:has(> .obSteps) > section {
+    margin-top: 0;
   }
   main:has(> .obSteps) > section:last-of-type {
     margin-bottom: 24px;
@@ -92,8 +94,10 @@ main.welcome:has(.boot) {
 }
 #sample canvas {
   position: absolute;
-  inset: calc(env(safe-area-inset-top) + 34px) 0 0;
-  height: calc(100% - env(safe-area-inset-top) - 34px);
+  inset: env(safe-area-inset-top) 0 0;
+  height: calc(100% - env(safe-area-inset-top));
+  /* a rail that runs out of the picture fades instead of ending at its edge */
+  mask-image: linear-gradient(transparent 8px, #000 64px);
 }
 #sample .contours {
   mask-image: linear-gradient(#000 60%, transparent 96%);

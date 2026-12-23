@@ -133,13 +133,12 @@ body::before {
 }
 button,
 input,
-summary {
+textarea {
   font: inherit;
   color: inherit;
 }
 /* a long press on a control or picture opens no callout or text selection (iOS) */
 button,
-summary,
 label,
 img,
 canvas {
@@ -147,8 +146,7 @@ canvas {
   -webkit-user-select: none;
   user-select: none;
 }
-button,
-summary {
+button {
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -169,8 +167,7 @@ button {
     box-shadow 0.2s,
     opacity 0.2s;
 }
-button:active,
-summary:active {
+button:active {
   transform: scale(0.955);
 }
 button:disabled {
@@ -266,7 +263,8 @@ canvas {
 [role='switch'][aria-checked='true'] i {
   transform: translateX(20px);
 }
-input {
+input,
+textarea {
   background: var(--bg);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -275,7 +273,8 @@ input {
   min-width: 0;
   padding: 12px;
 }
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--muted);
 }
 .target b,
@@ -289,7 +288,12 @@ form label {
   color: var(--muted);
   margin-bottom: 12px;
 }
-form input {
+textarea {
+  display: block;
+  resize: none;
+}
+form input,
+form textarea {
   margin-top: 5px;
   color: white;
 }
@@ -307,10 +311,6 @@ td {
 th {
   font-size: 0.75rem;
   color: var(--muted);
-}
-summary {
-  padding: 13px 0;
-  transition: transform 0.2s;
 }
 /* Mobile first: press feedback instead of hover */
 button:active {
@@ -342,8 +342,7 @@ button:active {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  button:active,
-  summary:active {
+  button:active {
     transform: none;
   }
 }
@@ -376,7 +375,6 @@ form label[for='gName'] {
   select,
   input,
   label,
-  summary,
   a {
     transition:
       color 0.18s,

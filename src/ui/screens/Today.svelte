@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /* What the week chip shows. Kept past the screen: a workout is finished on another one, and the chip still has the
+     week as it was when its sheet leaves. */
+  let week = $state({target: 0, done: 0, streak: 0});
+</script>
+
 <script lang="ts">
   import {onDestroy, tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
@@ -111,8 +117,7 @@
     });
   }
   const progress = $derived(points());
-  // what the week chip shows: held while a sheet is open (the finish sheet plays the result first)
-  let week = $state({target: 0, done: 0, streak: 0});
+  // the week chip holds while a sheet is open (the finish sheet plays the result first)
   $effect(() => {
     const {target, done} = progress.week,
       streak = progress.streak;
@@ -134,7 +139,7 @@
     animate(
       pip,
       [
-        {transform: 'scale(.4)', background: 'transparent'},
+        {transform: 'none', background: 'transparent', boxShadow: 'inset 0 0 0 1.5px #beaaff8c'},
         {transform: 'scale(1.7)', offset: 0.45},
         {transform: 'none'},
       ],

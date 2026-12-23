@@ -129,7 +129,7 @@
   <div class="welcomeBody">
     <div class="intro">
       <h1>Plan your <em>next lift.</em></h1>
-      <p>Every workout planned around your gym and your week. Every exercise shown in 3D. Just lift and log.</p>
+      <p>Workouts planned around your gym and your week, with every exercise shown in 3D.</p>
     </div>
     <div class="welcomeActions">
       {#if homeScreenFirst}
