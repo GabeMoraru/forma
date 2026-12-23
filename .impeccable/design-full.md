@@ -233,7 +233,7 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
 
-**Rest bar.** A deep well with a mint ring that drains, a large countdown and Skip; when rest ends it glows mint.
+**Rest bar.** A deep well with a mint ring that drains, a large countdown and Skip; a logged set uncovers it from the top as Log set glides down, never over it; when rest ends it glows mint.
 
 **Best yet.** A set that beats every earlier day at its machine: a spark twice the usual size flies to the set's pill (420 ms), one mint ring leaves it, and a mint line with a star rolls the old numbers to the new under the countdown, in room the bar already has. Over in under a second, and the set's tab keeps the star. Quiet on purpose: it happens several times a week.
 

@@ -1,12 +1,11 @@
 <!-- The rest after a logged set, above Log set: ring, countdown and Skip, or what comes next when there is no rest -->
 <script lang="ts">
-  import {cubicOut} from 'svelte/easing';
   import {fade, slide} from 'svelte/transition';
   import {skipRest} from '../../app/session.ts';
   import type {RestState} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {loadAndReps} from '../../lib/format.ts';
-  import {arrive, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
+  import {animate, arrive, GLIDE_MS, REDUCED_FADE_MS, reducedMotion, scrollIntoSight} from '../../lib/motion.ts';
   import {personalBest} from '../../model/bests.ts';
   import {slotIndexOfLogKey} from '../../model/keys.ts';
   import {POINTS} from '../../model/points.svelte.ts';
@@ -45,33 +44,27 @@
       ? {short: '½', words: 'half'}
       : {short: Math.round(skippedRestXpShare * 100) + '%', words: Math.round(skippedRestXpShare * 100) + '%'};
 
-  // the rest bar fades and rises into place (no layout each frame); a logged set glides what is below it down to make
-  // room (Session.svelte `log`)
   const REST_BAR_MS = 260;
-  const restIn = (node: HTMLElement) =>
-    reducedMotion.matches
-      ? fade(node, {duration: REDUCED_FADE_MS})
-      : {
-          duration: REST_BAR_MS,
-          easing: cubicOut,
-          css: (t: number) => `opacity:${t};transform:translateY(${(t - 1) * 10}px)`,
-        };
+  // a logged set glides what is below the bar down to make room (Session.svelte `move`); the bar is uncovered from its
+  // top at the same pace (glide's time and curve), so Log set never slides over it
+  const restIn = (node: HTMLElement) => {
+    if (reducedMotion.matches) return fade(node, {duration: REDUCED_FADE_MS});
+    animate(node, [{clipPath: 'inset(0 0 100% 0 round 18px)'}, {clipPath: 'inset(0 round 18px)'}], GLIDE_MS);
+    return {duration: GLIDE_MS};
+  };
+  // once each rest has opened, Log set may sit below the fold on a small phone (a superset's bar stays for both halves)
+  const loggedAt = $derived(rest.logged.ts);
+  $effect(() => {
+    void loggedAt;
+    const timer = setTimeout(() => scrollIntoSight(document.getElementById('log')), GLIDE_MS);
+    return () => clearTimeout(timer);
+  });
   // leaving, it folds away so what is below closes the gap
   const restOut = (node: Element) =>
     reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: REST_BAR_MS});
 </script>
 
-<div
-  id="rest"
-  class={['restBar', rest.finished && 'done', !rest.ends_at && 'go']}
-  in:restIn
-  out:restOut
-  onintroend={() =>
-    // once grown, the bar and its Skip may sit below the fold on a small phone (logging scrolls to the top)
-    document
-      .getElementById('log')
-      ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
->
+<div id="rest" class={['restBar', rest.finished && 'done', !rest.ends_at && 'go']} in:restIn out:restOut>
   {#if rest.ends_at}
     <RestRing ends_at={rest.ends_at} total_ms={rest.total_ms} />
   {:else}
