@@ -41,12 +41,12 @@ export function restoreResume() {
   } catch {
     // unreadable: start on Today
   }
-  const id = saved?.session.id;
+  const id = saved?.session?.id;
   if (!saved || !id || Date.now() - saved.at > KEEP_MS || liveSession()?.id !== id || !store.sess[id]) return;
   // the user already moved on during the launch
   if (ui.view !== 'today' || ui.session.id) return;
   ui.session = saved.session;
-  ui.draft = saved.draft;
+  ui.draft = saved.draft ?? {};
   endRest();
   // a rest that had already run out and was folding away stays gone
   // (saved before rests knew their screen: the screen that was open)

@@ -66,7 +66,6 @@
     sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 * {
   box-sizing: border-box;
@@ -101,6 +100,8 @@ ol {
 /* the page is at least one screen tall (border-box: the top inset included), so a short screen
    (a workout) can dock its controls at the bottom instead of leaving blank space below them */
 body {
+  /* not in :root: the minifier moves its font shorthand last, which would reset this */
+  font-variant-numeric: tabular-nums;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   min-height: var(--screen);
   display: flex;

@@ -15,6 +15,16 @@ export class ServerTimeout extends Error {
 }
 export const isTimeout = (error: unknown): boolean => error instanceof ServerTimeout;
 
+const SERVER_WAIT_MS = 15000;
+/** The server's answer, or ServerTimeout after 15 s: on a dead connection a Firestore call can wait forever. */
+export const within = <T>(work: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    work,
+    new Promise<T>((_, fail) => (timer = setTimeout(() => fail(new ServerTimeout()), SERVER_WAIT_MS))),
+  ]).finally(() => clearTimeout(timer));
+};
+
 // Firestore with no connection, a slow one, and Firebase Auth's network failure
 const CONNECTION_ERROR_CODES = ['unavailable', 'deadline-exceeded', 'auth/network-request-failed'];
 /** the connection failed, not the request: the same call may work later */

@@ -18,6 +18,15 @@ service cloud.firestore {
           > request.time.toMillis() - 30 * 86400000;
     }
 
+    // The name an account writes for itself on a friend's list: its username. One without a username yet (an older app
+    // lets it accept) may use a name that is nobody's username and doesn't pass for the app (social.ts passesForTheApp).
+    function isOwnName(name, uid) {
+      return exists(/databases/$(database)/documents/handles/$(name))
+        ? get(/databases/$(database)/documents/handles/$(name)).data.uid == uid
+        : (!exists(/databases/$(database)/documents/handleOf/$(uid))
+          && !name.lower().matches('.*(forma|admin|support|official).*'));
+    }
+
     // Each account reads and writes only its own documents, at data/users/<uid>/<doc>, stored as {j: "<JSON>"}.
     // Names: cfg, s_<date>_<template> and older ones (widget), so only their length is held.
     match /data/users/{uid}/{doc} {
@@ -50,7 +59,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['name', 'since'])
           && shortText(request.resource.data.name, 40)
           && request.resource.data.since is int
-          && ((isUser(uid) && liveRequest(uid, friend)) || (isUser(friend) && liveRequest(friend, uid)));
+          && ((isUser(uid) && liveRequest(uid, friend)) || (isUser(friend) && liveRequest(friend, uid)
+              && isOwnName(request.resource.data.name, friend)));
       }
 
       // A friend request to the owner from {from}, under the sender's own username and the name it shows, only while
@@ -91,7 +101,8 @@ service cloud.firestore {
           && request.resource.data.session.matches('s_[0-9]{4}-[0-9]{2}-[0-9]{2}_(UA|LA|UB|LB)')
           && shortText(request.resource.data.label, 40)
           && request.resource.data.at is int
-          && request.resource.data.at <= request.time.toMillis() + 86400000;
+          // a phone's clock can be a little ahead
+          && request.resource.data.at <= request.time.toMillis() + 300000;
       }
     }
 

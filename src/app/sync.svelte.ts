@@ -2,7 +2,7 @@
 import {reportUnlessConnectionError} from '../lib/errors.ts';
 import {
   applyAccountCfg,
-  canon,
+  applyAccountSession,
   deviceOnly,
   forgetUnsent,
   hasUnsent,
@@ -14,10 +14,12 @@ import {
   saveStatus,
   saveCfg,
   saveLocal,
-  setRemoteWriter,
+  sendUnsent,
+  setRemoteRewriter,
   store,
 } from '../model/store.svelte.ts';
-import type {Config, Session} from '../model/types.ts';
+import {isSession} from '../model/sessions.ts';
+import type {Config} from '../model/types.ts';
 import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
 import {SYNC_FAILED_MESSAGE, WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
 import {restoreResume} from './resume.svelte.ts';
@@ -108,7 +110,9 @@ async function connect() {
   }
   accountDocs = docs;
   // saves made before sign-in go first, so the account's older copies never replace them
-  setRemoteWriter(docs.write);
+  setRemoteRewriter(docs.rewrite);
+  addEventListener('online', sendUnsent);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sendUnsent());
   watchAccount(docs);
 }
 
@@ -134,7 +138,7 @@ function watchAccount(docs: AccountDocs) {
       (incoming, fromCache) => {
         // an empty cache (first launch on this device) is no answer yet
         if (fromCache && !incoming.length) return;
-        clearTimeout(timer);
+        if (!fromCache) clearTimeout(timer);
         failures = 0;
         let changed = false,
           hasCfg = false;
@@ -142,7 +146,8 @@ function watchAccount(docs: AccountDocs) {
           if (id === 'widget') continue;
           if (id === 'cfg') hasCfg = true;
           if (lastTaken[id] === json) continue;
-          if (id !== 'cfg' && (hasUnsent(id) || (ui.view === 'sess' && id === ui.session.id))) continue;
+          // the cache never holds more than this device's own copy, and can lag behind what it sent
+          if (fromCache && (id === 'cfg' ? store.cfg.gyms : store.sess[id])) continue;
           const parsed = parseSyncedDocument(id, json);
           if (parsed === undefined) {
             // unreadable: told once (until it changes), and the rest of the snapshot still comes in
@@ -153,13 +158,8 @@ function watchAccount(docs: AccountDocs) {
           if (id === 'cfg') cfgUnreadable = false;
           // only what changed is replaced, so an echo of our own save redraws nothing
           if (id === 'cfg') changed = applyAccountCfg(norm(parsed as Partial<Config>)) || changed;
-          else {
-            const value = parsed as Session;
-            if (canon(value) !== canon(store.sess[id])) {
-              store.sess[id] = value;
-              changed = true;
-            }
-          }
+          else if (isSession(parsed, id)) changed = applyAccountSession(id, parsed) || changed;
+          else console.error(`Synced workout ${id} is not readable; skipped`);
           lastTaken[id] = json;
         }
         // an unlogged workout another device removed goes here too (one never seen on the account stays: not yet sent)
@@ -180,6 +180,7 @@ function watchAccount(docs: AccountDocs) {
         }
         if (changed) saveLocal();
         if (!hasCfg) cfgUnreadable = false;
+        if (!fromCache) sendUnsent();
         if (cfgUnreadable) ui.syncProblem = 'unreachable';
         else if (!fromCache) ui.syncProblem = '';
         // with no readable cfg from the account, a setup here (or held settings) would overwrite the account's

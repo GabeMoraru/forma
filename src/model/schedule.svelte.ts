@@ -59,6 +59,8 @@ function computePlan(n: number): (Session | PlannedSession)[] {
   };
   if (live) {
     place(live);
+    // started before flying west: the next ones follow it
+    if (live.date > cur) cur = live.date;
     t = ORDER[(ORDER.indexOf(live.tpl) + 1) % ORDER.length];
   }
   if (trained.has(today())) cur = add(cur, 1);

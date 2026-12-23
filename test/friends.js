@@ -132,6 +132,22 @@ const docs = {
     assert.equal(parsed.week.target, 4);
     assert.equal(parsed.weekXp, 600, 'a week’s XP no more than all the XP');
     assert.equal(parsed.recent[0].sets, 100);
+    // numbers and words past any real ones (counting levels up to 1e300 XP would freeze the app)
+    const hostile = await p.evaluate(() => {
+      const parse = (more) => {
+        const shared = {...T.sharedProfile(), ...more};
+        return T.parseProfile(JSON.stringify(shared));
+      };
+      const recent = (date) => [{id: 'x', date, label: 'A'.repeat(9000), sets: 1, minutes: 1}],
+        read = parse({xp: 1e300, best: 1e15, streak: 1e15, badges: ['first', 'zzz'], recent: recent('2026-12-17')}),
+        week = {done: 1, target: 4};
+      return {
+        read: [read.level < 1000, read.best, read.badges, read.recent[0].label.length],
+        dates: [parse({recent: recent('q')}), parse({week: {...week, monday: 'zzz'}})],
+        streak: T.streakOf(parse({best: 9, streak: 9, week: {...week, monday: '9999-01-04'}})),
+      };
+    });
+    assert.deepEqual(hostile, {read: [true, 2000, ['first'], 40], dates: [null, null], streak: 0});
 
     // signed in and never set up: Today invites to share; the ring didn't celebrate data arriving at launch
     assert.equal(await p.locator('#levelBtn.gained').count(), 0, 'no XP glow at launch');
@@ -341,6 +357,41 @@ const docs = {
     await tap('#shClose');
     await sheet('Friends');
 
+    // Bea wrote the name on Ana's list herself: never the app's, never someone else's username
+    const listedAs = (name) =>
+      p.evaluate(async (name) => {
+        window.writeFromAnotherDevice('share/u1/friends/u2', {name, since: 1});
+        window.writeFromAnotherDevice('share/u2', undefined);
+        await T.loadFriends();
+        return T.friends.list[0].name;
+      }, name);
+    assert.deepEqual(
+      [await listedAs('Forma Support'), await listedAs('ana'), await listedAs('Beatrix')],
+      ['Friend', 'Friend', 'Beatrix'],
+    );
+    assert.equal(await listedAs('bea'), 'bea');
+    // a cheer's words are Ana's own; one for a workout she never did goes
+    const cheersRead = await p.evaluate(async (id) => {
+      const cheer = {from: 'u2', name: 'bea', session: id, label: 'visit evil.example', at: Date.now()};
+      window.writeFromAnotherDevice('share/u1/cheers/u2_' + id, cheer);
+      window.writeFromAnotherDevice('share/u1/cheers/u2_s_2020-01-01_UA', {...cheer, session: 's_2020-01-01_UA'});
+      await T.checkCheers();
+      return T.cheers.list.map((c) => c.label);
+    }, workout.id);
+    assert.deepEqual(cheersRead, ['Upper A']);
+    assert(!(await stored())['share/u1/cheers/u2_s_2020-01-01_UA'], 'a made-up cheer is cleared');
+    // accepting needs a username: it is the name the other sees
+    assert.equal(
+      await p.evaluate(async () => {
+        const {share} = T.store.cfg;
+        T.store.cfg.share = {on: 1};
+        const message = await T.acceptRequest({uid: 'u2', handle: 'bea', at: 1});
+        T.store.cfg.share = share;
+        return message;
+      }),
+      'Pick a username first.',
+    );
+
     // removing takes both sides away; sharing off takes the profile down
     await tap('[data-friend=u2]');
     await tap('#removeFriend');
@@ -350,6 +401,7 @@ const docs = {
     all = await stored();
     assert(!all['share/u1/friends/u2'] && !all['share/u2/friends/u1'], 'removed on both sides');
     assert(!all['share/u1/requests/u2'] && !all['share/u2/requests/u1'], 'no request left to bring them back');
+    assert(!all['share/u1/cheers/u2_' + workout.id], 'their cheers go too');
     assert.equal(await p.locator('[data-friend=u2]').count(), 0);
     await tap('#shareToggle');
     await p.waitForSelector('#shareToggle[aria-checked=false]');

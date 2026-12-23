@@ -1,6 +1,7 @@
 /* A workout's sets as the logger runs them: per-side numbering, reading what the user typed, and what follows a
    logged set (the next set, and the rest before it). Rules only: app/session.ts `logSet` writes the set. */
 import {logKey} from './keys.ts';
+import {slotAt} from './plan.svelte.ts';
 import {setSeq} from './select.svelte.ts';
 import {loggedSets} from './store.svelte.ts';
 import type {Session, Slot, SlotView} from './types.ts';
@@ -24,6 +25,18 @@ export const isSetLogged = (s: Pick<Session, 'log' | 'tpl'>, slotIndex: number, 
   !!s.log[logKey(s.tpl, slotIndex)]?.[setIndex];
 /** a screen (one exercise or a superset pair) still has sets to log */
 export const pageHasSetsLeft = (s: Session, page: SlotView[]) => page.some((x) => loggedSets(s, x.i) < x.sl.sets);
+
+/** Takes a logged set back, in an open or a finished workout: a hole in the log, like a set skipped, and the time it
+    went, so another device's copy never brings it back. The caller saves the session. */
+export function removeLoggedSet(s: Session, slotIndex: number, setIndex: number, now = Date.now()) {
+  const key = logKey(s.tpl, slotIndex),
+    entry = s.log[key]?.[setIndex];
+  if (!entry) return;
+  s.log[key][setIndex] = null;
+  s.removed = {...s.removed, [key]: {...s.removed?.[key], [setIndex]: Math.max(now, entry.ts ?? 0)}};
+  // an optional set counted on both sides of the "every set" bonus (app/session.ts finish)
+  if (s.planned !== undefined && slotAt(s, slotIndex).optional) s.planned--;
+}
 
 /** What the user typed for a set, read as numbers (a comma counts as the decimal point), or the field to fix first:
     a weight of 0 or more, whole reps of 1 or more, and a reps-in-reserve pick. */

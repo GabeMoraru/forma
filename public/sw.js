@@ -67,7 +67,7 @@ async function networkFirst(event) {
   let saved = Promise.resolve();
   const fromNetwork = fetch(event.request).then((response) => {
     // cloned before the page reads the body; saved even when the cached copy was shown first
-    if (usable(response)) saved = stamped(response.clone()).then((copy) => cache.put(page.href, copy).then(prune));
+    if (usable(response)) saved = savePage(cache, page.href, response.clone());
     return response;
   });
   event.waitUntil(fromNetwork.then(() => saved).catch(() => {}));
@@ -77,6 +77,22 @@ async function networkFirst(event) {
     fromNetwork.catch(() => cached),
     new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, cached)),
   ]);
+}
+
+/** Keeps a page only once the files it loads are kept: a launch that showed the last copy never fetched a new build's,
+    and a page without its code is a blank app offline. */
+async function savePage(cache, href, response) {
+  const page = await stamped(response);
+  for (const [, path] of (await page.clone().text()).matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)) {
+    const url = new URL(path, href).href;
+    if (await cache.match(url, ANY)) continue;
+    const file = await fetch(url);
+    // the last page stays
+    if (!usable(file)) return;
+    await cache.put(url, await stamped(file));
+  }
+  await cache.put(href, page);
+  await prune();
 }
 
 async function cacheFirst(event) {

@@ -103,18 +103,42 @@ try {
   assert.deepEqual(errors, []);
   console.log('Passed offline launch opens the Guide');
 
-  // a weak signal: the page answers late, so the launch shows the cached copy
+  // the numbers' equal widths survive the minifier (it reorders a rule's font shorthand)
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontVariantNumeric), 'tabular-nums');
+
+  // a weak signal just after a deploy: the page answers late, so the launch shows the cached copy
   await context.setOffline(false);
+  servedDir = nextDir;
   pageDelayMs = 10_000;
   const launchStartedAt = Date.now();
   await page.reload({waitUntil: 'commit'});
   await page.waitForSelector('#guideBtn', {timeout: 8000});
   assert.ok(Date.now() - launchStartedAt < 8000);
+  assert.doesNotMatch(await entryScript(page), /-next-/);
   pageDelayMs = 0;
   // the late page still refreshes the cached copy; until it lands, the browser holds the next load of that page
   for (const giveUpAt = Date.now() + 15000; delayedPagesInFlight; await page.waitForTimeout(100))
     assert.ok(Date.now() < giveUpAt, 'the late page lands');
-  console.log('Passed slow network launches from the cache');
+  // the cached copy is the new build's only with its code: the next launch, offline, opens it
+  const cachedPageIsNext = () =>
+    page.evaluate(async () => {
+      const copy = await (await caches.open('forma')).match(location.href, {ignoreVary: true});
+      return /-next-/.test(await copy.text());
+    });
+  for (const giveUpAt = Date.now() + 15000; !(await cachedPageIsNext()); await page.waitForTimeout(100))
+    assert.ok(Date.now() < giveUpAt, 'the late page is kept');
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('#guideBtn', {timeout: 15000});
+  assert.match(await entryScript(page), /-next-/);
+  // back on the first build for what follows
+  await context.setOffline(false);
+  servedDir = currentDir;
+  await page.reload();
+  await page.waitForSelector('#guideBtn', {timeout: 15000});
+  for (const giveUpAt = Date.now() + 15000; await cachedPageIsNext(); await page.waitForTimeout(100))
+    assert.ok(Date.now() < giveUpAt, 'the first build is kept again');
+  console.log('Passed slow network launches from the cache, and offline after it');
 
   // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy sheets included)
   await page.evaluate(async (base) => {
