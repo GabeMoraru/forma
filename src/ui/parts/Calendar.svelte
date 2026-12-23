@@ -69,9 +69,7 @@
     return out;
   });
   const timeOff = $derived(currentBreak());
-  const timeOffLabel = $derived(
-    timeOff ? `Time off ${shortDate(timeOff.from)} – ${shortDate(timeOff.to)}` : 'Taking time off?',
-  );
+  const timeOffLabel = $derived(timeOff ? `Time off to ${shortDate(timeOff.to)}` : 'Taking time off?');
 
   let grid: HTMLElement;
   let prev: HTMLButtonElement, next: HTMLButtonElement;

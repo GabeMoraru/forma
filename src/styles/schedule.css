@@ -297,7 +297,8 @@
   margin: 0;
   color: var(--text);
 }
-.calFoot .planChange {
+.calFoot .planChange.note {
+  margin: 0;
   padding: 2px 4px;
 }
 /* a day's sheet: what can change there, then the workout */
@@ -429,7 +430,16 @@
   }
 }
 @media (max-width: 370px) {
-  /* seven days across a 320 px screen: thinner frame and gaps, so "Upper" fits its day */
+  /* seven days across a 320 px screen: thinner frame and gaps, so "Upper" fits its day, clear of the number */
+  .cd {
+    padding-top: 8%;
+  }
+  .dayWorkout {
+    padding-bottom: 9%;
+  }
+  .dayBand {
+    padding-bottom: 3px;
+  }
   .cal .surface {
     padding: 6px;
   }
