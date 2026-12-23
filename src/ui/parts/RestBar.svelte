@@ -6,7 +6,7 @@
   import type {RestState} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {loadAndReps} from '../../lib/format.ts';
-  import {animate, arrive, EASE, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
+  import {arrive, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import {personalBest} from '../../model/bests.ts';
   import {slotIndexOfLogKey} from '../../model/keys.ts';
   import {POINTS} from '../../model/points.svelte.ts';
@@ -45,25 +45,17 @@
       ? {short: '½', words: 'half'}
       : {short: Math.round(skippedRestXpShare * 100) + '%', words: Math.round(skippedRestXpShare * 100) + '%'};
 
-  // the rest bar fades and rises into place (no layout each frame); what is below it glides down to make room
+  // the rest bar fades and rises into place (no layout each frame); a logged set glides what is below it down to make
+  // room (Session.svelte `log`)
   const REST_BAR_MS = 260;
-  const restIn = (node: HTMLElement) => {
-    if (reducedMotion.matches) return fade(node, {duration: REDUCED_FADE_MS});
-    const look = getComputedStyle(node),
-      room = node.offsetHeight + parseFloat(look.marginTop) + parseFloat(look.marginBottom);
-    for (const below of document.querySelectorAll('#log, .exRef'))
-      animate(below, [{transform: `translateY(${-room}px)`}, {transform: 'none'}], {
-        duration: REST_BAR_MS,
-        easing: EASE.out,
-        // on top of its own glide (Session.svelte `move`)
-        composite: 'add',
-      });
-    return {
-      duration: REST_BAR_MS,
-      easing: cubicOut,
-      css: (t: number) => `opacity:${t};transform:translateY(${(t - 1) * 10}px)`,
-    };
-  };
+  const restIn = (node: HTMLElement) =>
+    reducedMotion.matches
+      ? fade(node, {duration: REDUCED_FADE_MS})
+      : {
+          duration: REST_BAR_MS,
+          easing: cubicOut,
+          css: (t: number) => `opacity:${t};transform:translateY(${(t - 1) * 10}px)`,
+        };
   // leaving, it folds away so what is below closes the gap
   const restOut = (node: Element) =>
     reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: REST_BAR_MS});

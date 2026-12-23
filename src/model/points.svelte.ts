@@ -1,5 +1,5 @@
 /* Points: XP for showing up and logging, levels, the weekly target and the streak.
-   XP never goes down and never depends on load, reps or RIR: an honest bad day must never cost points.
+   XP never goes down (except when a set is removed) and never depends on load, reps or RIR: an honest bad day must never cost points.
    Misses only cost the streak (and its bonus). Everything derives from finished sessions; a finished week's result
    freezes in cfg.weekTargets (settleWeeks) so later settings or a changed clock leave it alone. */
 import {today} from '../lib/clock.svelte.ts';

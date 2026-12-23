@@ -388,7 +388,10 @@ import open, {launch} from './support/app.js';
     await tapQ('[data-t=R][data-add="1"]');
     await tapQ('[data-t=R][data-add="1"]');
     await tapQ('#rir .goal');
-    const {load, reps} = await q.evaluate(() => ({load: +L.value, reps: +R.value}));
+    const {load, reps} = await q.evaluate(() => ({
+      load: +document.getElementById('L').value,
+      reps: +document.getElementById('R').value,
+    }));
     await tapQ('#log');
     assert.equal(await textQ('.restBest .rollingDigits'), `${load} × ${reps}`, 'a best says its numbers');
     assert.equal(await q.locator('.setTabs [data-set="0"] .bestMark').count(), 1, 'and marks its set');

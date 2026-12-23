@@ -38,7 +38,7 @@ export const pill: Action<HTMLElement> = (group) => {
     group.classList.add('pillMoving');
     // its fill at once, not fading in from the old look: the ghost wears it from its first frame, and hands it back
     // whole at the end
-    next.style.transitionProperty = 'transform';
+    next.style.transitionProperty = 'transform, color';
     const look = getComputedStyle(next);
     const ghost = document.createElement('i');
     ghost.className = 'pill';
@@ -52,6 +52,8 @@ export const pill: Action<HTMLElement> = (group) => {
       backgroundImage: look.backgroundImage,
       borderRadius: look.borderRadius,
       boxShadow: look.boxShadow,
+      // a dimmed group's (RIR during a rest)
+      opacity: look.opacity,
     });
     next.classList.add('pillTarget');
     group.prepend(ghost);
@@ -187,13 +189,13 @@ export function ringOut(target: Element | null | undefined, delay: number) {
   ring.style.left = at.left + at.width / 2 + 'px';
   ring.style.top = at.top + at.height / 2 + 'px';
   document.body.append(ring);
-  const spread = ring.animate(
-    [
-      {transform: 'scale(.12)', opacity: 1},
-      {transform: 'none', opacity: 0},
-    ],
-    {duration: 420, delay, easing: EASE.out, fill: 'backwards'},
-  );
+  const spread = ring.animate([{transform: 'scale(.12)'}, {transform: 'none'}], {
+    duration: 360,
+    delay,
+    easing: EASE.out,
+  });
+  // drawn only once it spreads, and in full until it is most of its size
+  ring.animate([{opacity: 0.9}, {opacity: 0.8, offset: 0.45}, {opacity: 0}], {duration: 360, delay});
   spread.onfinish = spread.oncancel = () => ring.remove();
 }
 

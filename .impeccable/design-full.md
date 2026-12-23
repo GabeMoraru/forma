@@ -218,11 +218,13 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
 
-**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring.
+**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
 
-**Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; past failure is danger.
+**Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
 
 **Rest bar.** A deep well with a mint ring that drains, a large countdown and Skip; when rest ends it glows mint.
+
+**Best yet.** A set that beats every earlier day at its machine: a spark twice the usual size flies to the set's pill (420 ms), one mint ring leaves it, and a mint line with a star rolls the old numbers to the new under the countdown, in room the bar already has. Over in under a second, and the set's tab keeps the star. Quiet on purpose: it happens several times a week.
 
 **Set track.** One 5px pill per exercise: raised, violet with a glow when open, mint when done.
 
