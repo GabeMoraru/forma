@@ -118,9 +118,7 @@ function curveThrough(profile: ProfileRing[], column: 1 | 2) {
       u = Math.max(0, Math.min(1, (at - t[i]) / h)),
       w = 1 - u;
     return (
-      v[i] * w * w * (1 + 2 * u) +
-      v[i + 1] * u * u * (1 + 2 * w) +
-      h * u * w * (tangent[i] * w - tangent[i + 1] * u)
+      v[i] * w * w * (1 + 2 * u) + v[i + 1] * u * u * (1 + 2 * w) + h * u * w * (tangent[i] * w - tangent[i + 1] * u)
     );
   };
 }
@@ -231,7 +229,9 @@ function gapOutside({a, n, r, f, length, widths, depths}: Part, x: number, y: nu
 /** how far up a muscle's side its own shape and color take over from the body round it, cm */
 const MELT = 1.15,
   FULL_RISE = 2.4,
-  RISE = 8;
+  RISE = 8,
+  // 16-bit indices reach no further
+  MOST_VERTICES = 65536;
 
 function* buildSteps(): Generator<void, BodyMesh> {
   const {parts, solids} = recordParts();
@@ -241,14 +241,21 @@ function* buildSteps(): Generator<void, BodyMesh> {
     around: Vec3 = [0, 0, 0],
     body: Vec3 = [0, 0, 0];
   let normal: Vec3 = [0, 0, 0];
-  const vertices: number[] = [],
-    indices: number[] = [],
+  // sized once, a little over what the figure takes: growing or copying them would be one long task
+  const vertices = new Float32Array(MOST_VERTICES * STRIDE),
+    indices = new Uint16Array(MOST_VERTICES * 6),
     touch: number[] = [];
-  let floor = 0;
-  const ringStart = () => vertices.length / STRIDE;
+  let floor = 0,
+    written = 0,
+    joined = 0;
+  function vertex(...floats: number[]) {
+    for (const float of floats) vertices[written++] = float;
+  }
+  const ringStart = () => written / STRIDE;
   function band(previous: number, next: number, count: number) {
     for (let k = 0; k < count; k++)
-      indices.push(previous + k, next + k, next + k + 1, previous + k, next + k + 1, previous + k + 1);
+      for (const corner of [previous + k, next + k, next + k + 1, previous + k, next + k + 1, previous + k + 1])
+        indices[joined++] = corner;
   }
   for (const [rings, base, up, front] of solids) {
     let previous = -1;
@@ -258,7 +265,7 @@ function* buildSteps(): Generator<void, BodyMesh> {
         const {p, normal} = nodes[k % nodes.length],
           place = (v: Vec3) => at(at(mul(X, v[0]), up, v[1]), front, v[2]),
           color = rings[Math.max(1, row)][k % nodes.length].color;
-        vertices.push(...at(place(p), base, 1), ...place(normal), color, -1, 0, 0, 0, 1);
+        vertex(...at(place(p), base, 1), ...place(normal), color, -1, 0, 0, 0, 1);
       }
       if (row) band(previous, start, nodes.length);
       previous = start;
@@ -277,7 +284,11 @@ function* buildSteps(): Generator<void, BodyMesh> {
             (other) =>
               other.zone !== zone &&
               !other.box &&
-              (other.zone < 0 ? (zone === GLUTES ? other.color === INK : isSkin(other.color)) : other.zone !== GLUTES) &&
+              (other.zone < 0
+                ? zone === GLUTES
+                  ? other.color === INK
+                  : isSkin(other.color)
+                : other.zone !== GLUTES) &&
               len(sub(other.center, part.center)) < other.radius + part.radius,
           );
     const firstVertex = ringStart();
@@ -324,7 +335,7 @@ function* buildSteps(): Generator<void, BodyMesh> {
           if (rise > 0.15) touch.push(...point, ...normal, zone);
         }
         floor = Math.min(floor, point[1]);
-        vertices.push(
+        vertex(
           point[0],
           point[1],
           point[2],
@@ -348,8 +359,8 @@ function* buildSteps(): Generator<void, BodyMesh> {
     yield;
   }
   return {
-    vertices: new Float32Array(vertices),
-    indices: new Uint16Array(indices),
+    vertices: vertices.subarray(0, written),
+    indices: indices.subarray(0, joined),
     floor,
     touchPoints: new Float32Array(touch),
   };

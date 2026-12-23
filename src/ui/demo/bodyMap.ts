@@ -3,7 +3,7 @@
    Without WebGL the demos' own 2D renderer draws the same figure. */
 import type {MuscleGroup} from '../../model/types.ts';
 import {animate, reducedMotion, REDUCED_FADE_MS, screenOrSheetMoving} from '../../lib/motion.ts';
-import {artSurface, holdArtSurface, perSurface, type ArtSurface} from '../art/surface.ts';
+import {artSurface, holdArtSurface, perSurface, stillFrame, type ArtSurface} from '../art/surface.ts';
 import {bodyMesh, standingAthlete, STRIDE, ZONES, type Zone} from './bodyMesh.ts';
 import {formStudio, type Vec3} from './studio.ts';
 const {X, Y, Z, arc, cross, dot, renderer, athlete} = formStudio;
@@ -312,6 +312,7 @@ const lightOf = (heat: MuscleHeat): ZoneLight => {
 type PaintFigure = (canvas: HTMLCanvasElement, angle: MapAngle, light: ZoneLight) => Camera;
 /** Loads what drawing needs; null when WebGL can't, so the caller uses paintInSoftware. */
 async function loadPainter(): Promise<PaintFigure | null> {
+  await stillFrame();
   const surface = artSurface(),
     figure = surface && (await figureOnGpu(surface));
   if (!surface || !figure) return null;
@@ -363,7 +364,8 @@ const SOFTWARE_FLOOR = -95,
 /** The yaw that shows most of what is lit: the figure's front or its back. */
 export function restingYaw(heat: MuscleHeat): number {
   let front = 0;
-  for (const [muscle, yaw] of Object.entries(BEST_YAW)) front += (heat[muscle as MuscleGroup] ?? 0) * Math.cos((yaw * Math.PI) / 180);
+  for (const [muscle, yaw] of Object.entries(BEST_YAW))
+    front += (heat[muscle as MuscleGroup] ?? 0) * Math.cos((yaw * Math.PI) / 180);
   return front >= 0 ? 24 : 156;
 }
 
@@ -420,7 +422,7 @@ export function mountBodyMap(canvas: HTMLCanvasElement, options: BodyMapOptions)
     paint: PaintFigure | undefined,
     software = false,
     camera: Camera | undefined,
-    touchPoints = new Float32Array(),
+    touchPoints: Float32Array = new Float32Array(),
     frame = 0,
     last = 0,
     dirty = true,
@@ -636,18 +638,20 @@ export function mountBodyMap(canvas: HTMLCanvasElement, options: BodyMapOptions)
   });
   const sized = new ResizeObserver(([entry]) => fit(entry.contentRect.width, entry.contentRect.height));
   canvas.style.opacity = '0';
-  Promise.all([load(), bodyMesh()]).then(([, mesh]) => {
-    if (disposed) return;
-    ({touchPoints} = mesh);
-    fit();
-    playOpening();
-    canvas.style.opacity = '';
-    canvas.dataset.ready = '';
-    if (reducedMotion.matches) canvas.animate([{opacity: 0}, {opacity: 1}], REDUCED_FADE_MS);
-    else animate(canvas, [{opacity: 0}, {opacity: 1}], 320);
-    sized.observe(canvas);
-    seen.observe(canvas);
-  });
+  load()
+    .then(bodyMesh)
+    .then((mesh) => {
+      if (disposed) return;
+      ({touchPoints} = mesh);
+      fit();
+      playOpening();
+      canvas.style.opacity = '';
+      canvas.dataset.ready = '';
+      if (reducedMotion.matches) canvas.animate([{opacity: 0}, {opacity: 1}], REDUCED_FADE_MS);
+      else animate(canvas, [{opacity: 0}, {opacity: 1}], 320);
+      sized.observe(canvas);
+      seen.observe(canvas);
+    });
   return {
     update(next) {
       if (next.heat !== heat) {

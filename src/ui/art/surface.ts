@@ -1,5 +1,7 @@
 /* The one off-screen WebGL canvas behind the body map and every medal: they draw into it in turn and copy the picture
    into their own 2D canvas, so a sheet full of them costs one context (iOS allows few). */
+import {screenOrSheetMoving} from '../../lib/motion.ts';
+
 export interface ArtSurface {
   gl: WebGLRenderingContext;
   /** Compiles and links without blocking where the browser can; null when it fails (the reason is logged).
@@ -93,6 +95,11 @@ export function holdArtSurface(redraw: () => void): () => void {
     const canvas = surface?.gl.canvas;
     if (canvas) canvas.width = canvas.height = 1;
   };
+}
+/** The next frame in which neither the screen nor a sheet moves: loading and first drawings wait for it. */
+export async function stillFrame() {
+  do await new Promise(requestAnimationFrame);
+  while (screenOrSheetMoving());
 }
 /** A value built once per context (programs, buffers): a restored context builds it again. */
 export function perSurface<Value>(build: (surface: ArtSurface) => Value): (surface: ArtSurface) => Value {

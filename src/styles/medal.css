@@ -1,0 +1,22 @@
+/* A struck-metal medal (Medal.svelte): the drawn canvas, or its SVG stand-in */
+.medal {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 100%;
+}
+.medal > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.medal[data-mode='turn'] canvas,
+.medal[data-mode='strike'] canvas {
+  cursor: grab;
+}
+.medalWave {
+  position: absolute;
+  inset: 0;
+  color: #dcd3ff;
+  pointer-events: none;
+}
