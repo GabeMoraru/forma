@@ -68,7 +68,7 @@ void main(){
     // the field is brushed round the centre, the raised parts polished
     float grain=fract(sin(floor(length(q)*120.)*12.9898)*43758.5453)-.5;
     n=normalize(n+vec3(normalize(q+1e-4)*grain*.036*(1.-c)*(.4+rough),0.));
-    raised=smoothstep(.55,.95,c)*relief*step(length(q),.65);
+    raised=smoothstep(.55,.95,texture2D(face,q*.5+.5).b)*relief;
     open=.62+.38*smoothstep(0.,.5,c);
   }
   vec3 r=reflect(d,n)*turn,toward=n*turn;
@@ -89,7 +89,7 @@ const METAL: Record<MedalMetal, number[]> = {
 };
 const SHAPE_NUMBER: Record<MedalShape, number> = {round: 0, hexagon: 1, square: 2};
 
-/** The relief's height maps (red: struck, green: blank): rim, contour lines and mark, as strokes that narrow as they
+/** The relief's height maps (red: struck, green: blank, blue: the mark alone): rim, contour lines and mark, as strokes that narrow as they
     rise. */
 function drawFace(shape: MedalShape, mark: string, size: number) {
   const canvas = document.createElement('canvas'),
@@ -119,7 +119,7 @@ function drawFace(shape: MedalShape, mark: string, size: number) {
     ctx.lineWidth = 4;
     ctx.stroke();
   }
-  ctx.font = `800 ${mark.length > 2 ? 150 : 200}px Unbounded, Arial, sans-serif`;
+  ctx.font = `800 ${mark.length > 2 ? 136 : 200}px Unbounded, Arial, sans-serif`;
   const {actualBoundingBoxAscent: above, actualBoundingBoxDescent: below} = ctx.measureText(mark),
     baseline = (above - below) / 2;
   for (let k = 0; k <= 8; k += 1.6) {
@@ -128,7 +128,7 @@ function drawFace(shape: MedalShape, mark: string, size: number) {
     outline(0.885);
     ctx.lineWidth = 26 - k * 2;
     ctx.stroke();
-    ctx.strokeStyle = ctx.fillStyle = `rgb(${level},0,0)`;
+    ctx.strokeStyle = ctx.fillStyle = `rgb(${level},0,${level})`;
     ctx.lineWidth = 18 - k * 2.2;
     ctx.strokeText(mark, 0, baseline);
     ctx.fillText(mark, 0, baseline);
@@ -484,6 +484,7 @@ export function mountMedal(host: HTMLElement, {look, mode, delay = 0, onStrike}:
       if (reducedMotion.matches) {
         pose = {...REST, yaw: rest};
         draw(pose);
+        canvas.animate([{opacity: 0.3}, {opacity: 1}], REDUCED_FADE_MS);
         return;
       }
       wake();
