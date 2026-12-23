@@ -47,8 +47,7 @@
 #matches .empty {
   grid-column: 1/-1;
 }
-#matches .row:active,
-.sampleTools button:active {
+#matches .row:active {
   background: var(--raised);
 }
 @media (max-width: 800px) {

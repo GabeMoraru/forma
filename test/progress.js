@@ -264,7 +264,7 @@ const check = (ok, name, info = '') => {
     };
     // taken back in a finished workout, with its undo: an optional set leaves the "every set" count and returns to it
     const optional = T.slotsOf(gap).find((x) => x.sl.optional).i,
-      optionalKey = T.logKey('LA', optional);
+      optionalKey = T.logKey('UA', optional);
     gap.log[optionalKey] = [set(20)];
     gap.planned = 2;
     const undo = T.removeSet('gap', optional, 0);
