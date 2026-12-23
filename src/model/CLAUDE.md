@@ -13,6 +13,8 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 - `bests.ts`: personal bests, derived, never saved or shared. The score leaves RIR out, so misreporting effort can't win one.
 - `muscles.ts`: direct sets per muscle, done and planned for a week.
 - `swap.ts`: what can replace an exercise today (`swapOptions`); `app/session.ts` `swapExercise` / `undoSwap` pin it in `s.ex` until its first set is logged. Tests of these three: `progress.js`.
+- `sessions.ts` (pure): `isSession` (a saved document is a workout) and `mergeSessions`, two devices' copies made one: per set the newest `ts` wins, `done`/`finished`/`planned` stick, a gym changed before the first set yields to the copy with sets. Set times come from `setLoggedAt` (always newer than what they replace).
+- Removing a logged set (open or finished workout): `removeLoggedSet` (`sets.ts`), then `saveSess`. It leaves a hole in `log`, as a skipped set does, so every reader of `log` already counts it as not logged; `s.removed["<tpl>:<slot>"][<set index>]` = when, read only by the merge, so the other device's copy can't bring it back (a set logged later than that does). Never splice `log` arrays: the index is the set. Test: `sync.js`, `progress.js`.
 - `how.ts`: form notes, one per exercise (compile error if missing).
 
 ## Change the program

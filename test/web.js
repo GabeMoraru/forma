@@ -145,6 +145,15 @@ const check = (ok, name, info) => {
       await p.clock.fastForward(3000);
       await p.waitForSelector('#signOutAsk', {timeout: 5000}).catch(() => {});
     };
+    await p.evaluate(() => T.goTo('setup'));
+    await signOutWithUnsentChanges();
+    check(
+      /^Some changes are not synced yet/.test(await noteText('signOutAsk')),
+      'signing out with refused changes asks first: they exist on this device only',
+      await noteText('signOutAsk'),
+    );
+    await p.evaluate(() => T.goTo('today'));
+    await p.waitForFunction(() => !document.getElementById('signOut'));
     // sign out: offline changes are asked about first; a failed sign-out says so; the cached documents go
     await p.evaluate(() => {
       window.refuseWrites = false;

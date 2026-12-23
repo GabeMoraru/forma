@@ -129,6 +129,9 @@ export interface Session {
   gym: string;
   /** "<tpl>:<slot index>" -> sets (holes for skipped ones) */
   log: Record<string, (SetEntry | null | undefined)[]>;
+  /** "<tpl>:<slot index>" -> set index -> when that set was removed (ms). Its place in `log` is a hole, like a skipped
+      set's; this only tells another device's copy, which may still hold the set, that it went (mergeSessions) */
+  removed?: Record<string, Record<number, number>>;
   /** slot index -> exercise pinned by the first logged set */
   ex?: Record<number, string>;
   started?: number;

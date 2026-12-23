@@ -8,6 +8,8 @@
 // seed.connectFailures = n: the first n connects fail (Firebase failed to load), per page load.
 // Like Firestore, a refused write shows in snapshots at once and is rolled back when the server refuses it;
 // window.refuseWrites refuses the account's writes from then on, window.writesHang never sends them (offline),
+// window.serverUnreachable = true: no connection (rewrites fail as unavailable, queued writes never answer),
+// window.writeFromAnotherDevice(path, value) changes the server's copy (undefined: deletes it) past the rules,
 // window.signOutError makes sign-out fail, window.readsFail = code makes document reads fail with that code (e.g.
 // 'unavailable': no connection). Sign-out's cache clear sets sessionStorage fbCacheCleared.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
@@ -43,6 +45,13 @@ export default function fakeFirebase(seed = {}) {
       keep('fbAccounts', accounts);
     }
     return Promise.resolve(become({uid, email}));
+  };
+  window.writeFromAnotherDevice = (path, value) => {
+    if (value === undefined) delete docs[path];
+    else docs[path] = value;
+    keep('fbDocs', docs);
+    if (!window.serverUnreachable)
+      subs.filter(([p]) => p === path.slice(0, path.lastIndexOf('/'))).forEach(([p, next]) => next(snapshot(p)));
   };
   // while the server has not answered (seed.serverAfter), every snapshot, echoes of local writes too, is the cache's
   let offline = false;
@@ -91,7 +100,7 @@ export default function fakeFirebase(seed = {}) {
     },
     setDocument(path, v) {
       const watching = subs.filter(([p]) => p === path.slice(0, path.lastIndexOf('/')));
-      if (window.writesHang) return new Promise(() => {});
+      if (window.writesHang || window.serverUnreachable) return new Promise(() => {});
       if (seed.readOnly || window.refuseWrites || !mayWrite(path, v, {...docs, [path]: v})) {
         // shown at once, then rolled back when the server refuses it
         watching.forEach(([p, next]) => setTimeout(() => next(snapshot(p, offline, {...docs, [path]: v})), 5));
@@ -111,6 +120,16 @@ export default function fakeFirebase(seed = {}) {
       keep('fbDocs', docs);
       watching.forEach(([p, next]) => setTimeout(() => next(snapshot(p)), 10));
       return Promise.resolve();
+    },
+    // a transaction: from what the server holds, never queued
+    rewriteDocument(path, sourcePath, rewrite) {
+      if (window.serverUnreachable) return fail('unavailable');
+      if (window.writesHang) return new Promise(() => {});
+      return Promise.resolve().then(() => {
+        const result = rewrite(structuredClone(docs[sourcePath] ?? null));
+        if (result === 'keep') return;
+        return result === 'delete' ? this.deleteDocument(path) : this.setDocument(path, result.set);
+      });
     },
     getDocument(path) {
       if (window.readsFail) return fail(window.readsFail);
@@ -150,6 +169,11 @@ export default function fakeFirebase(seed = {}) {
   // firestore.rules, in short (same checks, same limits)
   const keysOnly = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
   const shortText = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max;
+  // a friend's own name on your list: their username, or (none held) one that is nobody's and not the app's
+  const ownName = (name, uid) =>
+    docs['handles/' + name]
+      ? docs['handles/' + name].uid === uid
+      : !docs['handleOf/' + uid] && !/forma|admin|support|official/i.test(name);
   const isInt = (x) => Number.isInteger(x);
   const liveRequest = (to, from) => docs[`share/${to}/requests/${from}`]?.at > Date.now() - 30 * 864e5;
   function isFriend(owner) {
@@ -198,7 +222,7 @@ export default function fakeFirebase(seed = {}) {
         keysOnly(v, ['name', 'since']) &&
         shortText(v.name, 40) &&
         isInt(v.since) &&
-        ((owner === me && liveRequest(owner, who)) || (who === me && liveRequest(who, owner)))
+        ((owner === me && liveRequest(owner, who)) || (who === me && liveRequest(who, owner) && ownName(v.name, me)))
       );
     }
     const request = /^share\/([^/]+)\/requests\/([^/]+)$/.exec(path);
@@ -227,7 +251,7 @@ export default function fakeFirebase(seed = {}) {
         /^s_\d{4}-\d{2}-\d{2}_(UA|LA|UB|LB)$/.test(v.session) &&
         shortText(v.label, 40) &&
         isInt(v.at) &&
-        v.at <= Date.now() + 864e5
+        v.at <= Date.now() + 5 * 60e3
       );
     return false;
   }

@@ -7,6 +7,7 @@ import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
+import {setLoggedAt} from '../model/sessions.ts';
 import {sessionComparison} from '../model/progression.svelte.ts';
 import {
   countLoggedSets,
@@ -112,8 +113,8 @@ export function logSet(
     slotKey = logKey(s.tpl, slotIndex),
     previousEntry = s.log[slotKey]?.[setIndex],
     // updating a set keeps the mark of a rest skipped after it
-    entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})},
-    ts = entry.ts as number;
+    ts = setLoggedAt(s, slotKey, setIndex),
+    entry: SetEntry = {load, reps, rir, ts, ...(previousEntry?.restSkipped && {restSkipped: 1 as const})};
   s.log[slotKey] ??= [];
   s.log[slotKey][setIndex] = entry;
   s.ex = {...s.ex, [slotIndex]: page[logged.e].ex};
