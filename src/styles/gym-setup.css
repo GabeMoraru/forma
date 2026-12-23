@@ -29,9 +29,65 @@
 .equipment {
   margin: 18px 0 0;
 }
-.equipment h3 {
+.sheetBody .equipment h3 {
   margin: 0;
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+/* its groups sit under it */
+#gymForm .cueHead,
+#visitForm .cueHead {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 700;
+}
+/* the list is long: Save stays at the sheet's foot, the rows fading out above it */
+#gymForm > .primary {
+  position: sticky;
+  bottom: max(14px, var(--bottom));
+  z-index: 2;
+  box-shadow:
+    0 24px 0 16px var(--surface),
+    0 -12px 20px 6px #191922e6;
+}
+/* first run: everything, or pick */
+.gymChoices {
+  display: grid;
+  gap: 12px;
+}
+.gymChoice {
+  gap: 14px;
+  min-height: 92px;
+  padding: 16px 18px;
+  text-align: left;
+  transition:
+    box-shadow var(--dur-base),
+    background-color var(--dur-base),
+    transform var(--dur-fast) var(--ease-out);
+}
+.gymChoice > svg:first-child {
+  width: 28px;
+  height: 28px;
+  color: var(--violet);
+}
+.gymChoice > svg:last-child {
+  color: var(--muted);
+}
+.gymChoice .name {
   font-size: 1.0625rem;
+}
+.gymChoice[aria-pressed='true'] {
+  background: var(--violet-soft);
+  box-shadow: inset 0 0 0 2px var(--violet);
+}
+.gymChoice > i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--violet);
+  color: var(--on-violet);
 }
 main.setup section {
   margin-bottom: 26px;
@@ -62,7 +118,7 @@ main.setup section {
   color: var(--muted);
 }
 .showMachine:active {
-  background: #ffffff0d;
+  background: var(--tint);
 }
 .showMachine[aria-expanded='true'] {
   color: var(--violet);

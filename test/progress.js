@@ -262,6 +262,15 @@ const check = (ok, name, info = '') => {
       again: T.setLoggedAt(gap, key, 2, 1),
       removedAt: gap.removed[key][2],
     };
+    // taken back in a finished workout, with its undo: an optional set leaves the "every set" count and returns to it
+    const optional = T.slotsOf(gap).find((x) => x.sl.optional).i,
+      optionalKey = T.logKey('UA', optional);
+    gap.log[optionalKey] = [set(20)];
+    gap.planned = 2;
+    const undo = T.removeSet('gap', optional, 0);
+    out.finished = [gap.planned, T.totalLogged(gap), T.isLastSet(gap)];
+    undo();
+    out.finished.push(gap.planned, T.totalLogged(gap));
     delete st.sess.gap;
     return out;
   });
@@ -274,6 +283,11 @@ const check = (ok, name, info = '') => {
     JSON.stringify(r.counted) === '[1,"1 set","2 sets"]' && r.removedAt === 5 && r.again === 6,
     'a removed set counts nowhere; logged again, it is newer than its removal',
     JSON.stringify(r),
+  );
+  check(
+    JSON.stringify(r.finished) === '[1,1,true,2,2]',
+    'a set removed from a finished workout, and its Undo, keep the "every set" count right',
+    JSON.stringify(r.finished),
   );
   // A started block keeps its shape (cfg.blockShapes): a save from before shapes were kept loads with the same blocks,
   // and a saved shape that differs from today's rules (as after a rule change) keeps the block as it started.

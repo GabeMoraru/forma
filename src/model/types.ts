@@ -211,6 +211,8 @@ export interface Config {
   recapSeen?: DateKey;
   /** the last finished block (its id) whose card was closed on Today */
   blockRecapSeen?: string;
+  /** the friends whose week on target, like yours, was celebrated already, in the week of that Monday */
+  finishedTogether?: {monday: DateKey; friends: string[]};
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;

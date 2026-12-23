@@ -19,10 +19,9 @@
   import Schedule from './ui/screens/Schedule.svelte';
   import Session from './ui/screens/Session.svelte';
   import Setup from './ui/screens/Setup.svelte';
-  import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {offerHomeScreen, openFriends, openGuide} from './ui/sheets/index.ts';
+  import {openFriends, openGuide} from './ui/sheets/index.ts';
 
   keepWeeksSettled();
   watchFriends(() => openFriends());
@@ -33,17 +32,9 @@
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
-  const screen = $derived(authState.signedOut ? 'signin' : !store.cfg.gyms ? 'welcome' : ui.view);
-  const headerHidden = $derived(screen === 'sess' || screen === 'signin' || screen === 'welcome');
+  const screen = $derived(authState.signedOut || !store.cfg.gyms ? 'welcome' : ui.view);
+  const headerHidden = $derived(screen === 'sess' || screen === 'welcome');
   const tabsHidden = $derived(!!store.cfg.onboarding);
-
-  // a new user in Safari sees how to add Forma to the Home Screen before anything else: that app keeps its own data
-  let homeScreenOffered = false;
-  $effect(() => {
-    if (homeScreenOffered || (screen !== 'signin' && screen !== 'welcome')) return;
-    homeScreenOffered = true;
-    untrack(offerHomeScreen);
-  });
 
   // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw;
   // a screen that opens under a sheet (finishing a workout) holds them until the sheet closes
@@ -76,9 +67,7 @@
       420,
     );
   });
-  const screenClass = $derived(
-    screen === 'signin' ? 'welcome signin' : screen === 'welcome' ? 'welcome' : screen === 'sess' ? 'session' : screen,
-  );
+  const screenClass = $derived(screen === 'sess' ? 'session' : screen);
 
   // a new screen slides in from the side of its tab; deeper screens (gym setup, a workout) push in from the right
   const DEPTH: View[] = ['today', 'week', 'hist', 'setup', 'sess'];
@@ -149,9 +138,7 @@
   </p>
 {/if}
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>
-  {#if screen === 'signin'}
-    <SignIn />
-  {:else if screen === 'welcome'}
+  {#if screen === 'welcome'}
     <Welcome />
   {:else if screen === 'sess'}
     <Session />

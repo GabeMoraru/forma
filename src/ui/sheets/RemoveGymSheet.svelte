@@ -13,4 +13,4 @@
 </script>
 
 <p class="note">Its logged sets stay in your history.</p>
-<button class="primary" id="rmYes" onclick={remove}>Remove gym</button>
+<button class="primary danger" id="rmYes" onclick={remove}>Remove gym</button>

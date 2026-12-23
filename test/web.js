@@ -47,7 +47,7 @@ const check = (ok, name, info) => {
   try {
     await open(p, {settleMs: 500});
     let s = await screen();
-    check(s.main === 'welcome' && s.msg === '' && !s.header, 'signed out: the sign-in screen, no header or tabs', s);
+    check(s.main === 'welcome' && !s.msg && !s.header, 'signed out: the sign-in screen, no header or tabs', s);
     check(
       (await p.locator('input,#authForm').count()) === 0,
       'Google is the only way in: no email or password fields',
@@ -55,15 +55,13 @@ const check = (ok, name, info) => {
     );
     await signIn('');
     s = await screen();
-    check(s.main === 'welcome' && s.msg === '', 'closing the Google popup stays on sign-in, quietly', s);
+    check(s.main === 'welcome' && !s.msg, 'closing the Google popup stays on sign-in, quietly', s);
     await signIn('a@x.co', 'auth/network-request-failed');
     s = await screen();
     check(s.msg === 'No connection. Try again.', 'a failed sign-in says why', s);
     await signIn('a@x.co');
     s = await screen();
-    check(s.main === 'welcome' && s.msg === undefined, 'a new account gets the setup screen', s);
-    await p.click('#go');
-    await p.waitForTimeout(200);
+    check(s.main === 'setup' && !(await docOf('u1')), 'a new account goes straight to setup, nothing saved yet', s);
     await p.click('[data-gid]');
     await p.fill('#gName', 'Garage');
     await p.click('#gymForm .primary');
@@ -89,7 +87,7 @@ const check = (ok, name, info) => {
     await p.waitForTimeout(700);
     s = await screen();
     check(
-      s.main === 'welcome' && s.msg === '' && !(await p.evaluate(() => localStorage.getItem('wp1'))),
+      s.main === 'welcome' && !s.msg && !(await p.evaluate(() => localStorage.getItem('wp1'))),
       'signing out returns to sign-in and clears the device copy',
       s,
     );
@@ -98,11 +96,11 @@ const check = (ok, name, info) => {
     await signIn('b@x.co', 'auth/operation-not-supported-in-environment');
     s = await screen();
     check(
-      (await p.evaluate(() => window.redirected)) && s.main === 'welcome' && !s.gyms.length,
+      (await p.evaluate(() => window.redirected)) && s.main === 'setup' && s.gyms.join() === 'My gym',
       "a refused popup falls back to redirect; another account does not see the first one's setup",
       s,
     );
-    await p.click('#go');
+    await p.click('#setupDone');
     await p.waitForTimeout(400);
     await p.evaluate(() => T.goTo('setup'));
     await p.click('#signOut');

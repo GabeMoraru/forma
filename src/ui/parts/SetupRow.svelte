@@ -4,20 +4,24 @@
   import Icon from '../Icon.svelte';
   import {SETUP_LABELS} from '../sheets/setupLabels.ts';
 
-  // nothing saved: one line with the weight increments; saved: a tile per value (and the step), sharing the card's width
+  // nothing saved: one line saying what it is for; saved: the note as plain text, then a tile per setting (and the
+  // weight step), sharing the card's width
   let {station, onclick}: {station: string; onclick: () => void} = $props();
-  const saved = $derived(Object.entries(store.cfg.setup[station] || {}).filter(([, v]) => v));
-  const step = $derived(stepOf(station) + '\u00a0lb');
+  const setup = $derived(store.cfg.setup[station] ?? {});
+  const settings = $derived(Object.entries(setup).filter(([field, value]) => value && field !== 'Other'));
 </script>
 
-<button class={['row setupRow', saved.length && 'filled']} id="exSetup" {onclick}>
+<button class={['row setupRow', (settings.length || setup.Other) && 'filled']} id="exSetup" {onclick}>
   <Icon name="gear" />
   <span class="name">
-    Machine setup{#if saved.length}<span class="setupVals">
-        {#each [...saved.map( ([a, b]) => [SETUP_LABELS[a] || a, b] ), ['Weight increments', step]] as [label, value] (label)}<span>
+    Setup and notes{#if setup.Other}<small class="setupNote">{setup.Other}</small>
+    {:else if !settings.length}<small>Seat, pads, anything to remember</small>{/if}{#if settings.length}<span
+        class="setupVals"
+      >
+        {#each [...settings.map( ([field, value]) => [SETUP_LABELS[field] || field, value] ), ['Weight increments', stepOf(station) + '\u00a0lb']] as [label, value] (label)}<span>
             <small>{label}</small><b>{value}</b>
           </span>{/each}
-      </span>{:else}<small>No seat or pad settings · {step} steps</small>{/if}
+      </span>{/if}
   </span>
   <Icon name="right" size={17} />
 </button>

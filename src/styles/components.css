@@ -71,6 +71,11 @@
   color: var(--on-violet);
   margin: 18px 0 4px;
 }
+/* deletes something: never the look of the main action */
+.primary.danger {
+  background: var(--danger);
+  color: #3a0d06;
+}
 .surface {
   background: var(--surface);
   border-radius: 18px;
@@ -95,13 +100,13 @@
   background: var(--line);
 }
 .row:first-child {
-  border-radius: 23px 23px 0 0;
+  border-radius: 18px 18px 0 0;
 }
 .row:last-child {
-  border-radius: 0 0 23px 23px;
+  border-radius: 0 0 18px 18px;
 }
 .row:only-child {
-  border-radius: 23px;
+  border-radius: 18px;
 }
 @media (prefers-reduced-motion: no-preference) {
   /* a row added or removed beside it makes it first, last or alone: its corners round over */
@@ -110,7 +115,7 @@
   }
 }
 .row svg:last-child {
-  color: #9694aa;
+  color: var(--muted);
 }
 .row .load svg,
 .setTabs svg {
@@ -170,7 +175,7 @@
   color: var(--muted);
   padding: 3px 8px;
   border-radius: 8px;
-  background: #ffffff0a;
+  background: var(--tint);
 }
 @media (max-width: 370px) {
   .load.unset {
@@ -178,17 +183,17 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* the target muscle breathes a soft violet glow twice, then rests (a filter repaints every frame; none with reduced motion) */
+  /* the target muscle breathes a soft glow twice, then rests (a filter repaints every frame; none with reduced motion) */
   .muscle .hot {
     animation: muscleGlow 2.8s ease-in-out 4 alternate;
   }
 }
 @keyframes muscleGlow {
   from {
-    filter: drop-shadow(0 0 0 #b38cff00) brightness(1);
+    filter: drop-shadow(0 0 0 #ff674900) brightness(1);
   }
   to {
-    filter: drop-shadow(0 0 2.2px #c4a8ffcc) brightness(1.12);
+    filter: drop-shadow(0 0 2.2px #ff6749cc) brightness(1.12);
   }
 }
 .muscle,
@@ -203,13 +208,9 @@
 .tag {
   font-size: 0.75rem;
   padding: 5px 10px;
-  background: #312946;
-  color: #c9b7ff;
-  border-radius: 9px;
-}
-.tag.L {
-  color: #99d8f5;
-  background: #213240;
+  background: var(--raised);
+  color: var(--muted);
+  border-radius: 8px;
 }
 .choices [aria-pressed='true'],
 .pair [aria-pressed='true'] {
@@ -273,7 +274,7 @@
 .trend {
   padding: 14px;
   background: var(--bg);
-  border-radius: 17px;
+  border-radius: 16px;
   margin: 0 0 12px;
 }
 .trend svg {
@@ -298,7 +299,7 @@
 }
 dialog .trend polyline,
 .enter .spark polyline {
-  animation: trace 0.62s var(--curve);
+  animation: trace 0.62s var(--ease-out);
 }
 @keyframes trace {
   from {
@@ -357,6 +358,9 @@ li.note {
   border-top: 1px solid var(--line);
   font-size: 0.9375rem;
 }
+.noteField {
+  grid-column: 1 / -1;
+}
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -398,6 +402,8 @@ h2.fieldLabel {
 }
 .rollingDigit {
   display: inline-block;
+  /* a space keeps its width in a box of its own */
+  white-space: pre;
   position: relative;
 }
 .rollingDigit::after {
@@ -415,14 +421,14 @@ h2.fieldLabel {
 button.row:active,
 #tabs button:active,
 .round:active {
-  background-color: #ffffff0d;
+  background-color: var(--tint);
 }
 button.text:active {
   color: white;
 }
 @media (prefers-reduced-motion: no-preference) {
   .row:active > svg:last-child,
-  #go:active svg {
+  .obNext .primary:active svg {
     transform: translateX(3px);
   }
 }
@@ -458,11 +464,11 @@ button.text:active {
 }
 @media (max-width: 440px) {
   .name {
-    font-size: 0.90625rem;
+    font-size: var(--t-compact);
   }
   .name small,
   .ssBody > small {
-    font-size: 0.78125rem;
+    font-size: var(--t-label);
   }
   .row {
     gap: 9px;
@@ -512,7 +518,7 @@ button.text:active {
 }
 .cues {
   margin: 0 0 16px;
-  color: #d3d2e0;
+  color: var(--text);
   font-size: 0.9375rem;
   line-height: 1.45;
 }
@@ -566,7 +572,7 @@ button.text:active {
   margin: 6px 0 10px;
 }
 form .checks label:active {
-  background: #ffffff0d;
+  background: var(--tint);
 }
 form .checks label {
   border-radius: 10px;
@@ -580,8 +586,8 @@ form .checks label {
 }
 @media (prefers-reduced-motion: no-preference) {
   .row > svg:last-child,
-  #go svg {
-    transition: transform 0.24s var(--curve);
+  .obNext .primary svg {
+    transition: transform 0.24s var(--ease-out);
   }
 }
 @media (max-width: 440px) {
@@ -621,7 +627,6 @@ form .checks label {
 .welcomeMark,
 .heading h2,
 .sheetHead h2,
-#sampleName,
 .sbar #dayName,
 .datebox b {
   font-family: Unbounded, sans-serif;
@@ -674,7 +679,7 @@ form .checks label {
     stroke-dasharray: 1;
   }
   .enter .contours path {
-    animation: drawCurve 1.05s var(--curve) backwards;
+    animation: drawCurve 1.05s var(--ease-out) backwards;
     animation-delay: calc(var(--i) * 18ms);
   }
   @keyframes drawCurve {
@@ -697,7 +702,7 @@ form .checks label {
     scale: 1.045;
   }
   .repPreview {
-    transition: scale 0.25s var(--curve);
+    transition: scale 0.25s var(--ease-out);
   }
   .primary:active,
   .start:active {
@@ -714,31 +719,19 @@ form .checks label {
   color: var(--muted);
   text-wrap: pretty;
 }
-.histBox summary {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 0;
-  color: var(--violet);
-  font-size: 0.875rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
+#histAll svg {
+  transition: transform var(--dur-base) var(--ease-out);
 }
-.histBox summary::-webkit-details-marker {
-  display: none;
-}
-.histBox summary svg {
-  transition: transform 0.22s var(--curve);
-}
-.histBox details[open] summary svg {
+#histAll[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
-.histBox details[open] table {
-  animation: enter 0.3s var(--curve);
+/* the folded workouts are a table of their own: the same columns */
+.histBox table {
+  table-layout: fixed;
 }
-.histBox details table {
-  margin-bottom: 12px;
+.setupNote {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .setupVals {
   display: flex;

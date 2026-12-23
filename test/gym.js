@@ -181,7 +181,7 @@ const check = (ok, name, info = '') => {
   const shown = await q.evaluate((ex) => T.shortName(ex), first);
   const firstShown = (await rowText()).some((t) => t.includes(shown));
   const needs = await q.evaluate((ex) => T.EX[ex].q.flat(), first);
-  await q.click('#date');
+  await q.click('#tabs [data-view=week]');
   await q.click('#gd');
   await q.click('[data-gid=home]');
   for (const id of needs) await q.uncheck(`#gymForm [name=eq][value=${id}]`);

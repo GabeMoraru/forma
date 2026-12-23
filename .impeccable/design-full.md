@@ -37,7 +37,7 @@ typography:
     lineHeight: 1.14
     letterSpacing: '-0.04em'
   title:
-    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontFamily: 'Unbounded, sans-serif'
     fontSize: '1.1875rem'
     fontWeight: 530
     lineHeight: 1.3
@@ -187,7 +187,7 @@ Near-black violet-tinted neutrals, one violet light, and mint as the sign of wor
 
 - **Display** (650, 28px on a phone): screen titles and the workout's name.
 - **Numeral** (600, 26 to 32px): weight, reps, rest countdown, finish stats.
-- **Headline** (800, 23px): the exercise in a workout. **Title** (530, 19px): sheet titles.
+- **Headline** (800, 23px): the exercise in a workout. **Title** (Unbounded 530, 17px a section, 19px a sheet): their headings.
 - **Body** (16px), **Body Compact** (15px): rows and choices. **Note** (14px, muted): explanations.
 - **Label** (650, 13px, muted): field labels and tabs. **Micro** (12px): row details and tags.
 
@@ -215,9 +215,15 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Primary button.** The light itself: a violet gradient (`linear-gradient(110deg, #dfd6ff, #bca5ff 85%)`), dark 800-weight label, 56px tall, 14px corners, full width. Pressed scales to 0.955; disabled is 0.4 opacity (Log set 0.75, since its label says when it unlocks); focus is a 3px ring.
 
+A button that deletes is solid danger with dark ink, never the gradient.
+
+**Welcome (signature).** The one screen before a plan exists. The 3D athlete works through three exercises on a violet stage that runs to the screen's top edge and falls off into night; headline, one line of pitch and the main button sit in the dark below. It never scrolls.
+
+**First-run choice.** Two tall cards, one picked: violet tint, 2px violet ring and a check that pops in. The next button docks at the foot, its consequence said over it ("First workout: Upper A, today").
+
 **Text button.** Violet label, no box, 44px target.
 
-**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
+**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. Once the workout is done it keeps the name, wears a mint check and offers Review workout; the check throws a spark into the week's pip. It morphs into the logger when the workout opens.
 
 **Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. It stands on the sheet itself, no frame; the picked muscle's sets sit beside it and a strip of muscle buttons runs below. On the finish sheet and both recaps the muscles catch one after another as the figure turns (2 s), with up to four numbers counting up either side of it (`RewardStage`).
 
@@ -225,11 +231,13 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Finish and recaps.** The stage, then rows on the sheet: bests (the old number stands, the new one rolls over it in mint), the XP well (raised track, chips), what is next. Weekly recap: the same stage, the week's marks filling, the streak ticking up. Block recap: up to four screens of one height, progress segments on top, Next under the thumb, and a 1080x1920 picture to share, weights only when switched on.
 
-**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring.
+**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
 
-**Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; past failure is danger.
+**Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
 
 **Rest bar.** A deep well with a mint ring that drains, a large countdown and Skip; when rest ends it glows mint.
+
+**Best yet.** A set that beats every earlier day at its machine: a spark twice the usual size flies to the set's pill (420 ms), one mint ring leaves it, and a mint line with a star rolls the old numbers to the new under the countdown, in room the bar already has. Over in under a second, and the set's tab keeps the star. Quiet on purpose: it happens several times a week.
 
 **Set track.** One 5px pill per exercise: raised, violet with a glow when open, mint when done.
 
@@ -239,6 +247,10 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Select.** Raised, 12px corners, a small muted chevron of our own.
 
+**Workout sheet.** Each logged set is a raised chip; the one being corrected wears a 2px violet ring and the logger's own steppers and RIR choices open under it.
+
+**Friends.** The week's board gives each person their pips and "3 of 4" (mint "On target") by their own target; a place number only once they have started, ties share it, and nobody is marked last, late or missing. Weeks together wear the streak's flame. A cheer is violet, never danger: the heart fills from the bottom, beats twice and lets four small hearts drift up. When you and a friend both finish the week, the two avatars slide together, touch, and the flame catches (1.7 s, once). With no friends yet, your avatar stands beside a dashed open place over the invitation. News from friends is a violet dot.
+
 **Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
 
 **Sheet.** Surface panel rising from the bottom on `--ease-sheet`, dragged down to close.
@@ -247,7 +259,7 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 ### Do:
 
-- **Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.
+- **Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-move` 0.42s (screens, sheets, entrances), `--dur-slow` 0.7s.
 - **Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.
 - **Do** honor reduced motion: no movement, opacity fades of 150ms or less.
 - **Do** read colors from the variables in `src/styles/base.css`.

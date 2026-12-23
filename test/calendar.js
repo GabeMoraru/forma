@@ -9,7 +9,8 @@ try {
   const page = await browser.newPage({viewport: {width: 390, height: 844}});
   await page.clock.setFixedTime(new Date('2026-12-18T12:00:00'));
   await open(page);
-  for (const selector of ['#go', '[data-gid]', '#gymForm .primary', '#setupDone']) await page.click(selector);
+  for (const selector of ['#go', '[data-gid]', '#gymForm .primary', '#setupDone', '#viewPlan', '[data-view=week]'])
+    await page.click(selector);
   // Wednesday is No lift for a new user
   const wednesdays = ['2026-12-23', '2026-12-30'];
   const workoutsOn = () =>

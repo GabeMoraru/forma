@@ -9,16 +9,17 @@
   import DemoPlayer from '../demo/DemoPlayer.svelte';
   import Icon from '../Icon.svelte';
   import {pill, rise} from '../motion.ts';
-  import HistTable from '../parts/HistTable.svelte';
+  import HistBox from '../parts/HistBox.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
-  import Trend from '../parts/Trend.svelte';
   import {openExerciseSheet} from './exercise.ts';
   import {openMachineSetup} from './index.ts';
 
+  // trained before: strength and history first, then form; new: form first
   let {ex, gym}: {ex: string; gym?: string} = $props();
   const gs = $derived(exerciseGyms(ex));
   const cur = $derived(gs.find((x) => x.g === gym) || gs[0]);
   const station = $derived(cur?.k || stationKey(ex, gym || gyms()[0].id));
+  const trained = $derived(gs.some((x) => x.h.length));
   // Back runs after this sheet is gone (its props are then undefined): read everything now
   function setup() {
     const [shownEx, shownGym] = [ex, cur?.g];
@@ -26,25 +27,31 @@
   }
 </script>
 
-<p class="note">{HOW[ex]?.w || EX[ex].m}</p>
-{#key ex}<DemoPlayer key={ex} />{/key}
-<Cues {ex} />
-{#if gs.length > 1}
-  <div class="pair exGym" use:pill>
-    {#each gs as x (x.g)}
-      <button data-xg={x.g} aria-pressed={x === cur} onclick={() => openExerciseSheet(ex, x.g, 'swap')}>
-        <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(dateOfVisitGym(x.g)) : ''}
-      </button>
-    {/each}
-  </div>
-{:else}
-  <p class="note">{gymName(cur?.g)}</p>
-{/if}
-<!-- another gym's chip: its setup and history rise in -->
-{#key station}
-  <div in:rise>
-    <SetupRow {station} onclick={setup} />
-    <Trend history={exHistory(station)} />
-    <HistTable history={exHistory(station).slice().reverse()} />
-  </div>
-{/key}
+{#if trained}{@render atGym()}{@render form()}{:else}{@render form()}{@render atGym()}{/if}
+
+{#snippet form()}
+  <p class="note">{HOW[ex]?.w || EX[ex].m}</p>
+  {#key ex}<DemoPlayer key={ex} />{/key}
+  <Cues {ex} />
+{/snippet}
+
+{#snippet atGym()}
+  {#if gs.length > 1}
+    <div class="pair exGym" use:pill>
+      {#each gs as x (x.g)}
+        <button data-xg={x.g} aria-pressed={x === cur} onclick={() => openExerciseSheet(ex, x.g, 'swap')}>
+          <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(dateOfVisitGym(x.g)) : ''}
+        </button>
+      {/each}
+    </div>
+  {:else}
+    <p class="note">{gymName(cur?.g)}</p>
+  {/if}
+  <!-- another gym's chip: its history and setup rise in -->
+  {#key station}
+    <div in:rise>
+      <HistBox history={exHistory(station).slice().reverse()} />
+      <SetupRow {station} onclick={setup} />
+    </div>
+  {/key}
+{/snippet}

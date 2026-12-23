@@ -529,9 +529,22 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#done');
     await fresh.waitForTimeout(400);
 
-    // one workout a day: Today says so, and starting another anyway is refused
-    assert(await fresh.locator('#start').isDisabled(), 'no second workout today');
-    assert.match(await fresh.locator('#start').innerText(), /Done for today/);
+    // one workout a day: Today shows the finished one, and starting another anyway is refused
+    assert.equal(await fresh.locator('#start').count(), 0, 'no second workout today');
+    assert.match(await fresh.locator('.hero').innerText(), /Upper A\s+Done today\s+1 set/);
+    // it can be put right: a set corrected keeps its skipped rest; the only set can't be removed
+    const onlySet = () => fresh.evaluate(() => Object.values(Object.values(T.store.sess)[0].log)[0][0]);
+    await tap('#reviewWorkout');
+    await tap('.loggedSets [data-set]');
+    await tap('[aria-label="Increase Reps"]');
+    await tap('#saveSet');
+    const corrected = await onlySet();
+    assert.deepEqual([corrected.reps, corrected.restSkipped], [6, 1], 'the set is corrected');
+    await tap('.loggedSets [data-set]');
+    await tap('#removeFinishedSet');
+    assert.match(await fresh.locator('#setProblem').innerText(), /needs one set/);
+    assert(await onlySet(), 'the last set stays');
+    await tap('#shClose');
     const sessionsBefore = await fresh.evaluate(() => Object.keys(T.store.sess).length);
     assert.match(await fresh.evaluate(() => T.startSess(T.plan(1)[0])), /One workout a day/, 'and says why');
     assert.equal(await fresh.evaluate(() => Object.keys(T.store.sess).length), sessionsBefore, 'nothing started');

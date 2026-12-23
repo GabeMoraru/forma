@@ -22,6 +22,7 @@ import {isSession} from '../model/sessions.ts';
 import type {Config} from '../model/types.ts';
 import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
 import {SYNC_FAILED_MESSAGE, WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
+import {beginSetup} from './navigation.ts';
 import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
@@ -30,7 +31,12 @@ export let accountDocs: AccountDocs | null = null;
 
 const ready = () => {
   ui.booting = false;
-  if (store.cfg.gyms) restoreResume();
+  // signed in, and the account's data holds no plan: straight to setup (without an account, Welcome's button starts it)
+  if (!store.cfg.gyms) {
+    if (onWeb()) beginSetup();
+  } else if (!store.cfg.onboarding) restoreResume();
+  // closed halfway through setup
+  else if (ui.view === 'today') ui.view = 'setup';
 };
 /** the device copy belongs to the account signing in and holds a setup: shown before the account's data comes */
 let known = false;

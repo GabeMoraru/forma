@@ -2,36 +2,52 @@
   import {flushSync, tick} from 'svelte';
   import {fade} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, logSet, setDraftKey, startRest} from '../../app/session.ts';
+  import {
+    endRest,
+    isSwapped,
+    logSet,
+    removeSet,
+    setDraftKey,
+    startRest,
+    swapExercise,
+    undoSwap,
+  } from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
-  import {countWord, fmtL, plural} from '../../lib/format.ts';
-  import {animate, arrive, EASE, glide, reducedMotion} from '../../lib/motion.ts';
+  import {countWord, fmtL, loadAndReps, plural} from '../../lib/format.ts';
+  import {animate, arrive, EASE, glide, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
+  import {personalBest} from '../../model/bests.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
-  import {HOW} from '../../model/how.ts';
   import {logKey, stationKey} from '../../model/keys.ts';
   import {workoutName} from '../../model/plan.svelte.ts';
-  import {exHistory, prescribe, stepOf} from '../../model/progression.svelte.ts';
-  import {countLoggedSets, countSets, pagesOf, setSeq, warmupSets} from '../../model/select.svelte.ts';
+  import {
+    exHistory,
+    prePickedRir,
+    prescribe,
+    stepOf,
+    strengthTrendPercent,
+    warmupPlan,
+  } from '../../model/progression.svelte.ts';
+  import {countLoggedSets, countSets, exAt, pagesOf, setSeq, warmupSets} from '../../model/select.svelte.ts';
   import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
   import {loggedSets, store, totalLogged} from '../../model/store.svelte.ts';
-  import type {Session, SlotView} from '../../model/types.ts';
+  import type {Prescription, Session, SlotView} from '../../model/types.ts';
   import {DEMO} from '../demo/form.ts';
   import Muscle from '../demo/Muscle.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import ShortName from '../ShortName.svelte';
-  import {nameParts} from '../names.ts';
-  import {flySpark, grow, holdToRepeat, pill, popIn, pulse, rise, shake} from '../motion.ts';
-  import HistBox from '../parts/HistBox.svelte';
+  import {flySpark, grow, holdToRepeat, pill, popIn, pulse, ringOut, rise, shake} from '../motion.ts';
+  import LastTime from '../parts/LastTime.svelte';
   import RestBar from '../parts/RestBar.svelte';
   import RestRing from '../parts/RestRing.svelte';
   import RollingDigits from '../parts/RollingDigits.svelte';
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
-  import {demoSheet, finishWorkout, openMachineSetup} from '../sheets/index.ts';
+  import {demoSheet, finishWorkout, openMachineSetup, openSwapSheet} from '../sheets/index.ts';
+  import {openExerciseSheet} from '../sheets/exercise.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
   import JumpSheet from '../sheets/JumpSheet.svelte';
 
@@ -41,13 +57,22 @@
     // no exercises left at this gym: Today says so, with Change gym
     if (!s || s.done || !pages.length) goTo('today');
   });
-  // why the last Log set (or Finish) tap didn't go through, above Log set, for the set it was about (by its draft key)
-  let entryProblem = $state<{set: string; text: string} | null>(null);
+  // why the last Log set (or Finish) tap didn't go through, for the set it was about (by its draft key): above Log set,
+  // or with no RIR picked, the question by the RIR choices
+  let entryProblem = $state<{set: string; text: string; asks_rir?: boolean} | null>(null);
+  let swapProblem = $state('');
+  // the set just taken back (by its draft key), with its undo
+  let removedSet = $state.raw<{set: string; undo: () => void} | null>(null);
   // a screen is one exercise or a superset pair; its sets run A1, B1, A2, B2…
   const pageIndex = $derived(Math.max(0, Math.min(ui.session.page, pages.length - 1)));
   const pg = $derived(pages[pageIndex] as SlotView[] | undefined);
 
-  const warmupLabel = (n: number) => (n ? plural(n, 'warm-up') : '');
+  // before a slot's first set: the warm-up weights, or how many when there is no weight to take a share of
+  const warmupLabel = (s: Session, slotIndex: number) => {
+    const count = loggedSets(s, slotIndex) ? 0 : warmupSets(s, slotIndex),
+      steps = count ? warmupPlan(s, slotIndex) : [];
+    return steps.length ? 'Warm-up ' + steps.map(loadAndReps).join(', ') : count ? plural(count, 'warm-up') : '';
+  };
   // the set the logger shows: the one picked (ui.session.set), else the screen's first set not logged yet
   const order = $derived(pg ? setSeq(pg) : []);
   const isLogged = ({e, k}: SetPosition) => !!s && !!pg && isSetLogged(s, pg[e].i, k);
@@ -59,6 +84,9 @@
   const tabName = ({e, k}: SetPosition) =>
     pg && pg.length > 1 ? pairSetName('AB'[e], pg[e].sl, k) : setName((pg as SlotView[])[e].sl, k);
 
+  // the first round of a superset is in: how it runs needs no more saying
+  const firstRoundLogged = $derived(!!pg && order.filter(({e, k}) => k < (pg[e].sl.sides ? 2 : 1)).every(isLogged));
+
   // the rest digits update four times a second while it runs; the ring drains as one CSS animation (RestRing.svelte)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
   let now = $state(Date.now());
@@ -68,7 +96,7 @@
     const timer = setInterval(() => (now = Date.now()), 250);
     return () => clearInterval(timer);
   });
-  // a running rest gates the next set: its numbers show (to set up the machine) but it logs only once rest ends
+  // a running rest gates the next set: its weight and reps can be set, but its RIR and Log set wait for the rest's end
   const resting = $derived(!!rest?.ends_at && !rest.finished);
   // the screen stays on while a rest runs, so the countdown is there at a glance (iOS drops the lock when hidden)
   $effect(() => {
@@ -128,9 +156,18 @@
   // swipe between screens: the card follows the finger, rubber-bands at the ends
   let swipe: {x: number; y: number; time: number; axis: 'x' | 'y' | null; dx: number} | null = null;
 
+  // a change on the open screen, drawn at once. The workout stays scrolled where it was: laid out half changed, the page
+  // can be too short for that for a moment
+  function changeInPlace(change: () => void) {
+    const main = document.querySelector('main'),
+      scrolledTo = main?.scrollTop ?? 0;
+    flushSync(change);
+    main?.scrollTo({top: scrolledTo, behavior: 'instant'});
+  }
+  const BELOW_HEADER = '#exercise .logger,#log,#exercise .exRef,#exercise .nextBar';
   // to screen n (and its set j): the card turns toward it; on the same screen, the set's fields rise in, and the
   // header with them when the set belongs to the superset's other exercise
-  function move(n: number, j?: number, fromExercise = order[position]?.e) {
+  function move(n: number, j?: number, fromExercise = order[position]?.e, alsoChange?: () => void) {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
       swap = !dir && j != null && order[j]?.e !== fromExercise;
@@ -139,15 +176,22 @@
     const show = () => {
       ui.session.page = n;
       ui.session.set = j;
+      alsoChange?.();
     };
-    // the other half's header can be taller or shorter: what sits below it slides to its new place
-    if (swap) glide(document.querySelectorAll('#exercise .logger, #exercise .nextBar'), () => flushSync(show));
-    else show();
+    // on the same screen the header can get taller or shorter (the superset's other half, a warm-up line done with) and
+    // a rest bar opens (`alsoChange`): what that moves slides to its new place
+    if (dir) show();
+    else
+      glide(
+        document.querySelectorAll(swap ? BELOW_HEADER : BELOW_HEADER + ',#exHead h1,#exHead .meta,#exHead .exThumb'),
+        () => changeInPlace(show),
+      );
     // on a phone the workout scrolls inside main, not the window
     if (dir) document.querySelector('main')?.scrollTo(0, 0);
     const arrival = [
       {
-        opacity: 0.25,
+        // the next set of the same exercise is much the same screen: it only stirs
+        opacity: dir || swap ? 0.25 : 0.6,
         transform: dir ? `translateX(${Math.sign(dir) * 38}px) rotateY(${-7 * Math.sign(dir)}deg)` : 'translateY(8px)',
       },
       {opacity: 1, transform: 'none'},
@@ -195,12 +239,11 @@
     // the shown set changes once it is logged: take what is needed first
     const {e: ei, k} = order[position],
       {i} = pg[ei],
-      at = {pos: position, ei, page: pageIndex, id: setDraftKey(i, k)},
-      done = s.log[logKey(s.tpl, i)]?.[k];
+      at = {pos: position, ei, page: pageIndex, id: setDraftKey(i, k)};
     const entry = readSetEntry(
       field('L').value,
       field('R').value,
-      (ui.draft[at.id + 'I'] as number | undefined) ?? done?.rir,
+      pickedRir(s, i, k, {load: field('L').value, reps: field('R').value}),
     );
     if ('invalidField' in entry) {
       if (entry.invalidField === 'load') {
@@ -210,8 +253,8 @@
         field('R').focus();
         entryProblem = {set: at.id, text: 'Enter whole reps'};
       } else {
-        shake(document.getElementById('rir'));
-        entryProblem = {set: at.id, text: 'Choose reps in reserve'};
+        for (const part of document.querySelectorAll('#rir, .rirCaption')) shake(part);
+        entryProblem = {set: at.id, text: ASKS_RIR, asks_rir: true};
       }
       return;
     }
@@ -219,10 +262,17 @@
     // where the tap was, before the screen moves on: a new set's spark flies from here
     const tappedAt = document.getElementById('log')!.getBoundingClientRect();
     const outcome = logSet(s.id, {slotIndex: i, setIndex: k, ...entry});
-    if (outcome.next) move(outcome.next.page, outcome.next.position, at.ei);
+    const best = outcome.updated ? null : personalBest(s, i, k);
+    const {next, rest: nextRest} = outcome;
+    if (nextRest && next && next.page !== pageIndex) {
+      // the rest starts after the move, which ends the rest of the screen it leaves
+      move(next.page, next.position, at.ei);
+      glide(document.querySelectorAll('#log,#exercise .exRef,#exercise .nextBar'), () =>
+        flushSync(() => startRest(nextRest)),
+      );
+    } else if (nextRest) move(pageIndex, next?.position ?? at.pos, at.ei, () => startRest(nextRest));
     // what was logged shows where it went: the set's check draws, a spark flies to its pill, the rest bar opens
     // under Log set ("All sets logged" after the last one); an update pops the numbers just saved
-    if (outcome.rest) startRest(outcome.rest);
     tick().then(() => {
       // the set's check draws itself (again, for an update)
       const drawCheck = () =>
@@ -244,7 +294,7 @@
         // a new set flies up into its screen's pill in the track, which takes it in as it lands: a screen whose sets
         // are all in fills with mint from the left, any other pill swells
         const pill = document.querySelector(`.track i[data-page="${at.page}"]`),
-          landsIn = flySpark(tappedAt, pill);
+          landsIn = flySpark(tappedAt, pill, !!best);
         if (pill?.classList.contains('ok'))
           animate(pill.firstElementChild, [{transform: 'scaleX(0)'}, {transform: 'none'}], {
             duration: 420,
@@ -257,19 +307,110 @@
             delay: landsIn - 40,
             easing: EASE.spring,
           });
+        // a personal best: the pill sends out one ring as the spark lands, and the rest bar says it (RestBar.svelte)
+        if (best) ringOut(pill, landsIn);
         animate(document.getElementById('list'), [{transform: 'scale(1.15)'}, {transform: 'none'}]);
-        if (pageIndex === at.page) drawCheck();
+        if (pageIndex === at.page && !best) drawCheck();
       }
-      animate(document.getElementById('log'), [
-        {transform: 'scale(.95)'},
-        {transform: 'scale(1.015)'},
-        {transform: 'none'},
-      ]);
+      animate(
+        document.getElementById('log'),
+        [{transform: 'scale(.95)'}, {transform: 'scale(1.015)'}, {transform: 'none'}],
+        {duration: 340, composite: 'add'},
+      );
     });
+  }
+  function remove(slotIndex: number, setIndex: number) {
+    if (!s) return;
+    // the logger stays on this set, now with its target
+    const at = position;
+    removedSet = {set: setDraftKey(slotIndex, setIndex), undo: removeSet(s.id, slotIndex, setIndex)};
+    move(pageIndex, at);
+  }
+  function undoRemove() {
+    const at = position;
+    removedSet?.undo();
+    removedSet = null;
+    move(pageIndex, at);
   }
   function jump() {
     if (!s) return;
     openSheet(workoutName(s), JumpSheet, {session: s, pages, current: pageIndex, onjump: (n: number) => move(n)});
+  }
+  const ASKS_RIR = 'How many reps were left?';
+  /** a set's RIR: the one picked, the one logged, else its target while the weight and reps are still the target's */
+  const pickedRir = (
+    s: Session,
+    slotIndex: number,
+    setIndex: number,
+    entered: Record<'load' | 'reps', string | number>,
+  ) =>
+    (ui.draft[setDraftKey(slotIndex, setIndex) + 'I'] as number | undefined) ??
+    s.log[logKey(s.tpl, slotIndex)]?.[setIndex]?.rir ??
+    prePickedRir(s, slotIndex, setIndex, {
+      load: Number(String(entered.load).replace(',', '.')),
+      reps: Number(entered.reps),
+    });
+  // beside the RIR choices: what the pick means; before one, the target; with the target's weight or reps changed (or
+  // Log set tapped without a pick), the question
+  function rirCaption(s: Session, slotIndex: number, id: string, target: Prescription, rir?: number, gated = false) {
+    if (rir != null) return {text: rirLabel(rir) + ' · ' + rirMeaning(rir), look: rir === PAST_FAILURE && 'over'};
+    const trainedBefore = exHistory(stationKey(exAt(s, slotIndex), s.gym), s.id).length > 0,
+      asked = entryProblem?.set === id && entryProblem.asks_rir;
+    return !gated && (trainedBefore || asked)
+      ? {text: ASKS_RIR, look: 'asking'}
+      : {text: `Target ${rirLabel(target.rir)} ${countWord(target.rir, 'rep')} left`, look: 'goalCaption'};
+  }
+  const historySummary = (station: string, s: Session) => {
+    const history = exHistory(station, s.id),
+      percent = strengthTrendPercent(history);
+    return plural(history.length, 'workout') + (percent ? ` · ${percent > 0 ? '+' : '−'}${Math.abs(percent)}%` : '');
+  };
+
+  /** the sheet a swap was picked in is mostly out of the way: the turn is seen whole */
+  const SHEET_LEAVES_MS = 130;
+  let turning = false;
+  const refsArrive = (refs: Element) => (turning ? {duration: 0} : rise(refs));
+  /** The exercise's card turns over like a page and shows the new exercise on its other side. */
+  async function turnOver(direction: 1 | -1, change: () => string, delay = 0) {
+    const card = document.querySelector('#exercise .exBody'),
+      turned = (degrees: number) => ({transform: `perspective(1100px) rotateY(${degrees * direction}deg)`});
+    // short of edge-on (90): a sliver stays in sight while the other side is put on
+    const EDGE = 84;
+    const away = animate(card, [turned(0), turned(-EDGE)], {
+      duration: 190,
+      delay,
+      easing: EASE.in,
+      fill: 'forwards',
+    });
+    if (away) await away.finished.catch(() => {});
+    else if (delay) await new Promise((done) => setTimeout(done, REDUCED_FADE_MS));
+    // the new side is on, settled, before it shows: nothing on it fades or rises by itself
+    turning = true;
+    card?.classList.add('turning');
+    glide(document.querySelectorAll('#exercise .nextBar'), () => flushSync(() => (swapProblem = change())));
+    away?.cancel();
+    const back = arrive(
+      card,
+      [
+        {...turned(EDGE), opacity: 0.4},
+        {...turned(0), opacity: 1},
+      ],
+      380,
+    );
+    await back?.finished.catch(() => {});
+    turning = false;
+    card?.classList.remove('turning');
+  }
+  function swap(slotIndex: number) {
+    if (!s) return;
+    const session = s,
+      another = [...pages.keys()].filter((n) => n !== pageIndex && pageHasSetsLeft(session, pages[n])),
+      later = another.find((n) => n > pageIndex) ?? another[0];
+    openSwapSheet(session, slotIndex, {
+      onswap: (exercise, gym_lacks_machine) =>
+        void turnOver(1, () => swapExercise(session.id, slotIndex, exercise, {gym_lacks_machine}), SHEET_LEAVES_MS),
+      onlater: later === undefined ? null : () => move(later),
+    });
   }
   function snapBack(card: HTMLElement) {
     const from = card.style.transform;
@@ -295,10 +436,13 @@
   {@const p = prescribe(s, i, k)}
   {@const L = ui.draft[id + 'L'] ?? done?.load ?? p.load ?? ''}
   {@const R = ui.draft[id + 'R'] ?? done?.reps ?? p.reps}
-  {@const rv = ui.draft[id + 'I'] ?? done?.rir}
+  {@const rv = pickedRir(s, i, k, {load: L, reps: R})}
   {@const restHere = !!rest && rest.page === pageIndex}
   {@const gated = resting && restHere && !done}
-  {@const secondsLeft = rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil((rest.ends_at - now) / 1000)) : 0}
+  {@const caption = rirCaption(s, i, id, p, rv, gated)}
+  {@const warmup = warmupLabel(s, i)}
+  {@const secondsLeft =
+    rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil(Math.min(rest.total_ms, rest.ends_at - now) / 1000)) : 0}
   {@const count = countLoggedSets(s)}
   {@const total = countSets(s)}
   {@const last = pageIndex === pages.length - 1}
@@ -405,7 +549,8 @@
         {#if pair}
           <p class="ssNote">
             <Icon name="link" size={14} /><b>Superset</b><span>
-              with <ShortName ex={pg[1 - ei].ex} /> <span class="nw">· no rest between</span>
+              with <ShortName ex={pg[1 - ei].ex} />
+              {#if !firstRoundLogged}<span class="nw">· no rest</span>{/if}
             </span>
           </p>
         {:else if sl.optional}
@@ -420,6 +565,7 @@
           {#if DEMO[ex]}
             <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
               <RepPreview key={ex} live />
+              <span class="playMark"><Icon name="play" size={9} /></span>
             </button>
           {:else}
             <Muscle group={e.g} delt={e.delt} />
@@ -428,18 +574,15 @@
             <h1>
               {#if pair}<span class="exLetter">
                   {'AB'[ei]}
-                </span>{/if}{#each nameParts(e.n) as part, n (n)}{#if part.nowrap}<span class="nw">
-                    {part.text}
-                  </span>{:else}{part.text}{/if}{/each}
+                </span>{/if}<ShortName {ex} />
             </h1>
             <div class="meta">
               <span>
                 <span class="nw">
                   <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
-                </span>{(e.m ? ' · ' + e.m : '') + (warmupSets(s, i) ? ' ' : '')}{#if warmupSets(s, i)}<span class="nw">
-                    · {warmupLabel(warmupSets(s, i))}
-                  </span>{/if}
+                </span>{e.m ? ' · ' + e.m : ''}
               </span>
+              {#if warmup}<span class="warmup" in:fade={{duration: 150}}>{warmup}</span>{/if}
             </div>
           </div>
         </div>
@@ -450,24 +593,24 @@
           <div class={['pair setTabs', pair && 'ss']} use:pill>
             {#each seq as x, j (j)}
               <button data-set={j} data-e={x.e} aria-pressed={j === pos} onclick={() => move(pageIndex, j)}>
-                {#if isLogged(x)}<Icon name="check" size={16} />{/if}{tabName(x)}
+                {#if isLogged(x)}{#if personalBest(s, pg[x.e].i, x.k)}<span class="bestMark" in:popIn>
+                      <Icon name="star" size={15} />
+                    </span>{:else}<Icon name="check" size={16} />{/if}{/if}{tabName(x)}
               </button>
             {/each}
           </div>
         {/if}
         <div id="entry">
-          <div class={['setFields', gated && 'gated']} inert={gated}>
+          <div class="setFields">
             <div class="steps">
               {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
             </div>
+            <LastTime session={s} slotIndex={i} setIndex={k} slot={sl} target={p} logged={!!done} />
+          </div>
+          <div class={['effort', gated && 'gated']} inert={gated}>
             <div class="fieldRow">
               <span class="fieldLabel" id="rirLabel">RIR</span>
-              <!-- before a pick it says the target; a pick says what it means -->
-              <span class={['rirCaption', rv === PAST_FAILURE && 'over', rv == null && 'goalCaption']} use:pulse={rv}>
-                {rv == null
-                  ? `Target ${rirLabel(p.rir)} ${countWord(p.rir, 'rep')} left`
-                  : rirLabel(rv as number) + ' · ' + rirMeaning(rv as number)}
-              </span>
+              <span class={['rirCaption', caption.look]} role="status" use:pulse={caption.text}>{caption.text}</span>
             </div>
             <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>
               {#each RIRS as r (r.v)}
@@ -488,7 +631,7 @@
           {#if rest && restHere}
             <RestBar {rest} {secondsLeft} />
           {/if}
-          {#if entryProblem?.set === id}
+          {#if entryProblem?.set === id && !entryProblem.asks_rir}
             <p class="note refusal entryProblem" id="entryProblem" role="alert" transition:grow={{duration: 220}}>
               {entryProblem.text}
             </p>
@@ -499,28 +642,47 @@
                 ? 'Update set'
                 : 'Log set'}{/if}
           </button>
+          <!-- one line for both: Remove set, then that it is gone -->
+          {#if done || removedSet?.set === id}
+            <p class="note afterLog" transition:grow>
+              {#if done}
+                <button class="text" id="removeSet" onclick={() => remove(i, k)}>Remove set</button>
+              {:else}
+                <span id="setRemoved" role="status">Set removed</span>
+                <button class="text" id="undoRemove" onclick={undoRemove}>Undo</button>
+              {/if}
+            </p>
+          {/if}
         </div>
       </div>
-      <!-- a superset's A/B pick swaps the history and reference rows below: they rise in for the other exercise -->
+      <!-- a superset's A/B pick swaps the reference rows: they rise in for the other exercise -->
       {#key key}
-        <div class="exRef" in:rise>
-          <HistBox
-            history={exHistory(key, s.id).slice().reverse()}
-            first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
-          />
-          <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
-          <div class="exTools">
-            <SetupRow station={key} onclick={() => openMachineSetup(key)} />
-            {#if DEMO[ex]}
-              <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
-                <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
-                  <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
-                </span><Icon name="right" size={17} />
-              </button>
-            {/if}
-          </div>
+        <div class="exRef exTools" in:refsArrive>
+          {#if exHistory(key, s.id).length}
+            <button class="row" id="exHistory" onclick={() => openExerciseSheet(ex, s.gym)}>
+              <Icon name="hist" />
+              <span class="name">History<small>{historySummary(key, s)}</small></span>
+              <Icon name="right" size={17} />
+            </button>
+          {/if}
+          <SetupRow station={key} onclick={() => openMachineSetup(key)} />
+          <!-- until its first set is logged; last, so nothing moves up when it goes -->
+          {#if isSwapped(s, i)}
+            <div class="row" id="swapped" transition:grow>
+              <Icon name="swap" />
+              <span class="name">Swapped for today</span>
+              <button class="text" id="undoSwap" onclick={() => turnOver(-1, () => undoSwap(s.id, i))}>Undo</button>
+            </div>
+          {:else if !loggedSets(s, i)}
+            <button class="row" id="swapExercise" transition:grow onclick={() => swap(i)}>
+              <Icon name="swap" />
+              <span class="name">Swap exercise<small>Machine taken or missing</small></span>
+              <Icon name="right" size={17} />
+            </button>
+          {/if}
         </div>
       {/key}
+      {#if swapProblem}<p class="note problem" role="alert" transition:grow>{swapProblem}</p>{/if}
     </div>
     <div class="nextBar">
       <button

@@ -29,9 +29,14 @@
   --violet-soft: #beaaff26;
   --on-violet: #1c1233;
   --mint: #85efd1;
+  --on-mint: #0d2a22;
   --focus: #dacfff;
   --danger: #ffb4a8;
   --warn: #ffd08c;
+  /* the muscle an exercise trains, nothing else */
+  --muscle: #ff6749;
+  /* a faint lift on any dark surface: pressed rows, quiet fills */
+  --tint: #ffffff0d;
   --scrim: #05050ccc;
   /* elevation */
   --elev-1: inset 0 1px 0 #ffffff0d, 0 10px 30px -18px #000c;
@@ -44,12 +49,17 @@
   --curve: var(--ease-out);
   --dur-fast: 0.18s;
   --dur-base: 0.32s;
+  /* screens, sheets and entrances */
+  --dur-move: 0.42s;
   --dur-slow: 0.7s;
   /* type */
   --t-display: clamp(1.75rem, 3.4vw, 2.5rem);
   --t-title: 1.1875rem;
   --t-body: 1rem;
+  --t-compact: 0.9375rem;
+  --t-note: 0.875rem;
   --t-label: 0.8125rem;
+  --t-micro: 0.75rem;
   /* layout */
   --pad: clamp(16px, 4vw, 42px);
   --bottom: env(safe-area-inset-bottom, 0px);
@@ -123,13 +133,12 @@ body::before {
 }
 button,
 input,
-summary {
+textarea {
   font: inherit;
   color: inherit;
 }
 /* a long press on a control or picture opens no callout or text selection (iOS) */
 button,
-summary,
 label,
 img,
 canvas {
@@ -137,8 +146,7 @@ canvas {
   -webkit-user-select: none;
   user-select: none;
 }
-button,
-summary {
+button {
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -153,14 +161,13 @@ button {
   min-height: 44px;
   font-weight: 600;
   transition:
-    transform 0.19s var(--curve),
+    transform 0.19s var(--ease-out),
     background-color 0.18s,
     color 0.18s,
     box-shadow 0.2s,
     opacity 0.2s;
 }
-button:active,
-summary:active {
+button:active {
   transform: scale(0.955);
 }
 button:disabled {
@@ -234,7 +241,7 @@ canvas {
 }
 [role='switch']:before {
   content: '';
-  background: #434351;
+  background: var(--line-strong);
   border-radius: 18px;
   width: 50px;
   height: 30px;
@@ -251,12 +258,13 @@ canvas {
   transition: transform var(--dur-base) var(--ease-spring);
 }
 [role='switch'][aria-checked='true']:before {
-  background: #9c83fa;
+  background: var(--violet);
 }
 [role='switch'][aria-checked='true'] i {
   transform: translateX(20px);
 }
-input {
+input,
+textarea {
   background: var(--bg);
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -265,7 +273,8 @@ input {
   min-width: 0;
   padding: 12px;
 }
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--muted);
 }
 .target b,
@@ -276,10 +285,15 @@ input::placeholder {
 form label {
   display: block;
   font-size: 0.875rem;
-  color: #cbcbd8;
+  color: var(--muted);
   margin-bottom: 12px;
 }
-form input {
+textarea {
+  display: block;
+  resize: none;
+}
+form input,
+form textarea {
   margin-top: 5px;
   color: white;
 }
@@ -297,10 +311,6 @@ td {
 th {
   font-size: 0.75rem;
   color: var(--muted);
-}
-summary {
-  padding: 13px 0;
-  transition: transform 0.2s;
 }
 /* Mobile first: press feedback instead of hover */
 button:active {
@@ -332,8 +342,7 @@ button:active {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  button:active,
-  summary:active {
+  button:active {
     transform: none;
   }
 }
@@ -366,7 +375,6 @@ form label[for='gName'] {
   select,
   input,
   label,
-  summary,
   a {
     transition:
       color 0.18s,
@@ -374,7 +382,7 @@ form label[for='gName'] {
       border-color 0.18s,
       box-shadow 0.2s,
       opacity 0.2s,
-      transform 0.19s var(--curve);
+      transform 0.19s var(--ease-out);
   }
   select:active {
     transform: scale(0.98);

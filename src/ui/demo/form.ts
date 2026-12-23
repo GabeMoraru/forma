@@ -1707,12 +1707,18 @@ export function repPreview(canvas: HTMLCanvasElement, key: string) {
   watchPreview(canvas, key);
   return {
     update(next: string) {
-      const was = previewState.get(canvas)?.key;
+      const before = previewState.get(canvas),
+        was = before?.key;
       if (was === next) return;
       // this canvas is about to draw another exercise: it no longer holds the old one's last frame
       if (was && lastThumb.get(was) === canvas) lastThumb.delete(was);
       stopPreview(canvas);
       watchPreview(canvas, next);
+      // already on screen: drawn with the name beside it, not when the observer next reports
+      const now = previewState.get(canvas);
+      if (!before?.seen || !now || now.started) return;
+      now.seen = true;
+      startPreview(canvas, now);
     },
     destroy() {
       previewObserver?.unobserve(canvas);

@@ -31,17 +31,21 @@ const check = (ok, name, info) => {
         await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
         await open(p, {settleMs: 600});
         let s = await state(p);
-        check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
+        check(s.screen === 'setup' && !s.legacy, who + ': first visit goes straight to setup', s);
         await p.reload();
         await p.waitForTimeout(600);
         s = await state(p);
         check(
-          s.screen === 'welcome' && !s.gyms.length && !s.legacy && !Object.keys(s.db).length,
-          who + ': a reload before setup still shows it, and saves nothing',
+          s.screen === 'setup' && !s.legacy && !Object.keys(s.db).length,
+          who + ': a reload before going on starts it again, and saves nothing',
           s,
         );
-        await p.click('#go');
+        await p.click('#setupDone');
         await p.waitForTimeout(200);
+        await p.reload();
+        await p.waitForTimeout(600);
+        s = await state(p);
+        check(s.screen === 'setup' && s.gyms.join() === 'My gym', who + ': closed halfway, setup carries on', s);
         await p.click('#setupDone');
         await p.waitForTimeout(200);
         // three Usual week edits, each a save

@@ -14,7 +14,7 @@
     {say: 'Tap View More', ms: 1900},
     {say: 'Tap Add to Home Screen', ms: 2000},
     {say: 'Tap Add', ms: 1900},
-    {say: 'Open Forma from your Home Screen and sign in again', ms: 2800},
+    {say: 'Open Forma from your Home Screen and sign in', ms: 2800},
   ];
   const TAPS = SCENES.length - 1;
   // a scene's entrance (add-to-home-screen.css: .a2hsShare 0.42s) is over by then; the dot aims once it has finished

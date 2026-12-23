@@ -79,7 +79,8 @@ export function arrive(
 type GlideOptions = number | KeyframeAnimationOptions;
 /**
  * Runs `change` (synchronous DOM or class changes) and slides each of `elements` from where it was to where it
- * lands, instead of jumping there (FLIP). Without movement under reduced motion.
+ * lands, instead of jumping there (FLIP); one inside another slides by what is left. Without movement under reduced
+ * motion.
  */
 export function glide(elements: Iterable<Element>, change: () => void, options: GlideOptions = 360) {
   const slide = glideFromHere(elements);
@@ -93,12 +94,20 @@ export function glideFromHere(elements: Iterable<Element>) {
   return (options: GlideOptions | ((element: Element) => GlideOptions)) => slideFrom(before, options);
 }
 function slideFrom(before: Map<Element, DOMRect>, options: GlideOptions | ((element: Element) => GlideOptions)) {
-  const moved: Element[] = [];
+  // every new place is measured before anything slides: an animation would move what is inside it
+  const shifts = new Map<Element, {dx: number; dy: number}>();
   for (const [element, from] of before) {
     if (!element.isConnected) continue;
-    const to = element.getBoundingClientRect(),
-      dx = from.left - to.left,
-      dy = from.top - to.top;
+    const to = element.getBoundingClientRect();
+    shifts.set(element, {dx: from.left - to.left, dy: from.top - to.top});
+  }
+  const moved: Element[] = [];
+  for (const [element, shift] of shifts) {
+    let around = element.parentElement;
+    while (around && !shifts.has(around)) around = around.parentElement;
+    const carried = around && shifts.get(around),
+      dx = shift.dx - (carried?.dx ?? 0),
+      dy = shift.dy - (carried?.dy ?? 0);
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
     moved.push(element);
     animate(
@@ -144,3 +153,6 @@ const moving = (element: Element | null) => !!element?.getAnimations().some((a) 
  */
 export const screenOrSheetMoving = () =>
   viewTransitionRunning() || moving(document.getElementById('panel')) || moving(document.getElementById('v'));
+/** Scrolls just enough to show an element whole. */
+export const scrollIntoSight = (element: Element | null | undefined) =>
+  element?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});

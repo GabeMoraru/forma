@@ -1,7 +1,7 @@
 // Friends. Run: node test/friends.js (needs Playwright + Chromium).
 // Two accounts on one stand-in Firestore (test/support/firebase.js, which follows firestore.rules): Ana turns sharing on
-// and picks a username, Bea finds her by it and asks, Ana accepts, the board ranks them, Bea cheers Ana's workout and
-// Ana hears about it, then removing and turning sharing off take everything down. Requests are refused while the
+// and picks a username, Bea finds her by it and asks, Ana accepts, the board ranks them by their own targets, Bea cheers
+// Ana's workout and Ana cheers back from Today, both finishing the week shows once, then removing and turning sharing off take everything down. Requests are refused while the
 // other doesn't share; a request can be cancelled and declined (which holds the sender back), a username changed,
 // and a username link opens it in Friends. Shared data never holds loads, reps or RIR.
 import assert from 'node:assert/strict';
@@ -69,9 +69,8 @@ const docs = {
         dialog
           .getAnimations({subtree: true})
           .forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish());
-        // the cheer's burst flies past the edge on purpose (fading out)
         const over = [...dialog.querySelectorAll('*')].filter(
-          (x) => !x.closest('.burst') && x.getBoundingClientRect().right > innerWidth + 0.5,
+          (x) => x.getBoundingClientRect().right > innerWidth + 0.5,
         );
         if (over.length)
           console.log(
@@ -144,10 +143,62 @@ const docs = {
       return {
         read: [read.level < 1000, read.best, read.badges, read.recent[0].label.length],
         dates: [parse({recent: recent('q')}), parse({week: {...week, monday: 'zzz'}})],
+        // no weeks (an older build) or made-up ones: no weeks together, and the rest still reads
+        weeks: ['hhk', 'hm', 'h'.repeat(53), 7, undefined].map((weeks) => parse({weeks}).weeks ?? null),
         streak: T.streakOf(parse({best: 9, streak: 9, week: {...week, monday: '9999-01-04'}})),
       };
     });
-    assert.deepEqual(hostile, {read: [true, 2000, ['first'], 40], dates: [null, null], streak: 0});
+    assert.deepEqual(hostile, {
+      read: [true, 2000, ['first'], 40],
+      dates: [null, null],
+      weeks: ['hhk', null, null, null, null],
+      streak: 0,
+    });
+
+    // weeks together and the board, from shared profiles alone
+    const week = '2026-12-14',
+      shares = (done, target = 4, weeks = 'hhh', monday = week) => ({week: {monday, done, target}, weeks, recent: []});
+    const together = (mine, theirs) => p.evaluate((x) => T.weeksTogether(...x), [mine, theirs, week]);
+    assert.equal(await together(shares(4), shares(4)), 4, 'this week counts once both finished it');
+    assert.equal(await together(shares(4), shares(3)), 3, 'a week still running neither counts nor ends it');
+    assert.equal(await together(shares(1, 4, 'hhkh'), shares(0, 0, 'hhhh')), 3, 'kept and rest weeks pass by');
+    assert.equal(await together(shares(4), shares(4, 4, 'h')), 2, 'a missed week starts it over');
+    assert.equal(await together(shares(4), shares(1, 4, 'hh', '2026-12-07')), 2, 'last week unknown: not missed');
+    assert.equal(await together(shares(4), shares(4, 4, 'hh', '2026-11-30')), 0, 'no share for a whole week');
+    assert.equal(await together(shares(4), {...shares(4), weeks: undefined}), 0, 'an older build');
+    assert.deepEqual(
+      await p.evaluate(
+        ([week, entries]) =>
+          T.rankBoard(
+            entries.map(([name, profile]) => ({name, profile, me: name === 'me'})),
+            week,
+          ).map((x) => [x.name, x.place]),
+        [
+          week,
+          [
+            ['off', null],
+            ['resting', shares(0, 0)],
+            ['half', shares(2)],
+            ['fresh', shares(0)],
+            ['stale', shares(4, 4, '', '2026-12-07')],
+            ['three', shares(3, 3)],
+            ['me', shares(4)],
+            ['extra', shares(5)],
+          ],
+        ],
+      ),
+      [
+        ['me', 1],
+        ['three', 1],
+        ['extra', 1],
+        ['half', 2],
+        ['fresh', null],
+        ['resting', null],
+        ['stale', null],
+        ['off', null],
+      ],
+      'ranked by share of the own target; who hasn’t started, rests or doesn’t share has no place',
+    );
 
     // signed in and never set up: Today invites to share; the ring didn't celebrate data arriving at launch
     assert.equal(await p.locator('#levelBtn.gained').count(), 0, 'no XP glow at launch');
@@ -173,9 +224,8 @@ const docs = {
     assert.equal(profile.recent[0].sets, 3);
     assert.equal(profile.recent[0].minutes, 48);
     assert.doesNotMatch(shared.j, /load|reps|rir|135/i, 'no loads, reps or RIR leave the device');
-    assert.equal(await p.locator('.friendRow.me').count(), 1, 'the board has you');
-    assert.match(await p.locator('.friendRow.me .name').innerText(), /^You\b/, 'before a username you are You');
-    assert.doesNotMatch(await p.locator('.friendRow.me .name').innerText(), /\(you\)/);
+    assert.equal(profile.weeks, '', 'finished weeks since the last missed one: none yet');
+    assert.equal(await p.locator('.board').count(), 0, 'no board of one');
     assert(await fits(), 'Friends fits 320 px');
 
     // Ana picks a username: checked as she types, Save only once it's free
@@ -205,8 +255,31 @@ const docs = {
     const named = JSON.parse((await stored())['share/u1'].j);
     assert.equal(named.handle, 'ana');
     assert.equal(named.name, 'ana', 'friends see the username as the name');
-    assert.match(await p.locator('.friendRow.me').innerText(), /^1\s*A\s*ana/, 'and so do you');
-    assert(await fits(), 'Friends with a username fits 320 px');
+    // no friends yet: an invitation with her username goes to the share sheet, or is copied, or says the username
+    await p.waitForSelector('#sendInvite');
+    assert(await fits(), 'the invitation fits 320 px');
+    const inviteWith = async (share, writeText) => {
+      await p.evaluate(
+        ([share, writeText]) => {
+          const answer = (name) => (sent) => {
+            window.invited = sent;
+            return name ? Promise.reject(new DOMException('', name)) : Promise.resolve();
+          };
+          Object.defineProperty(navigator, 'share', {configurable: true, value: answer(share)});
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: answer(writeText)}});
+        },
+        [share, writeText],
+      );
+      await tap('#sendInvite');
+    };
+    await inviteWith('NotAllowedError', 'NotAllowedError');
+    await p.waitForFunction(() => /@ana/.test(document.getElementById('inviteProblem')?.textContent));
+    await inviteWith('NotAllowedError', '');
+    await p.waitForFunction(() => /Invitation copied/.test(document.getElementById('sendInvite').textContent));
+    assert.match(await p.evaluate(() => window.invited), /@ana .*\/#u=ana$/);
+    await p.waitForFunction(() => !document.getElementById('inviteProblem'));
+    await inviteWith('AbortError', '');
+    assert.match(await p.evaluate(() => window.invited.text), /Add me: @ana$/);
 
     // Bea: her own username (Ana's is taken), then finds Ana and asks
     await become('u2');
@@ -271,7 +344,8 @@ const docs = {
     await tap('#friendsLink');
     await sheet('Friends');
     await p.waitForSelector('[data-friend=u1]');
-    assert.match(await p.locator('[data-friend=u1]').innerText(), /ana[\s\S]*Level 1/);
+    assert.match(await p.locator('[data-friend=u1]').innerText(), /^\s*1\s*A\s*ana[\s\S]*1 of/);
+    assert.match(await p.locator('.friendRow.me').innerText(), /bea\s*\(you\)/);
     assert.equal(await p.locator('#sentList').count(), 0);
     // looking Ana up again says you're friends
     await typeAndLookUp('#findFriend', 'ana');
@@ -305,12 +379,15 @@ const docs = {
     await p.evaluate((id) => {
       const all = JSON.parse(sessionStorage.getItem('fbDocs'));
       all['share/u2'] = {j: JSON.stringify({name: 1, week: null})};
-      all[`share/u1/cheers/u2_${id}`].name = 'zed';
+      Object.assign(all[`share/u1/cheers/u2_${id}`], {name: 'zed', at: Date.now() - 1000});
       sessionStorage.setItem('fbDocs', JSON.stringify(all));
     }, workout.id);
     await become('u1');
     await checkCheersAndRequestsNow();
     await p.waitForSelector('#levelBtn .ringDot');
+    // Today says it too; with no workout of Bea's to see, there is nothing to cheer back
+    assert.match(await p.locator('#cheerCard').innerText(), /bea cheered your Upper A/);
+    assert.equal(await p.locator('#cheerBack').count(), 0);
     await tap('#levelBtn');
     await sheet('Progress');
     await tap('#friendsLink');
@@ -326,9 +403,9 @@ const docs = {
     await p.evaluate(() => (window.readsFail = ''));
     await p.evaluate(() => T.loadFriends());
     await p.waitForFunction(() => /Not sharing right now/.test(document.querySelector('[data-friend=u2]').innerText));
-    await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
+    await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot, #cheerCard'));
     // a profile naming someone else's username (Ana's) shows the name on Ana's list
-    await p.evaluate(() => {
+    await p.evaluate((id) => {
       const all = JSON.parse(sessionStorage.getItem('fbDocs')),
         recent = {id: 's_2026-12-17_UA', date: '2026-12-17', label: 'Upper A', sets: 3, minutes: 48};
       all['share/u2'] = {
@@ -339,23 +416,46 @@ const docs = {
           xp: 10,
           streak: 0,
           best: 0,
-          week: {monday: '2026-12-14', done: 1, target: 4},
+          week: {monday: '2026-12-14', done: 4, target: 4},
           weekXp: 10,
           recent: [recent, recent],
           badges: ['first', 'first'],
         }),
       };
+      // and a new cheer from Bea
+      all[`share/u1/cheers/u2_${id}`].at = Date.now();
       sessionStorage.setItem('fbDocs', JSON.stringify(all));
-    });
+    }, workout.id);
     await become('u1');
+    await checkCheersAndRequestsNow();
+    // Ana cheers back from Today: Bea's latest workout, then the card goes
+    await tap('#cheerBack');
+    await p.waitForFunction(() => /Cheered/.test(document.getElementById('cheerBack').textContent));
+    assert((await stored())[`share/u2/cheers/u1_${workout.id}`], 'the cheer reaches Bea');
+    await p.clock.fastForward(1800);
+    await p.waitForFunction(() => !document.getElementById('cheerCard'));
+    // both finished their week: Friends shows it once
+    await p.evaluate((done) => (T.store.sess[done.id] = done), {
+      ...workout,
+      id: 's_2026-12-18_LA',
+      tpl: 'LA',
+      date: '2026-12-18',
+      log: {'LA:0': [set]},
+    });
     await openFriendsFromRing();
-    await p.waitForSelector('[data-friend=u2]');
+    await p.waitForSelector('#finishedTogether');
+    assert.match(await p.locator('#finishedTogether').innerText(), /You and bea finished the week/);
+    assert.match(await p.locator('[data-friend=u2]').innerText(), /On target/);
+    assert.equal(await p.locator('[data-friend=u2] + [data-cheer][aria-pressed=true]').count(), 1, 'cheered already');
+    assert(await fits(), 'the board fits 320 px');
     assert.match(await p.locator('[data-friend=u2] .name').innerText(), /^bea/, 'nobody shows as someone else');
     await tap('[data-friend=u2]');
     await sheet('bea');
     assert.equal(await p.locator('.recentList li').count(), 1, 'a workout listed twice shows once');
     await tap('#shClose');
     await sheet('Friends');
+    await p.waitForFunction(() => !T.friends.loading);
+    assert.equal(await p.locator('#finishedTogether').count(), 0, 'told once');
 
     // Bea wrote the name on Ana's list herself: never the app's, never someone else's username
     const listedAs = (name) =>

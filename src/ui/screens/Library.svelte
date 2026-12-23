@@ -5,9 +5,12 @@
   import {fmtL, plural} from '../../lib/format.ts';
   import {animate} from '../../lib/motion.ts';
   import {EX, MUSC} from '../../model/catalog.ts';
+  import {preview} from '../../model/plan.svelte.ts';
+  import {ORDER} from '../../model/program.ts';
   import {exerciseGyms, sparkPts, strengthTrendPercent} from '../../model/progression.svelte.ts';
-  import {stations} from '../../model/select.svelte.ts';
-  import type {MuscleGroup} from '../../model/types.ts';
+  import {plan} from '../../model/schedule.svelte.ts';
+  import {slotsOf, stations} from '../../model/select.svelte.ts';
+  import type {MuscleGroup, PlannedSession} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import {reveal, revealRows} from '../motion.ts';
@@ -26,9 +29,21 @@
         [SHORT_NAMES[ex], EX[ex].n, EX[ex].m, MUSC[EX[ex].g]].join(' ').toLowerCase().includes(q),
     );
   });
-  // the list under one sticky header per muscle group, in the filter's order
+  // what the block under way trains, at the gyms its next workouts use: first, while nothing is searched or filtered
+  const thisBlock = $derived.by(() => {
+    const ahead = plan(ORDER.length) as PlannedSession[],
+      gymsAhead = [...new Set(ahead.map((x) => x.gym))];
+    return new Set(
+      gymsAhead.flatMap((gym) => ORDER.flatMap((tpl) => slotsOf(preview({...ahead[0], tpl, gym})).map(({ex}) => ex))),
+    );
+  });
+  const browsing = $derived(!muscle && !ui.library.query.trim());
+  // the list under one sticky header per group: this block's, then a muscle each, in the filter's order
   const grouped = $derived(
-    groups.map((g) => [g, list.filter((ex) => EX[ex].g === g)] as const).filter(([, exs]) => exs.length),
+    [
+      ['This block', browsing ? list.filter((ex) => thisBlock.has(ex)) : []] as const,
+      ...groups.map((g) => [MUSC[g], list.filter((ex) => EX[ex].g === g && !(browsing && thisBlock.has(ex)))] as const),
+    ].filter(([, exs]) => exs.length),
   );
   let matches: HTMLElement, resultCount: HTMLElement, queryField: HTMLInputElement;
 </script>
@@ -46,7 +61,7 @@
       bind:this={queryField}
       oninput={(e) => {
         ui.library.query = e.currentTarget.value;
-        animate(resultCount, [{color: '#85efd1'}, {color: 'var(--muted)'}], 320);
+        animate(resultCount, [{color: 'var(--mint)'}, {color: 'var(--muted)'}], 320);
       }}
     />
   </label>
@@ -65,9 +80,9 @@
 </div>
 <p id="resultCount" role="status" bind:this={resultCount}>{plural(list.length, 'exercise')}</p>
 <div id="matches" bind:this={matches} use:reveal>
-  {#each grouped as [g, exs] (g)}
+  {#each grouped as [heading, exs] (heading)}
     <section class="libGroup">
-      <h2 class="libHead">{MUSC[g]}<small>{exs.length}</small></h2>
+      <h2 class="libHead">{heading}<small>{exs.length}</small></h2>
       {#each exs as ex (ex)}
         {@const e = EX[ex]}
         {@const h = exerciseGyms(ex)[0]?.h || []}

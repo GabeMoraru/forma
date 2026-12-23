@@ -37,7 +37,7 @@ typography:
     lineHeight: 1.14
     letterSpacing: '-0.04em'
   title:
-    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontFamily: 'Unbounded, sans-serif'
     fontSize: '1.1875rem'
     fontWeight: 530
     lineHeight: 1.3
@@ -136,7 +136,7 @@ components:
 <!-- impeccable:design-map -->
 Name: Forma
 Colors: primary: stage-violet #beaaff; secondary: mint #85efd1; tertiary: danger #ffb4a8; neutral: night #0d0d15; primary: on-violet #1c1233; primary: focus #dacfff; tertiary: warn #ffd08c (+7 more in the sidecar)
-Fonts: Unbounded (display, numeral); Manrope (headline, title, button, body, body-compact, note, label, micro)
+Fonts: Unbounded (display, numeral, title); Manrope (headline, button, body, body-compact, note, label, micro)
 Type sizes: display clamp(1.75rem, 3.4vw, 2.5rem), numeral clamp(1.625rem, 7.5vw, 2rem), headline 1.4375rem, title 1.1875rem, button 1.0625rem, body 1rem, body-compact 0.9375rem, note 0.875rem (+2 more in the frontmatter)
 Spacing: tight 5px, gap 12px, card 16px, sheet 22px
 Radius: tiny 4px, small 8px, chip 10px, field 12px, key 13px, button 14px, tile 16px, card 18px, sheet 28px, pill 999px, round 50%
@@ -158,7 +158,7 @@ Don't:
 - Don't put a second violet gradient button on a screen.
 - Don't animate layout or filters on a canvas; move things with transform and opacity.
 Do:
-- Do animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.
+- Do animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-move` 0.42s (screens, sheets, entrances), `--dur-slow` 0.7s.
 - Do keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.
 - Do honor reduced motion: no movement, opacity fades of 150ms or less.
 - Do read colors from the variables in `src/styles/base.css`.

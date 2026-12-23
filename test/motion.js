@@ -38,7 +38,6 @@ const shots = process.env.SHOTS;
               {polling: 50, timeout: 5000},
             );
           };
-          await tap('#go');
           await tap('[data-gid]');
           await tap('#gymForm .primary');
           await tap('#setupDone');
@@ -108,6 +107,10 @@ const shots = process.env.SHOTS;
               `[data-wd="${other}"][data-mode=${mode === 'rest' ? 'pref' : 'rest'}]`,
               'usual-back',
             );
+            await tap('#viewPlan');
+            await settled();
+            await tap('#tabs [data-view=week]');
+            await settled();
             // a workout skipped in its day's sheet slides to its new day on the calendar behind
             await tap('.cd.workout:not(.now)');
             await settled();
@@ -120,6 +123,10 @@ const shots = process.env.SHOTS;
             results.tab = await moving('#tabs [data-view=hist]', 'tab');
           } else {
             // a sheet that redraws the page behind it: pick a second gym for today
+            await tap('#viewPlan');
+            await settled();
+            await tap('#tabs [data-view=week]');
+            await settled();
             await tap('#gd');
             await settled();
             await tap('#addGym');
