@@ -20,6 +20,8 @@ export interface NewestFirst {
 }
 /** one write of a batch: a document set or deleted */
 export type BatchWrite = {path: string; set: Record<string, unknown>} | {path: string; delete: true};
+/** what a rewritten document becomes: its new value, gone, or left as it is */
+export type DocumentRewrite = {set: Record<string, unknown>} | 'delete' | 'keep';
 export interface SyncBackend {
   readonly currentUser: AuthUser | null;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
@@ -36,8 +38,11 @@ export interface SyncBackend {
     next: (snapshot: CollectionSnapshot) => void,
     fail: (error: unknown) => void,
   ): () => void;
-  /** the account's documents are stored as {j: JSON}, so Firestore's limits (no nested arrays, no undefined) never bite */
+  /** queued while offline, then sent as it was. The account's documents are stored as {j: JSON}, so Firestore's limits (no nested arrays, no undefined) never bite */
   setDocument(path: string, value: Record<string, unknown>): Promise<void>;
+  /** Rewrites a document from what `sourcePath` (itself or another) holds on the server at that moment (null: nothing),
+      as one step: `rewrite` runs again if the source changes meanwhile. Never queued: rejects with no connection. */
+  rewriteDocument(path: string, sourcePath: string, rewrite: (source: unknown) => DocumentRewrite): Promise<void>;
   /** null when it does not exist; rejects when the rules refuse it */
   getDocument(path: string): Promise<unknown>;
   /** every document of a collection, or with newestFirst only the newest few by a number field */

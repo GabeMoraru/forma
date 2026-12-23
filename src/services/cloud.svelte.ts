@@ -1,8 +1,8 @@
 /* Where data syncs: Google sign-in and Firestore, under data/users/<uid>/<doc>.
    Firestore rules (firestore.rules) let each account read and write only its own path. */
-import {errorCode} from '../lib/errors.ts';
+import {errorCode, within} from '../lib/errors.ts';
 import {isHomeScreenApp} from '../lib/platform.ts';
-import {clearLocal, unsentToAccount} from '../model/store.svelte.ts';
+import {clearLocal, sendsSettled, unsentToAccount, type RemoteRewriter} from '../model/store.svelte.ts';
 import type {AuthUser, SyncBackend} from './backend.ts';
 
 // The web app's Firebase config. Not a secret: the rules decide who reads what.
@@ -45,8 +45,9 @@ export interface AccountDocs {
   uid: string;
   /** each document as its JSON text, so unchanged ones are skipped without parsing */
   watch(next: (docs: {id: string; json: string}[], fromCache: boolean) => void, fail: (error: unknown) => void): void;
-  /** undefined deletes the document (a removed session) */
+  /** queued while offline: only for a document nothing else writes */
   write(docId: string, value: unknown): Promise<void>;
+  rewrite: RemoteRewriter;
 }
 const ACCOUNT_KEY = 'wp1u';
 /** the account the device copy belongs to (the last one signed in here), if any */
@@ -136,10 +137,15 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
           ),
         fail,
       ),
-    write: (docId, value) =>
-      value === undefined
-        ? sync.deleteDocument(path + '/' + docId)
-        : sync.setDocument(path + '/' + docId, {j: JSON.stringify(value)}),
+    write: (docId, value) => sync.setDocument(path + '/' + docId, {j: JSON.stringify(value)}),
+    // given up on after a while, it may still land: harmless, as the rewrite reads this device's data when it runs
+    rewrite: (docId, rewrite) =>
+      within(
+        sync.rewriteDocument(path + '/' + docId, path + '/' + docId, (raw) => {
+          const result = rewrite(raw ? (JSON.parse(jsonOf(raw)) as unknown) : undefined);
+          return typeof result === 'string' ? result : {set: {j: JSON.stringify(result.set)}};
+        }),
+      ),
   };
 }
 // sign-in screen actions; each resolves to an error message, or '' when done
@@ -175,11 +181,9 @@ export const webAuth = {
     if (!evenIfUnsent) {
       // offline, writes wait: give them a moment to go
       const sent = await Promise.race([
-        sync.waitForPendingWrites().then(() => true),
+        Promise.all([sync.waitForPendingWrites(), sendsSettled()]).then(() => true),
         new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
       ]);
-      // the app's own bookkeeping of those writes catches up
-      await new Promise((done) => setTimeout(done, 0));
       if (!sent || unsentToAccount()) return 'unsent';
     }
     try {

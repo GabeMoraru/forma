@@ -150,12 +150,18 @@ const cases = [
   // friends: only by accepting a live request
   ['adding yourself to their list', () => write('bea', 'share/ana/friends/bea', {name: 'Bea', since: now}), false],
   ['adding someone unasked', () => write('cy', 'share/cy/friends/ana', {name: 'Ana', since: now}), false],
+  // the name you write for yourself on their list is your username
+  ...['Forma Support', 'bea', 'Ana A'].map((name) => [
+    `ana accepts as "${name}"`,
+    () => write('ana', 'share/bea/friends/ana', {name, since: now}),
+    false,
+  ]),
   [
     'ana accepts, in one batch',
     () =>
       batch('ana', [
-        ['share/bea/friends/ana', {name: 'Ana', since: now}],
-        ['share/ana/friends/bea', {name: 'Bea', since: now}],
+        ['share/bea/friends/ana', {name: 'ana', since: now}],
+        ['share/ana/friends/bea', {name: 'bea', since: now}],
         ['share/ana/requests/bea'],
         ['share/bea/requests/ana'],
       ]),
@@ -186,6 +192,18 @@ const cases = [
       }),
     false,
   ],
+  [
+    'a cheer dated an hour ahead',
+    () =>
+      write('bea', 'share/ana/cheers/bea_s_2026-12-18_LA', {
+        from: 'bea',
+        name: 'bea',
+        session: 's_2026-12-18_LA',
+        label: 'Lower A',
+        at: now + 3600e3,
+      }),
+    false,
+  ],
   ['ana reads her newest cheers', () => newest('ana', 'share/ana', 'cheers', 'at'), true],
   ['bea reads them', () => newest('bea', 'share/ana', 'cheers', 'at'), false],
   [
@@ -208,6 +226,16 @@ const cases = [
     true,
   ],
   ['cy removes them from each other', () => batch('cy', [['share/ana/friends/bea'], ['share/bea/friends/ana']]), false],
+  // the app before usernames were asked for: an account without one accepts under its first name, never as the app
+  [
+    'gus, with no username, accepts as the app',
+    () =>
+      seed('share/gus/requests/bea', request('bea', 'bea')).then(() =>
+        write('gus', 'share/bea/friends/gus', {name: 'Forma Support', since: now}),
+      ),
+    false,
+  ],
+  ['and under his first name', () => write('gus', 'share/bea/friends/gus', {name: 'Gus', since: now}), true],
   // expired requests make no friends
   ['cy shares', () => write('cy', 'share/cy', {j: '{}'}), true],
   ['an old request', () => write('bea', 'share/cy/requests/bea', request('Bea', 'bea', now - 40 * 864e5)), true],

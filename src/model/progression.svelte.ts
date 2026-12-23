@@ -14,6 +14,7 @@ import {
   VISIT_ESTIMATE_STRENGTH,
 } from './program.ts';
 import {exAt, exerciseOfLoggedSlot, stations} from './select.svelte.ts';
+import {sideOfSet} from './sets.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {PlannedSession, Prescription, Session, SetEntry} from './types.ts';
 
@@ -27,6 +28,10 @@ export const strength = (l: number, r: number, i: number) => l * (1 + STRENGTH_P
 export interface HistoryEntry {
   date: string;
   sets: SetEntry[];
+  /** each set's place in the workout, when some were skipped or removed (`setAt`) */
+  setIndexes?: number[];
+  /** sets were done once per side: even places left, odd right */
+  sides?: 1;
   sid?: string;
   /** a starting load from before the app */
   base?: 1;
@@ -40,12 +45,19 @@ const stationIndex = $derived.by(() => {
       const tpl = templateOfLogKey(k),
         si = slotIndexOfLogKey(k),
         sl = templates[tpl]?.slots[si],
-        sets = arr.filter((x): x is SetEntry => !!x);
+        sets = arr.filter((x): x is SetEntry => !!x),
+        setIndexes = arr.flatMap((x, setIndex) => (x ? [setIndex] : []));
       const ex = sl && exerciseOfLoggedSlot(s, tpl, si);
       if (!ex || !sets.length) continue;
       const station = stationKey(ex, s.gym);
       if (!index.has(station)) index.set(station, []);
-      index.get(station)!.push({date: s.date, sets, sid: s.id});
+      index.get(station)!.push({
+        date: s.date,
+        sets,
+        setIndexes,
+        ...(EX[ex].uni && s.unilateralSetsPerSide && {sides: 1 as const}),
+        sid: s.id,
+      });
     }
   }
   return index;
@@ -74,10 +86,17 @@ export function strengthTrendPercent(h: HistoryEntry[]): number | null {
   );
   return Number.isFinite(percent) ? percent : null;
 }
+/** that day's set at the same place; if it wasn't logged, the first of the same side, else the day's first */
+function setAt({sets, setIndexes, sides}: HistoryEntry, setIndex: number): SetEntry | undefined {
+  if (!setIndexes) return sets[setIndex] || sets[0];
+  const sameSet = setIndexes.indexOf(setIndex),
+    sameSide = sides ? setIndexes.findIndex((x) => sideOfSet(x) === sideOfSet(setIndex)) : -1;
+  return sets[sameSet >= 0 ? sameSet : Math.max(0, sameSide)];
+}
 export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetEntry | null {
   const h = exHistory(key, beforeSid);
   for (let i = h.length - 1; i >= 0; i--) {
-    const x = h[i].sets[setIdx] || h[i].sets[0];
+    const x = setAt(h[i], setIdx);
     if (x) return x;
   }
   return null;
@@ -190,7 +209,7 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
       .filter((x): x is {id: string; e: HistoryEntry} => !!x.e)
       .sort((a, b) => b.e.date.localeCompare(a.e.date))[0];
     if (src) {
-      const x = src.e.sets[setIdx] || src.e.sets[0];
+      const x = setAt(src.e, setIdx) as SetEntry;
       return {
         ...fromSet(x, VISIT_ESTIMATE_STRENGTH, t, lo, hi, step, mx),
         why: 'Estimate: ' + Math.round((1 - VISIT_ESTIMATE_STRENGTH) * 100) + '% under ' + gymName(src.id),

@@ -7,6 +7,9 @@ export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const WEEKDAY_LETTERS = WEEKDAYS.map((day) => day[0]);
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const dateKey = (d: Date): DateKey => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+/** a real day written as a DateKey (data from another account or device may hold anything) */
+export const isDateKey = (value: unknown): value is DateKey =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(pd(value)) === value;
 export const pd = (s: DateKey) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
