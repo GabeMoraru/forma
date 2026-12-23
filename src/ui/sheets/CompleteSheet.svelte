@@ -76,7 +76,7 @@
     <b>See your {name.toLowerCase()}</b><Icon name="right" size={18} />
   </button>
 {:else if next}
-  <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b><Icon name="week" size={18} /></p>
+  <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b></p>
 {/if}
 
 <div class="sheetFoot"><button class="primary" id="done" onclick={closeSheet}>Done</button></div>

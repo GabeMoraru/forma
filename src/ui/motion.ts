@@ -6,7 +6,7 @@ import {fade, fly, scale, slide, type TransitionConfig} from 'svelte/transition'
 
 const PRESSED = '[aria-pressed=true],[aria-current=true]';
 
-/** A choice group (Lift/No lift, set tabs, RIR, A/B): when the pick changes, its fill slides over from the old one. */
+/** A choice group (Lift/Rest, set tabs, RIR, A/B): when the pick changes, its fill slides over from the old one. */
 export const pill: Action<HTMLElement> = (group) => {
   let current = group.querySelector<HTMLElement>(':scope>' + PRESSED);
   // ends the slide in progress at once (its finish event would come a frame late)

@@ -82,6 +82,7 @@
 }
 .ssBody .load {
   grid-column: 2;
+  justify-self: end;
 }
 .ssBody > small {
   grid-column: 1/-1;

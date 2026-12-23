@@ -9,7 +9,7 @@
   // Gyms & days: a mode per weekday, and its gym when there are several
   const MODES: [DayMode, string][] = [
     ['pref', 'Lift'],
-    ['rest', 'No lift'],
+    ['rest', 'Rest'],
   ];
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const days = $derived(store.cfg.days || []);

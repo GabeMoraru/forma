@@ -40,6 +40,10 @@
   const crossedAt = $derived(tallyEnd + LEVEL_UP_MS * crossingAt(share(xpBefore, levelBefore)));
   const settledAt = $derived(tallyEnd + (leveled ? LEVEL_UP_MS : 700));
   const weekReached = $derived(earned.lines.some((line) => line.label.startsWith('Week')));
+  // the first is the medal; one an XP line already names (a block done) is not said twice
+  const otherBadges = $derived(
+    newBadges.slice(1).filter(({name}) => !earned.lines.some((line) => line.label === name)),
+  );
   const HOT = /^(Week|Block|Streak)/;
 
   // the old level shows until the bar crosses into the new one
@@ -97,10 +101,10 @@
         {line.label}
       </li>
     {/each}
-    {#if weekReached && streak}
+    {#if weekReached && streak && !newBadges.some(({family}) => family === 'streak')}
       <li class="reward streakUp" style="--at:{settledAt}ms"><Icon name="flame" size={14} /> {streak}-week streak</li>
     {/if}
-    {#each newBadges.slice(1) as badge, i (badge.id)}
+    {#each otherBadges as badge, i (badge.id)}
       <li class="reward badgeNew" style="--at:{settledAt + (i + 1) * 180}ms">
         <Icon name="star" size={14} />
         {badge.name}

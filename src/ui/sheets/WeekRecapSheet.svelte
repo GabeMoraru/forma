@@ -51,7 +51,7 @@
     </span>
     <span>{verdict}</span>
     {#if hit && week.streak}
-      <b class="recapStreak"><Icon name="flame" size={18} /><span use:pulse={streak}>{streak}</span> wk</b>
+      <b class="recapStreak"><Icon name="flame" size={18} /><span use:pulse={streak}>{streak}</span>-week streak</b>
     {/if}
   </div>
 {/if}
@@ -59,6 +59,6 @@
     {highlight}
   </p>{/if}
 {#if next}
-  <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b><Icon name="week" size={18} /></p>
+  <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b></p>
 {/if}
 <div class="sheetFoot"><button class="primary" id="recapDone" onclick={closeSheet}>Let’s go</button></div>

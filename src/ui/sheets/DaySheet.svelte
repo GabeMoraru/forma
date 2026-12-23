@@ -18,7 +18,7 @@
     skipMarks,
     workoutWith,
   } from '../../model/schedule.svelte.ts';
-  import {countSets} from '../../model/select.svelte.ts';
+  import {setsAsked} from '../../model/sets.ts';
   import {doneList, gymName, totalLogged} from '../../model/store.svelte.ts';
   import type {DateKey, PlannedSession, Session} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
@@ -67,7 +67,7 @@
 
 {#if session}
   <p class="note" id="dayFacts">
-    <b>{workoutName(session)}</b> · {gymName(session.gym)} · {plural(countSets(session), 'set')}{#if locked}
+    <b>{workoutName(session)}</b> · {gymName(session.gym)} · {plural(setsAsked(session), 'set')}{#if locked}
       · Started{/if}
   </p>
   {#if !locked}

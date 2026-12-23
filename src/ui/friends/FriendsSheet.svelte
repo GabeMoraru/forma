@@ -101,7 +101,7 @@
   <span class={['rank', onTarget && 'won']} use:pulse={entry.place}>{entry.place ?? ''}</span>
   <span class="avatar" aria-hidden="true">{avatarInitial(entry.name)}</span>
   <span class="name">
-    {entry.name}{#if entry.me && myHandle()}<em> (you)</em>{/if}
+    {entry.name}{#if entry.me && myHandle()}<em>(you)</em>{/if}
     {#if profile && (standing === 'started' || standing === 'notStarted')}
       <small class={['weekDone', onTarget && 'won']} use:pulse={profile.week.done}>
         <span class="weekPips" aria-hidden="true">
@@ -113,7 +113,7 @@
       <small>
         {entry.profileUnreadable
           ? 'Couldn’t load'
-          : {resting: 'Resting this week', noNews: 'Nothing new this week', notSharing: 'Not sharing right now'}[
+          : {resting: 'Off this week', noNews: 'Nothing new this week', notSharing: 'Not sharing right now'}[
               standing as 'resting' | 'noNews' | 'notSharing'
             ]}
       </small>

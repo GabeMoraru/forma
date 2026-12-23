@@ -66,8 +66,8 @@
       <span class="name">
         <ShortName ex={x.ex} /><small>
           <span class="nw">
-            <SetPips total={x.sl.sets} logged={loggedSets(session, x.i)} />{setsLabel(x.sl)} <span>·</span>
-          </span> <span class="nw">{x.sl.range.join('–')} reps</span>
+            <SetPips total={x.sl.sets} logged={loggedSets(session, x.i)} />{setsLabel(x.sl)}
+          </span> <span class="nw">· {x.sl.range.join('–')} reps</span>
         </small>
       </span>
       {@render load(x)}

@@ -4,6 +4,7 @@ import {openSheet} from '../../app/sheet.svelte.ts';
 import {isReloadingForNewBuild} from '../../app/update.ts';
 import UnavailableSheet from './UnavailableSheet.svelte';
 
+export const whyNotLoaded = () => (navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.');
 /** a lazy sheet's code; when it can't load (offline before it was ever cached) the sheet opens saying why, then it
     fails */
 export async function loadLazySheet<Module>(title: string, load: () => Promise<Module>): Promise<Module> {
@@ -13,7 +14,7 @@ export async function loadLazySheet<Module>(title: string, load: () => Promise<M
     // after a deploy the app reloads onto the new build instead (app/update.ts)
     if (!isReloadingForNewBuild())
       openSheet(title, UnavailableSheet, {
-        message: navigator.onLine ? 'Unable to open. Try again.' : 'Offline. Try again online.',
+        message: whyNotLoaded(),
       });
     throw error;
   }

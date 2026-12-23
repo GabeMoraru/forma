@@ -412,7 +412,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await p.waitForTimeout(50);
     assert.equal(await p.locator('#missedNote').count(), 0, 'due today is not missed');
     await at('2027-01-20');
-    assert.match(await note(), /^Lower A was due yesterday\. Add Sun to stay on target\./);
+    assert.match(await note(), /^Lower A was due yesterday\. One more day keeps you on target\./);
     assert.equal(await p.evaluate(() => T.dayStatus('2027-01-19').kind), 'missed');
     await finishOn('2027-01-20', 5);
     await p.locator('#missedNote').waitFor({state: 'detached'});
@@ -428,20 +428,29 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         const set = {load: 20, reps: 10, rir: 1};
         x.log[T.logKey(tpl, i)] = [set, set, set, {...set, restSkipped: 1}];
         T.store.sess = {uni: x};
-        return T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const lines = T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const shown = T.totalSets(T.muscleSets([x]));
+        x.log[T.logKey(tpl, i)].pop();
+        return {lines, shown, finished: T.setsAskedLogged(x)};
       }
     });
     assert(unilateral, 'a workout with a unilateral exercise');
     assert(
-      unilateral.includes('1 set ' + XP.set) && unilateral.includes('1 set, rest skipped ' + XP.setRestSkipped),
-      String(unilateral),
+      unilateral.lines.includes('1 set ' + XP.set) &&
+        unilateral.lines.includes('1 set, rest skipped ' + XP.setRestSkipped),
+      String(unilateral.lines),
+    );
+    assert.deepEqual(
+      [unilateral.shown, unilateral.finished],
+      [2, 1],
+      'the user sees pairs; one side alone is not finished',
     );
 
     // Progress shows the bonus this week's workouts earn (a week on target raises next week's)
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
     await p.waitForTimeout(50);
     await p.evaluate(() => T.openProgress());
-    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*wk streak$/);
+    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*-week streak$/);
     assert.match(await p.locator('#streakBonus').innerText(), /×1\.1$/);
     await p.evaluate(() => T.closeSheet());
 

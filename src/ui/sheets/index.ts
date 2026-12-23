@@ -16,7 +16,8 @@ import type SwapSheet from './SwapSheet.svelte';
 import {markWeekRecapSeen} from '../../app/recaps.ts';
 import {slotAt, workoutName} from '../../model/plan.svelte.ts';
 import {blockRecap, weekRecap} from '../../model/recap.ts';
-import {countLoggedSets, countSets, exAt, pagesOf} from '../../model/select.svelte.ts';
+import {exAt, pagesOf} from '../../model/select.svelte.ts';
+import {setsAsked, setsAskedLogged} from '../../model/sets.ts';
 
 type SwapActions = Pick<ComponentProps<typeof SwapSheet>, 'onswap' | 'onlater'>;
 /** a station's machine settings, note and weight step; Back returns to the sheet it came from (`back`), else closes */
@@ -38,10 +39,10 @@ export async function openJumpSheet(session: Session, view: Omit<ComponentProps<
 }
 /** sets are missing: asks before finishing */
 export async function openFinishSheet(session: Session) {
-  const {FinishSheet} = await loadLazySheet('Finish session?', loadMoreSheets);
-  return openSheet('Finish session?', FinishSheet, {
-    count: countLoggedSets(session),
-    total: countSets(session),
+  const {FinishSheet} = await loadLazySheet('Finish workout?', loadMoreSheets);
+  return openSheet('Finish workout?', FinishSheet, {
+    count: setsAskedLogged(session),
+    total: setsAsked(session),
     onconfirm: () => finishWorkout(session),
   });
 }
@@ -84,7 +85,7 @@ export function canAddToHomeScreen() {
     iOS = /iP(hone|ad|od)/.test(agent) || (agent.includes('Macintosh') && navigator.maxTouchPoints > 1);
   return iOS && !isHomeScreenApp();
 }
-/** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gym setup anywhere) */
+/** how to add Forma to the Home Screen: the demo (Welcome in Safari; Gyms anywhere) */
 export async function openHomeScreenGuide() {
   const {InstallSheet} = await loadLazySheet('Add to Home Screen', loadMoreSheets);
   return openSheet('Add to Home Screen', InstallSheet, {});
@@ -100,8 +101,11 @@ const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),
   loadBlockRecapSheet = () => import('./BlockRecapSheet.svelte'),
   loadFriendsSheet = () => import('../friends/FriendsSheet.svelte'),
   loadFriendSheet = () => import('../friends/FriendSheet.svelte');
+/** the Gyms screen (App.svelte) */
+export const loadSetupScreen = () => import('../screens/Setup.svelte');
 export const warmLazySheets = () =>
   Promise.all([
+    loadSetupScreen(),
     loadMoreSheets(),
     loadGuideSheet(),
     loadGuideSection(),
@@ -110,8 +114,7 @@ export const warmLazySheets = () =>
     loadProgressSheet(),
     loadWeekRecapSheet(),
     loadBlockRecapSheet(),
-    // drawn inside sheets and Today, loaded by the parts that show them
-    import('../friends/CheerCard.svelte'),
+    // drawn inside sheets, loaded by the parts that show them
     import('../parts/BodyMap.svelte'),
     import('../parts/Medal.svelte'),
     loadFriendsSheet(),

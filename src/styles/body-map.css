@@ -12,6 +12,13 @@
   touch-action: pan-y;
   cursor: grab;
 }
+@media (max-width: 370px) {
+  /* the figure steps aside for the picked muscle's exercises */
+  .bodyMap[data-mode='explore'] canvas {
+    width: calc(100% - 44px);
+    margin-left: 44px;
+  }
+}
 @media (max-height: 740px) {
   .bodyMap canvas {
     height: 290px;

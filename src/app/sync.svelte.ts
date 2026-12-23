@@ -67,7 +67,7 @@ export async function startSync() {
   await connectOrReport();
 }
 
-/** What the boot logo and the account (Gym setup) say while the account isn't in sync; '' when it is. A device with
+/** What the boot logo and the account (Gyms) say while the account isn't in sync; '' when it is. A device with
     nothing to show keeps the logo until the account's data comes (the setup screen would start over and overwrite the
     account's setup), so there it only waits. */
 export function syncProblemMessage(): string {

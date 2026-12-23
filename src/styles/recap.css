@@ -22,11 +22,13 @@
 }
 .recapStreak {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: baseline;
+  font-size: var(--t-label);
   margin-left: auto;
 }
 .recapStreak svg {
+  align-self: center;
+  margin-right: 4px;
   color: var(--warn);
 }
 .recapStreak span {

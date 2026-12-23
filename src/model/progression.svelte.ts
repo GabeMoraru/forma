@@ -202,7 +202,7 @@ export function currentAbsence(): {days: number; lighterPercent: number} | null 
   };
 }
 
-const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
+const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' · ' + rirLabel(e.rir) + ' RIR';
 const repsAdded = (n: number) => (n > 0 ? '+' + plural(n, 'rep') + ', ' : '');
 const latestAtOwnGyms = (ex: string): {gym: string; day: HistoryEntry} | undefined =>
   gyms()
@@ -234,7 +234,7 @@ export function prescribe(sess: Session | PlannedSession, slotIdx: number, setId
     };
   }
   if (last) {
-    const was = 'Last time ' + logLabel(last) + ' · ';
+    const was = 'Last time ' + logLabel(last) + ': ';
     if (layoff)
       return {
         // never above last time's weight, whatever reps were left then

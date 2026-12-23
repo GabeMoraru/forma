@@ -23,7 +23,7 @@
   import type {MuscleGroup} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
   import {pulse} from '../motion.ts';
-  import {shortName} from '../names.ts';
+  import ShortName from '../ShortName.svelte';
   import BodyMap from '../parts/BodyMap.svelte';
   import Medal from '../parts/Medal.svelte';
   import MedalCase from '../parts/MedalCase.svelte';
@@ -40,6 +40,8 @@
   const thisMonday = $derived(monday(today()));
   const thisWeek = $derived(weekMuscleSets(thisMonday));
   const mapMonday = $derived(thisWeek.size ? thisMonday : add(thisMonday, -7));
+  // the week the map shows, counted beside it
+  const mapWeek = $derived(weeks().find((w) => w.monday === mapMonday) ?? week);
   const ofMuscle = $derived(thisWeek.size ? thisWeek : weekMuscleSets(mapMonday));
   const exercisesOf = $derived.by(() => {
     const live = liveSession(),
@@ -76,7 +78,7 @@
     held: 'Short by skips or time off',
     saved: 'Kept by a streak saver',
     missed: 'Missed',
-    rest: 'No target',
+    rest: 'Off week',
     open: 'This week',
   };
   // the key names only what the strip shows
@@ -100,7 +102,7 @@
       <p><strong>{sets.done}</strong>/{sets.planned} sets</p>
       <ul>
         {#each exercisesOf.get(muscle)?.exercises ?? [] as [exercise, count] (exercise)}
-          <li>{count} × {shortName(exercise)}</li>
+          <li><ShortName ex={exercise} /> ×{count}</li>
         {/each}
       </ul>
     {:else}<p>Not planned</p>{/if}
@@ -112,7 +114,7 @@
     <span>Level</span><b>{progress.level}</b>
     {#if progress.streak}
       <span class="lvlStreak" id="streak">
-        <Icon name="flame" size={20} /><b>{progress.streak}</b><span>wk streak</span>
+        <Icon name="flame" size={20} /><b>{progress.streak}</b><span>-week streak</span>
       </span>
     {/if}
   </p>
@@ -129,14 +131,14 @@
 
 <div class="weekHead">
   <h3 class="cueHead">{mapMonday === thisMonday ? 'This week' : 'Last week'}</h3>
-  {#if week.excused}
+  {#if mapWeek.excused}
     <span class="weekPips" aria-hidden="true">
-      {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
+      {#each {length: mapWeek.target}, k (k)}<i class={[k < mapWeek.done && 'on']}></i>{/each}
     </span>
-    <span class="weekNote" data-result={week.result}>
-      {week.done} of {week.target} workouts{week.result === 'held' && progress.streak ? ' · streak kept' : ''}
+    <span class="weekNote" data-result={mapWeek.result}>
+      {mapWeek.done} of {mapWeek.target} workouts{mapWeek.result === 'held' && progress.streak ? ' · streak kept' : ''}
     </span>
-  {:else}<span class="weekNote">Rest week</span>{/if}
+  {:else}<span class="weekNote">Off week</span>{/if}
 </div>
 <BodyMap bind:picked {heat} {values} details={muscleDetails} />
 

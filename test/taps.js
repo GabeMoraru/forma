@@ -652,7 +652,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     // (a sheet is crawled from whichever scene reaches it first: shards apart, both would)
     const scenes = [
       {name: 'Welcome', part: 'setup', state: 'fresh', path: []},
-      {name: 'Gym setup (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
+      {name: 'Gyms (onboarding)', part: 'setup', state: 'setup', path: [{eval: 'T.goTo("setup")'}]},
       {name: 'Schedule (onboarding)', part: 'setup', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Today', part: 'today', state: 'planned', path: []},
       // a skip says where the workout went, under Start, with Undo

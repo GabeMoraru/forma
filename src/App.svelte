@@ -18,10 +18,10 @@
   import Library from './ui/screens/Library.svelte';
   import Schedule from './ui/screens/Schedule.svelte';
   import Session from './ui/screens/Session.svelte';
-  import Setup from './ui/screens/Setup.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {openFriends, openGuide} from './ui/sheets/index.ts';
+  import {whyNotLoaded} from './ui/sheets/lazy.ts';
+  import {loadSetupScreen, openFriends, openGuide} from './ui/sheets/index.ts';
 
   keepWeeksSettled();
   watchFriends(() => openFriends());
@@ -33,6 +33,10 @@
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
   const screen = $derived(authState.signedOut || !store.cfg.gyms ? 'welcome' : ui.view);
+  // Gyms loads apart from the first screen: warmed with the lazy sheets, and here for a first run, whose next step it is
+  $effect(() => {
+    if (screen === 'welcome') void loadSetupScreen().catch(() => {});
+  });
   const headerHidden = $derived(screen === 'sess' || screen === 'welcome');
   const tabsHidden = $derived(!!store.cfg.onboarding);
 
@@ -147,7 +151,13 @@
   {:else if screen === 'hist'}
     <Library />
   {:else if screen === 'setup'}
-    <Setup />
+    {#await loadSetupScreen() then { default: Setup }}
+      <Setup />
+    {:catch}
+      <p class="note problem" role="alert">
+        {whyNotLoaded()}
+      </p>
+    {/await}
   {:else}
     <Today />
   {/if}

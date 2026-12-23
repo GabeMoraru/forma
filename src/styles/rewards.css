@@ -96,6 +96,11 @@
   font-size: 0.9375rem;
   text-align: left;
 }
+/* what comes next is only said: no fill, nothing to tap */
+p.nextUp {
+  padding: 4px 0;
+  background: none;
+}
 .nextUp span {
   color: var(--muted);
   font-size: var(--t-label);
@@ -266,9 +271,7 @@
 }
 .bestName {
   display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .bestRows .name small {
   font-size: 0.75rem;
@@ -345,9 +348,9 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin: 12px calc(-1 * var(--pad)) calc(-24px - var(--bottom));
-  padding: 6px var(--pad) calc(20px + var(--bottom));
-  background: linear-gradient(#19192200, var(--surface) 18px);
+  margin: 0 calc(-1 * var(--pad)) calc(-24px - var(--bottom));
+  padding: 22px var(--pad) calc(20px + var(--bottom));
+  background: linear-gradient(#19192200, #191922e6 14px, var(--surface) 22px);
 }
 .sheetFoot .primary {
   margin: 0;

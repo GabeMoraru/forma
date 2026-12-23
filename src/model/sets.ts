@@ -2,9 +2,9 @@
    logged set (the next set, and the rest before it). Rules only: app/session.ts `logSet` writes the set. */
 import {logKey} from './keys.ts';
 import {slotAt} from './plan.svelte.ts';
-import {setSeq} from './select.svelte.ts';
+import {mainSlotsOf, setSeq} from './select.svelte.ts';
 import {loggedSets} from './store.svelte.ts';
-import type {Session, Slot, SlotView} from './types.ts';
+import type {PlannedSession, Session, Slot, SlotView} from './types.ts';
 
 /* ---------- sets done once per side (Left, Right) ---------- */
 /** sets of each side when every set is done once per side (Left, Right), else all of the slot's sets */
@@ -13,6 +13,21 @@ export const setsPerSide = (sl: Pick<Slot, 'sets' | 'sides'>) => (sl.sides ? sl.
 export const sideOfSet = (setIndex: number): 'left' | 'right' => (setIndex % 2 ? 'right' : 'left');
 /** the round (0-based) of a per-side set: Left 1 and Right 1 are round 0 */
 export const roundOfSet = (setIndex: number) => setIndex >> 1;
+/* Every set count the user sees takes a Left and Right pair as one set, as XP does. */
+/** how many sets a slot's log entries are */
+export const setsIn = (entries: Session['log'][string] | undefined, perSide: boolean) =>
+  new Set((entries ?? []).flatMap((x, k) => (x ? [perSide ? roundOfSet(k) : k] : []))).size;
+/** how many sets of a slot are finished in an open workout: both sides of a pair are in */
+export const setsFinished = (s: Session, {sl, i}: SlotView) => {
+  const isIn = (k: number) => !!s.log[logKey(s.tpl, i)]?.[k];
+  return Array.from({length: setsPerSide(sl)}, (_, n) => n).filter((n) =>
+    sl.sides ? isIn(2 * n) && isIn(2 * n + 1) : isIn(n),
+  ).length;
+};
+/** the sets a workout asks for, and how many of those are logged: optional exercises don't count */
+export const setsAsked = (s: Session | PlannedSession) =>
+  mainSlotsOf(s).reduce((sum, {sl}) => sum + setsPerSide(sl), 0);
+export const setsAskedLogged = (s: Session) => mainSlotsOf(s).reduce((sum, x) => sum + setsFinished(s, x), 0);
 
 /* ---------- logging ---------- */
 /** a set's place on its screen: e = which exercise of the screen (0 = A), k = its set index */

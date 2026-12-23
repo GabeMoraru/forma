@@ -320,7 +320,7 @@ CASES.push(
     want: ['2026-12-19 UB', '2026-12-22 LB', '2026-12-23 UA', '2026-12-26 LA'],
   },
   {
-    name: 'one lift day a week and that Monday is No lift: the plan carries on from the Monday after',
+    name: 'one lift day a week and that Monday is Rest: the plan carries on from the Monday after',
     now: '2026-12-17T12:00:00',
     cfg: fresh({days: week([1]), skip: {'2026-12-21': 1}}),
     sess: {},

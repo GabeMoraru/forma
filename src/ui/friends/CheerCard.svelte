@@ -1,5 +1,7 @@
-<!-- Today: friends cheered your workouts. Cheer back in one tap, open Friends, or close; it shows once. -->
+<!-- Today: friends cheered your workouts. Cheer back in one tap, open Friends, or close; it shows once.
+     `otherwise`: what takes the place when there are none. -->
 <script lang="ts">
+  import type {Snippet} from 'svelte';
   import {
     cheerName,
     cheersForToday,
@@ -14,6 +16,7 @@
   import {openFriends} from '../sheets/index.ts';
   import HeartMark from './HeartMark.svelte';
 
+  let {otherwise}: {otherwise: Snippet} = $props();
   /** how long the card says "Cheered" before it folds away */
   const ANSWERED_MS = 1800;
   // once answered the cheers count as seen: the card keeps them while it says so
@@ -67,4 +70,4 @@
     {/if}
     {#if problem}<p class="note problem" id="cheerBackProblem" role="alert" transition:grow>{problem}</p>{/if}
   </section>
-{/if}
+{:else}{@render otherwise()}{/if}
