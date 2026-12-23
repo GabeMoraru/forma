@@ -1,10 +1,13 @@
-<!-- What a finished workout earned, played as a reward once the sheet's stats are in: each line pops in and adds to the
-     total, the level bar fills (a level-up fills it, bursts and starts the next level), then the streak and new badges. -->
+<!-- What a finished workout earned, played once the sheet's stats are in: each line pops in and adds to the total, the
+     level bar fills, then the one big thing it earned (a badge, else a level) is struck as a medal; other badges are
+     chips. -->
 <script lang="ts">
   import type {Action} from 'svelte/action';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
-  import {levelOf, levelStart, type SessionPoints} from '../../model/points.svelte.ts';
+  import {levelOf, levelStart, type Badge, type SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
+  import {badgeLook, levelLook} from './medals.ts';
+  import StrikeRow from './StrikeRow.svelte';
   import XpBar from './XpBar.svelte';
 
   let {
@@ -12,23 +15,34 @@
     xpBefore,
     streak,
     newBadges,
-  }: {earned: SessionPoints; xpBefore: number; streak: number; newBadges: string[]} = $props();
+    oneMoreFor,
+    start = 1000,
+    onspotlight,
+  }: {
+    earned: SessionPoints;
+    xpBefore: number;
+    streak: number;
+    newBadges: Badge[];
+    oneMoreFor: string;
+    /** ms after the sheet opens that the first line lands */
+    start?: number;
+    onspotlight: (on: boolean) => void;
+  } = $props();
 
-  // ms after the sheet opens: the stats above finish arriving at about 1 s
-  const START = 1000,
-    STEP = 160,
+  const STEP = 140,
     LEVEL_UP_MS = 1300;
   const levelBefore = $derived(levelOf(xpBefore));
   const xpAfter = $derived(xpBefore + earned.total);
   const levelAfter = $derived(levelOf(xpAfter));
   const leveled = $derived(levelAfter > levelBefore);
   const share = (xp: number, level: number) => (xp - levelStart(level)) / (levelStart(level + 1) - levelStart(level));
-  const tallyEnd = $derived(START + earned.lines.length * STEP + 150);
+  const tallyEnd = $derived(start + earned.lines.length * STEP + 150);
   // the bar reaches the end of the old level just past halfway through its level-up fill
-  const burstAt = $derived(tallyEnd + LEVEL_UP_MS * 0.56);
-  const settledAt = $derived(tallyEnd + (leveled ? LEVEL_UP_MS : 800));
+  const crossedAt = $derived(tallyEnd + LEVEL_UP_MS * 0.55);
+  const settledAt = $derived(tallyEnd + (leveled ? LEVEL_UP_MS : 700));
   const weekReached = $derived(earned.lines.some((line) => line.label.startsWith('Week')));
   const HOT = /^(Week|Block|Streak)/;
+  const medal = $derived(newBadges.at(0));
 
   // the old level shows until the bar crosses into the new one
   let crossed = $state(reducedMotion.matches);
@@ -37,7 +51,7 @@
     if (!leveled || crossed) return;
     const timer = setTimeout(() => {
       crossed = true;
-    }, burstAt);
+    }, crossedAt);
     return () => clearTimeout(timer);
   });
 
@@ -56,7 +70,7 @@
             easing: EASE.spring,
           });
         },
-        START + i * STEP + 120,
+        start + i * STEP + 120,
       ),
     );
     return {destroy: () => timers.forEach(clearTimeout)};
@@ -64,35 +78,16 @@
 </script>
 
 <div class="xpGain" style="--i:4">
-  {#if leveled}
-    <!-- the level-up headline lands over the card as the bar crosses into the new level, then clears -->
-    <p class="levelBanner" style="--at:{burstAt}ms" aria-hidden="true">
-      <i class="burst big">
-        {#each {length: 18}, k (k)}<i style="--a:{k * 20}deg"></i>{/each}
-      </i>
-      <span>Level up</span><b>{levelAfter}</b>
-    </p>
-  {/if}
   <p class="xpHead">
     <b>+<span use:tally={earned.lines.map((line) => line.xp)}>{earned.total}</span> XP</b>
-    <span class={['lvlChip', leveled && 'levelUp']} style="--at:{burstAt}ms">
-      {#if leveled}
-        <i class="burst" aria-hidden="true">
-          {#each {length: 12}, k (k)}<i style="--a:{k * 30}deg"></i>{/each}
-        </i>
-      {/if}
+    <span class={['lvlChip', leveled && 'levelUp']} style="--at:{crossedAt}ms">
       {leveled && crossed ? 'Level up · ' + shownLevel : 'Level ' + shownLevel}
     </span>
   </p>
-  <XpBar
-    from={leveled ? share(xpBefore, levelBefore) : share(xpBefore, levelAfter)}
-    to={share(xpAfter, levelAfter)}
-    levelUp={leveled}
-    delay={tallyEnd}
-  />
+  <XpBar from={share(xpBefore, levelBefore)} to={share(xpAfter, levelAfter)} levelUp={leveled} delay={tallyEnd} />
   <ul class="xpChips">
     {#each earned.lines as line, i (line.label)}
-      <li class={[HOT.test(line.label) && 'hot']} style="--at:{START + i * STEP}ms">
+      <li class={[HOT.test(line.label) && 'hot']} style="--at:{start + i * STEP}ms">
         {#if line.label.startsWith('Week')}<Icon name="flame" size={14} />{/if}<b>+{line.xp}</b>
         {line.label}
       </li>
@@ -100,8 +95,31 @@
     {#if weekReached && streak}
       <li class="reward streakUp" style="--at:{settledAt}ms"><Icon name="flame" size={14} /> {streak}-week streak</li>
     {/if}
-    {#each newBadges as badge, i (badge)}
-      <li class="reward badgeNew" style="--at:{settledAt + (i + 1) * 220}ms"><Icon name="star" size={14} /> {badge}</li>
+    {#each newBadges.slice(1) as badge, i (badge.id)}
+      <li class="reward badgeNew" style="--at:{settledAt + (i + 1) * 180}ms">
+        <Icon name="star" size={14} />
+        {badge.name}
+      </li>
     {/each}
+    {#if oneMoreFor}<li class="reward oneMore" style="--at:{settledAt + 180}ms">1 more for {oneMoreFor}</li>{/if}
   </ul>
+  {#if medal}
+    <StrikeRow
+      look={badgeLook(medal)}
+      name={medal.name}
+      before="A new badge"
+      kind="New badge"
+      delay={settledAt}
+      {onspotlight}
+    />
+  {:else if leveled}
+    <StrikeRow
+      look={levelLook(levelAfter)}
+      name="Level {levelAfter}"
+      before="Next level"
+      kind="Level up"
+      delay={crossedAt}
+      {onspotlight}
+    />
+  {/if}
 </div>

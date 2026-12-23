@@ -8,17 +8,15 @@
     to,
     levelUp = false,
     delay = 250,
-  }: {from?: number; to: number; levelUp?: boolean; delay?: number} = $props();
+    label = 'Level progress',
+  }: {from?: number; to: number; levelUp?: boolean; delay?: number; label?: string} = $props();
 
+  // the fill slides in at full size, so its rounded end keeps its shape
+  const at = (share: number) => `translateX(${(share - 1) * 100}%)`;
   const fill: Action<HTMLElement> = (bar) => {
     const frames = levelUp
-      ? [
-          {transform: `scaleX(${from})`},
-          {transform: 'scaleX(1)', offset: 0.55},
-          {transform: 'scaleX(0)', offset: 0.56},
-          {transform: `scaleX(${to})`},
-        ]
-      : [{transform: `scaleX(${from})`}, {transform: `scaleX(${to})`}];
+      ? [{transform: at(from)}, {transform: at(1), offset: 0.55}, {transform: at(0), offset: 0.56}, {transform: at(to)}]
+      : [{transform: at(from)}, {transform: at(to)}];
     // once full, a shine sweeps across it
     animate(bar, frames, {duration: levelUp ? 1300 : 800, delay, easing: EASE.out, fill: 'backwards'})
       ?.finished.then(() =>
@@ -31,6 +29,6 @@
   };
 </script>
 
-<span class="xpBar" role="progressbar" aria-label="Level progress" aria-valuenow={Math.round(to * 100)}>
-  <b style:transform="scaleX({to})" use:fill><i class="shine"></i></b>
+<span class="xpBar" role="progressbar" aria-label={label} aria-valuenow={Math.round(to * 100)}>
+  <b style:transform={at(to)} use:fill><i class="shine"></i></b>
 </span>

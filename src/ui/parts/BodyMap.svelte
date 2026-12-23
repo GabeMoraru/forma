@@ -5,8 +5,10 @@
   import type {Snippet} from 'svelte';
   import type {Attachment} from 'svelte/attachments';
   import {untrack} from 'svelte';
+  import {reducedMotion} from '../../lib/motion.ts';
   import {MUSC} from '../../model/catalog.ts';
   import type {MuscleGroup} from '../../model/types.ts';
+  import {pill} from '../motion.ts';
   import {mountBodyMap, type BodyMapView, type MuscleHeat} from '../demo/bodyMap.ts';
 
   let {
@@ -21,13 +23,14 @@
     mode?: 'explore' | 'reveal';
     /** explore: the muscle picked; null picks the most lit one */
     picked?: MuscleGroup | null;
-    /** explore: short text on a muscle's button, e.g. "8 of 12" */
+    /** explore: short text on a muscle's button, e.g. "8/12"; muscles without one come last */
     values?: Partial<Record<MuscleGroup, string>>;
-    /** explore: what to say about the picked muscle, between the figure and the buttons */
+    /** explore: what to say about the picked muscle, beside the figure */
     details?: Snippet<[MuscleGroup]>;
   } = $props();
 
   const muscles = Object.keys(MUSC) as MuscleGroup[];
+  const inOrder = $derived([...muscles.filter((m) => values[m]), ...muscles.filter((m) => !values[m])]);
   const hottest = $derived(muscles.reduce((best, muscle) => ((heat[muscle] ?? 0) > (heat[best] ?? 0) ? muscle : best)));
   const shown = $derived(mode === 'explore' ? (picked ?? hottest) : null);
 
@@ -38,6 +41,17 @@
       return () => mounted.destroy();
     });
   $effect(() => view?.update({heat, picked: shown}));
+
+  // the picked muscle's button comes into view in its strip
+  let strip = $state<HTMLElement>();
+  $effect(() => {
+    const button = strip?.querySelector<HTMLElement>(`[data-muscle="${shown}"]`);
+    if (strip && button)
+      strip.scrollTo({
+        left: button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2,
+        behavior: reducedMotion.matches ? 'auto' : 'smooth',
+      });
+  });
 </script>
 
 <div class="bodyMap" data-mode={mode}>
@@ -45,8 +59,8 @@
   <canvas aria-hidden="true" {@attach map}></canvas>
   {#if shown}
     {@render details?.(shown)}
-    <div class="bodyMuscles" role="group" aria-label="Muscles">
-      {#each muscles as muscle (muscle)}
+    <div class="bodyMuscles" role="group" aria-label="Muscles" bind:this={strip} use:pill>
+      {#each inOrder as muscle (muscle)}
         <button data-muscle={muscle} aria-pressed={muscle === shown} onclick={() => (picked = muscle)}>
           <span>{MUSC[muscle]}</span>
           {#if values[muscle]}<small>{values[muscle]}</small>{/if}

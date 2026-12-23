@@ -3,9 +3,20 @@
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {EX, type EquipmentId} from '../model/catalog.ts';
+import {sessionBests, type PersonalBest} from '../model/bests.ts';
 import {logKey} from '../model/keys.ts';
+import {muscleHeat, muscleSets, totalSets} from '../model/muscles.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
-import {badges, points, sessionPoints, type SessionPoints} from '../model/points.svelte.ts';
+import {
+  badges,
+  badgesByFamily,
+  nextTier,
+  points,
+  sessionPoints,
+  type Badge,
+  type SessionPoints,
+} from '../model/points.svelte.ts';
+import {blockJustFinished} from '../model/recap.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {setLoggedAt} from '../model/sessions.ts';
 import {sessionComparison} from '../model/progression.svelte.ts';
@@ -23,7 +34,6 @@ import {onlyMachineOf, swapOptions} from '../model/swap.ts';
 import {
   gymById,
   gymFor,
-  gymName,
   isUnloggedWorkout,
   liveSession,
   loggedSets,
@@ -35,7 +45,7 @@ import {
   trainedOn,
   workoutMinutes,
 } from '../model/store.svelte.ts';
-import type {PlannedSession, Session, SetEntry} from '../model/types.ts';
+import type {MuscleGroup, PlannedSession, Session, SetEntry} from '../model/types.ts';
 import {goTo} from './navigation.ts';
 import {ui, type RestState} from './ui.svelte.ts';
 
@@ -304,22 +314,29 @@ export function nextWorkout(): {name: string; day: string} | null {
 export interface FinishedWorkout {
   name: string;
   sets: number;
-  gym: string;
-  up: number;
-  same: number;
-  down: number;
+  /** how much each muscle was trained (0-1), in training order */
+  muscleHeat: Partial<Record<MuscleGroup, number>>;
+  /** sets stronger than last time */
+  improved: number;
+  /** largest gain first */
+  bests: PersonalBest[];
   volume: number;
   minutes: number | null;
   next: {name: string; day: string} | null;
   earned: SessionPoints | null;
   xpBefore: number;
   streak: number;
-  newBadges: string[];
+  /** the highest metal first */
+  newBadges: Badge[];
+  /** the badge the next workout earns */
+  oneMoreFor: string;
+  /** the block this workout finished */
+  finishedBlock: {id: string; name: string} | null;
 }
 /** Marks a session done, goes back to Today, and returns how its sets compare with last time and what it earned. */
 export function finish(s: Session): FinishedWorkout {
   endRest();
-  const {up, same, down, volume} = sessionComparison(s);
+  const {up, volume} = sessionComparison(s);
   const xpBefore = points().xp,
     earnedBefore = new Set(
       badges()
@@ -332,13 +349,15 @@ export function finish(s: Session): FinishedWorkout {
   s.finished = Date.now();
   saveSess(s.id);
   goTo('today');
+  const muscles = muscleSets([s]),
+    [workoutsFamily] = badgesByFamily(),
+    next = nextTier(workoutsFamily);
   return {
     name: workoutName(s),
-    sets: totalLogged(s),
-    gym: gymName(s.gym),
-    up,
-    same,
-    down,
+    sets: totalSets(muscles),
+    muscleHeat: muscleHeat(muscles),
+    improved: up,
+    bests: sessionBests(s),
     volume: Math.round(volume),
     minutes: workoutMinutes(s),
     next: nextWorkout(),
@@ -347,6 +366,8 @@ export function finish(s: Session): FinishedWorkout {
     streak: points().streak,
     newBadges: badges()
       .filter((b) => b.earned && !earnedBefore.has(b.id))
-      .map((b) => b.name),
+      .sort((a, b) => b.rank - a.rank),
+    oneMoreFor: next && next.badge.need - next.count === 1 ? next.badge.name : '',
+    finishedBlock: blockJustFinished(),
   };
 }

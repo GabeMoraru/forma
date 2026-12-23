@@ -65,3 +65,10 @@ export const sessionBests = (s: Session): PersonalBest[] =>
         .slice(0, 1),
     )
     .sort((a, b) => b.gain - a.gain);
+/** Several sessions' bests, one per exercise, largest gain first. */
+export function bestsOf(sessions: Session[]): PersonalBest[] {
+  const top = new Map<string, PersonalBest>();
+  for (const best of sessions.flatMap(sessionBests).sort((a, b) => b.gain - a.gain))
+    if (!top.has(best.exercise)) top.set(best.exercise, best);
+  return [...top.values()];
+}

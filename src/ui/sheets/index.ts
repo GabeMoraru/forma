@@ -15,7 +15,9 @@ import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
 import UnavailableSheet from './UnavailableSheet.svelte';
+import {markWeekRecapSeen} from '../../app/recaps.ts';
 import {slotAt} from '../../model/plan.svelte.ts';
+import {blockRecap, weekRecap} from '../../model/recap.ts';
 import {exAt, pagesOf} from '../../model/select.svelte.ts';
 
 /** a station's machine settings and weight step; Back returns to the sheet it came from (`back`), else closes */
@@ -61,6 +63,8 @@ const loadGuideSheet = () => import('../guide/GuideSheet.svelte'),
   loadGuideSection = () => import('../guide/GuideSection.svelte'),
   loadGuideContent = () => import('../guide/content.ts'),
   loadProgressSheet = () => import('./ProgressSheet.svelte'),
+  loadWeekRecapSheet = () => import('./WeekRecapSheet.svelte'),
+  loadBlockRecapSheet = () => import('./BlockRecapSheet.svelte'),
   loadFriendsSheet = () => import('../friends/FriendsSheet.svelte'),
   loadFriendSheet = () => import('../friends/FriendSheet.svelte');
 export const warmLazySheets = () =>
@@ -69,6 +73,11 @@ export const warmLazySheets = () =>
     loadGuideSection(),
     loadGuideContent(),
     loadProgressSheet(),
+    loadWeekRecapSheet(),
+    loadBlockRecapSheet(),
+    // drawn inside sheets, loaded by the parts that show them
+    import('../parts/BodyMap.svelte'),
+    import('../parts/Medal.svelte'),
     loadFriendsSheet(),
     loadFriendSheet(),
   ]);
@@ -109,6 +118,21 @@ export async function openGuideSection(
 export async function openProgress(arrival: SheetArrival = 'forward') {
   const {default: ProgressSheet} = await loadLazySheet('Progress', loadProgressSheet);
   return openSheet('Progress', ProgressSheet, {}, {arrival});
+}
+/** how last week went; its card on Today goes once it is open */
+export async function openWeekRecap() {
+  const {default: WeekRecapSheet} = await loadLazySheet('Last week', loadWeekRecapSheet);
+  const recap = weekRecap();
+  if (!recap) return;
+  markWeekRecapSeen();
+  return openSheet('Last week', WeekRecapSheet, {recap});
+}
+/** a finished block, screen by screen; Back returns to `back` (Progress), else Close */
+export async function openBlockRecap(blockId: string, back?: () => void) {
+  const recap = blockRecap(blockId),
+    title = recap.block.name;
+  const {default: BlockRecapSheet} = await loadLazySheet(title, loadBlockRecapSheet);
+  return openSheet(title, BlockRecapSheet, {recap}, {onClose: back});
 }
 // where Friends' Back leads: the sheet it was opened from, if any (else it shows Close); kept while a friend's sheet is open
 let friendsBack: (() => void) | undefined;

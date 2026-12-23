@@ -20,13 +20,33 @@
   animation: pop 0.5s 0.15s var(--ease-spring) both;
 }
 .lvlTo {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 8px;
   color: var(--muted);
   font-size: var(--t-label);
   font-weight: 600;
 }
-.lvlHero .xpBar b {
-  animation: tlFill 0.8s 0.25s var(--ease-out) backwards;
+/* the streak, across from the level */
+.lvlStreak {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: auto;
+}
+.lvlStreak svg {
+  align-self: center;
+  color: var(--warn);
+}
+.lvlTitle .lvlStreak b {
+  font-size: 1.625rem;
+}
+.lvlTitle .lvlStreak span {
+  font-size: var(--t-label);
+}
+.lvlHero .note {
+  margin: 2px 0 0;
 }
 .ptStats div {
   animation-delay: calc(0.1s + var(--i) * 60ms);
@@ -36,54 +56,83 @@
   font-size: 0.75rem;
   color: var(--muted);
 }
-.weekDays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  text-align: center;
+.weekHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.weekHead .cueHead {
+  flex: 1;
+}
+.weekHead > * {
+  margin: 14px 0 4px;
+}
+.weekNote {
   color: var(--muted);
   font-size: var(--t-label);
   font-weight: 650;
 }
-.weekDays li {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  animation: enter 0.36s calc(0.2s + var(--i) * 35ms) var(--ease-out) both;
-}
-.weekDays i {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--surface-deep);
-}
-.weekDays [data-state='done'] i {
-  background: var(--mint);
-  color: var(--bg);
-}
-.weekDays [data-state='plan'] i {
-  box-shadow: inset 0 0 0 2px var(--violet);
-}
-.weekDays [data-state='skip'] i {
-  color: var(--muted);
-}
-.weekDays [data-state='dead'] i {
-  opacity: 0.4;
-}
-.weekDays [data-today] {
-  color: var(--text);
-}
-.weekNote {
-  margin-top: 10px;
-}
 .weekNote[data-result='hit'] {
   color: var(--mint);
 }
+/* the picked muscle, beside the figure */
+.bodyDetails {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+}
+.bodyDetails p {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.bodyDetails strong {
+  color: var(--text);
+  font:
+    600 1.625rem/1.3 Unbounded,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.bodyDetails ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.nextBadge {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--surface-deep);
+}
+.nextBadge .name > small {
+  margin: 0 0 1px;
+}
+.badgeProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.badgeProgress .xpBar {
+  flex: 1;
+  background: var(--raised);
+}
+.badgeProgress small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
 .weekStrip {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(var(--weeks, 12), 1fr);
   gap: 4px;
 }
 .weekStrip li,
@@ -129,59 +178,67 @@
 }
 .badges {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin: 0 0 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 4px;
 }
-.badges li {
+.badges button {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  align-content: center;
-  column-gap: 10px;
-  padding: 10px 12px;
+  justify-items: center;
+  width: 100%;
+  padding: 4px 0;
   border-radius: 16px;
-  background: var(--surface-deep);
-  color: var(--muted);
   font-size: var(--t-label);
-}
-.badges i {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--raised);
-}
-/* a badge without a hint centres its name on the icon */
-.badges li:not(:has(small)) i {
-  grid-row: auto;
-}
-.badges b {
-  font-weight: 700;
-  line-height: 1.2;
-}
-.badges small {
-  font-size: 0.75rem;
-  opacity: 0.8;
+  text-align: center;
+  color: var(--muted);
 }
 .badges .earned {
   color: var(--text);
 }
-.badges .earned i {
-  position: relative;
-  overflow: hidden;
-  background: var(--violet-soft);
-  color: var(--violet);
+.badges b {
+  margin-top: 6px;
+  font-weight: 700;
 }
-.badges .earned i:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 30%, #ffffff55 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: sweep 0.8s 0.6s var(--ease-in) both;
+.badges small,
+.medalTiers button {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.medalFront {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.medalFront > .text {
+  justify-self: start;
+}
+.medalFront .note {
+  margin: 2px 0 0;
+}
+.medalFront .badgeProgress {
+  width: min(100%, 240px);
+}
+.medalTiers {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.medalTiers button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 48px;
+  padding: 6px 1px;
+  border-radius: 12px;
+  transition: background-color var(--dur-fast);
+}
+.medalTiers [aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.pastBlock {
+  min-height: 60px;
 }
 .friendsLink {
   margin: 0 0 4px;

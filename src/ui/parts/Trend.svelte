@@ -15,7 +15,11 @@
     <svg viewBox="0 0 300 80" aria-hidden="true">
       <defs>
         <linearGradient id="area" x2="0" y2="1">
-          <stop stop-color="#78e1c3" stop-opacity=".24" /><stop offset="1" stop-color="#78e1c3" stop-opacity="0" />
+          <stop stop-color="var(--mint)" stop-opacity=".24" /><stop
+            offset="1"
+            stop-color="var(--mint)"
+            stop-opacity="0"
+          />
         </linearGradient>
       </defs>
       <polygon points="3,80 {sparkPts(history, 300, 80)} 297,80" fill="url(#area)" />

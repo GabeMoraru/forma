@@ -33,6 +33,7 @@
   import {finishWorkout, openFriends, openProgress} from '../sheets/index.ts';
   import {openDay, openTimeOff} from '../sheets/schedule.ts';
   import PlanChange from '../parts/PlanChange.svelte';
+  import RecapCard from '../parts/RecapCard.svelte';
   import {canShare, dismissShareOffer} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
@@ -135,9 +136,7 @@
       {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
     </button>
   {/if}
-  {#if ui.endedWeekSummary && !note}
-    <p class="note weekResult" id="weekResult" role="status" transition:grow>{ui.endedWeekSummary}</p>
-  {/if}
+  <RecapCard quiet={!!note} />
   {#if canShare() && !store.cfg.share && ui.serverData}
     <!-- signed in and never set up sharing (as the server's settings tell): invite them once, until they open Friends
          or close this -->

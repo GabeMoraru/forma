@@ -343,7 +343,7 @@ const ownLines = $derived.by(() => {
     if (!firstOfDay.has(s.date)) {
       firstOfDay.add(s.date);
       lines.push({label: 'Finished', xp: POINTS.finish});
-      if (sets.length >= (s.planned ?? countSets(s))) lines.push({label: 'Every set', xp: POINTS.allSets});
+      if (loggedEverySet(s)) lines.push({label: 'Every set', xp: POINTS.allSets});
     }
     out.set(s.id, lines);
   });
@@ -422,26 +422,131 @@ const progress = $derived.by((): Progress => {
 export const points = (): Progress => progress;
 
 /* ---------- badges ---------- */
+/* A family is one count and its tiers (badge id -> the count it takes). Ids are a contract: shared profiles hold them.
+   None rewards load, bests, or training more than planned. */
+const BADGE_FAMILIES = {
+  workouts: {
+    name: 'Workouts',
+    hint: 'Finish workouts.',
+    tiers: {first: 1, w10: 10, w25: 25, w50: 50, w100: 100, w200: 200},
+    title: (n: number) => (n === 1 ? 'First workout' : n + ' workouts'),
+  },
+  streak: {
+    name: 'Streak',
+    hint: 'Reach your target week after week.',
+    tiers: {s4: 4, s12: 12, s26: 26},
+    title: (n: number) => n + '-week streak',
+  },
+  weeks: {
+    name: 'On target',
+    hint: 'Weeks on target, in a row or not.',
+    tiers: {t4: 4, t12: 12, t26: 26, t52: 52},
+    title: (n: number) => n + ' weeks on target',
+  },
+  blocks: {
+    name: 'Blocks',
+    hint: 'Finish whole blocks.',
+    tiers: {block: 1, b3: 3, b6: 6},
+    title: (n: number) => (n === 1 ? 'Block done' : n + ' blocks'),
+  },
+  rest: {
+    name: 'Full rest',
+    hint: 'Workouts with no rest skipped.',
+    tiers: {r5: 5, r25: 25, r100: 100},
+    title: (n: number) => n + ' fully rested',
+  },
+  company: {
+    name: 'Good company',
+    hint: 'Cheer your friends’ workouts.',
+    tiers: {c1: 1, c10: 10, c50: 50},
+    title: (n: number) => plural(n, 'cheer') + ' sent',
+  },
+  everySet: {
+    name: 'Every set',
+    hint: 'Log every set of every workout in a week on target.',
+    tiers: {full: 1},
+    title: () => 'Every set for a week',
+  },
+  comeback: {
+    name: 'Comeback',
+    hint: 'Train again after a missed week.',
+    tiers: {comeback: 1},
+    title: () => 'Comeback',
+  },
+  visit: {name: 'Guest gym', hint: 'Train at another gym.', tiers: {visit: 1}, title: () => 'Guest gym'},
+} as const;
+export type BadgeFamilyId = keyof typeof BADGE_FAMILIES;
 export interface Badge {
   id: string;
+  family: BadgeFamilyId;
   name: string;
-  /** how to earn it, where the name doesn't say */
-  hint: string;
+  /** the family's count that earns it */
+  need: number;
+  /** its place in its family, low to high in three steps: the medal's metal */
+  rank: 0 | 1 | 2;
   earned: boolean;
 }
-const allBadges = $derived.by((): Badge[] => {
-  const {workouts, best} = progress,
-    real = doneList().filter((s) => loggedEntries(s).length),
-    blockDone = blocks().some((b) => doneList().length > blockEnd(b));
-  return [
-    {id: 'first', name: 'First workout', hint: '', earned: workouts >= 1},
-    {id: 'w10', name: '10 workouts', hint: '', earned: workouts >= 10},
-    {id: 'w50', name: '50 workouts', hint: '', earned: workouts >= 50},
-    {id: 'w100', name: '100 workouts', hint: '', earned: workouts >= 100},
-    {id: 'block', name: 'Block done', hint: 'Finish a whole block', earned: blockDone},
-    {id: 's4', name: '4-week streak', hint: 'On target 4 weeks running', earned: best >= 4},
-    {id: 's12', name: '12-week streak', hint: 'On target 12 weeks running', earned: best >= 12},
-    {id: 'visit', name: 'Guest gym', hint: 'Train at another gym', earned: real.some((s) => isVisit(s.gym))},
-  ];
+export interface BadgeFamily {
+  id: BadgeFamilyId;
+  name: string;
+  hint: string;
+  /** how far the next tier is counted */
+  count: number;
+  tiers: Badge[];
+}
+/** every prescribed set logged */
+export const loggedEverySet = (s: Session) => loggedEntries(s).length >= (s.planned ?? countSets(s));
+const badgeFamilies = $derived.by((): BadgeFamily[] => {
+  const {workouts, best, streak} = progress,
+    done = doneList(),
+    real = done.filter((s) => loggedEntries(s).length),
+    hitWeeks = weeks().filter((w) => w.result === 'hit'),
+    counts: Record<BadgeFamilyId, number> = {
+      workouts,
+      streak,
+      weeks: hitWeeks.length,
+      blocks: blocks().filter((b) => done.length > blockEnd(b)).length,
+      rest: real.filter((s) => loggedEntries(s).every((x) => !x.restSkipped)).length,
+      company: store.cfg.cheered?.length ?? 0,
+      everySet: +hitWeeks.some((w) => done.filter((s) => monday(s.date) === w.monday).every(loggedEverySet)),
+      comeback: +[...ledger.values()].some(({lines}) => lines.some((x) => x.label === 'Comeback')),
+      visit: +real.some((s) => isVisit(s.gym)),
+    };
+  return Object.entries(BADGE_FAMILIES).map(([key, {name, hint, tiers, title}]) => {
+    const id = key as BadgeFamilyId,
+      // a streak that ended still earned its badge
+      reached = id === 'streak' ? best : counts[id],
+      needs = Object.entries(tiers);
+    return {
+      id,
+      name,
+      hint,
+      count: counts[id],
+      tiers: needs.map(([badge, need], i) => ({
+        id: badge,
+        family: id,
+        name: title(need),
+        need,
+        rank: Math.floor((i * 3) / needs.length) as Badge['rank'],
+        earned: reached >= need,
+      })),
+    };
+  });
 });
-export const badges = (): Badge[] => allBadges;
+export const badgesByFamily = (): BadgeFamily[] => badgeFamilies;
+export const badges = (): Badge[] => badgeFamilies.flatMap((family) => family.tiers);
+export interface NextBadge {
+  badge: Badge;
+  count: number;
+}
+/** a family's next tier, and how far it is */
+export const nextTier = ({tiers, count}: BadgeFamily): NextBadge | null => {
+  const badge = tiers.find((tier) => !tier.earned);
+  return badge ? {badge, count} : null;
+};
+/** The nearest badge that takes counting. Never cheers: nobody is asked to send them. */
+export const nextBadge = (): NextBadge | null =>
+  badgeFamilies
+    .filter(({id, tiers}) => tiers.length > 1 && id !== 'company')
+    .flatMap((family) => nextTier(family) ?? [])
+    .reduce<NextBadge | null>((a, b) => (a && a.count / a.badge.need >= b.count / b.badge.need ? a : b), null);

@@ -34,6 +34,13 @@ export function muscleSets(sessions: Session[]): Map<MuscleGroup, MuscleSets> {
     }
   return out;
 }
+export const totalSets = (muscles: Map<MuscleGroup, MuscleSets>) =>
+  [...muscles.values()].reduce((sum, {sets}) => sum + sets, 0);
+/** How lit each trained muscle is on the body map (0-1): its sets against the most trained one's. */
+export function muscleHeat(muscles: Map<MuscleGroup, MuscleSets>): Partial<Record<MuscleGroup, number>> {
+  const most = Math.max(...[...muscles.values()].map(({sets}) => sets));
+  return Object.fromEntries([...muscles].map(([muscle, {sets}]) => [muscle, 0.4 + (0.6 * sets) / most]));
+}
 /** A calendar week's sets per muscle: `done`, and `planned` over its finished, open and still to come workouts. An
     optional exercise is planned only as far as it was done, so skipping it never looks like a gap. */
 export function weekMuscleSets(mondayDate: DateKey): Map<MuscleGroup, {done: number; planned: number}> {

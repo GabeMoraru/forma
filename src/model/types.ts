@@ -207,6 +207,10 @@ export interface Config {
   cheersSeen?: number;
   /** cheers sent, "<friend uid>_<session id>", newest last */
   cheered?: string[];
+  /** the last finished week (its Monday) whose recap was opened or closed on Today */
+  recapSeen?: DateKey;
+  /** the last finished block (its id) whose card was closed on Today */
+  blockRecapSeen?: string;
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;
