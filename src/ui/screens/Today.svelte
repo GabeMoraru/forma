@@ -87,13 +87,12 @@
   const changeGym = (gym: string) => refuse(chooseGym(gym, {live}));
   // how last week went: seen once, here (app/weeks.svelte.ts)
   onDestroy(() => (ui.endedWeekSummary = ''));
-  // skipping today (or its Undo) puts another day's workout here: the overview and its plan settle in again (the
-  // overview's parts: it is display: contents, with no box to move)
+  // skipping today (or its Undo) puts another day's workout here: the card, its plan and what follows settle in again
   let overview = $state<HTMLElement>(),
     planSection = $state<HTMLElement>();
   const redrawn = () =>
     tick().then(() => {
-      for (const part of [...(overview?.children ?? []), planSection])
+      for (const part of [...(overview?.querySelectorAll('.hero, .up') ?? []), planSection])
         arrive(
           part,
           [

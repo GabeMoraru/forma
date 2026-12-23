@@ -35,9 +35,13 @@
   margin: -10px 0 -18px;
 }
 /* under Start: why it couldn't, the last change to the plan (with Undo), or a missed workout */
-.heroNote {
+.heroNote,
+.heroNote.planChange {
   grid-column: 1;
   margin: 14px 0 0;
+}
+#addDay {
+  flex: none;
 }
 /* time off: no gym or counts between the date and the button */
 .hero .when:last-child {

@@ -223,7 +223,9 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Text button.** Violet label, no box, 44px target.
 
-**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. Once the workout is done it keeps the name, wears a mint check and offers Review workout; the check throws a spark into the week's pip. It morphs into the logger when the workout opens.
+**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. Once the workout is done it keeps the name, wears a mint check and offers Review workout; the check throws a spark into the week's pip. It morphs into the logger when the workout opens. On time off it says until when; its button is I’m back.
+
+**Under Start.** Nothing comes between the week chip and the hero. Below Start, one card at most: a missed workout's note, else cheers, a recap, the friends invite. It folds away when closed.
 
 **Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. It stands on the sheet itself, no frame; the picked muscle's sets sit beside it and a strip of muscle buttons runs below. On the finish sheet and both recaps the muscles catch one after another as the figure turns (2 s), with up to four numbers counting up either side of it (`RewardStage`).
 
@@ -231,7 +233,7 @@ A button that deletes is solid danger with dark ink, never the gradient.
 
 **Finish and recaps.** The stage, then rows on the sheet: bests (the old number stands, the new one rolls over it in mint), the XP well (raised track, chips), what is next. Weekly recap: the same stage, the week's marks filling, the streak ticking up. Block recap: up to four screens of one height, progress segments on top, Next under the thumb, and a 1080x1920 picture to share, weights only when switched on.
 
-**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
+**Logger (signature).** A surface card holding two steppers, the reps-in-reserve choices and Log set. A stepper is a deep well: label, large numeral, minus and plus keys. While it holds the prescribed number it wears a 1px mint ring; typing gives it a 2px violet ring. Under them one muted line says what this set was last time. A header line gives the warm-up weights until the first set is in. Below the card, one grouped card of 56px reference rows: History, Setup and notes, Swap exercise. A swap turns the exercise over in 3D (190 ms to its edge, 380 ms back; Undo turns the other way).
 
 **Choice.** Raised 46px buttons in a row; the pick's fill slides from the old one to the new. The target choice has a mint ring; it is already picked while weight and reps are on target. Moved off, the caption asks how many were left, in warn. Past failure is danger once picked.
 
