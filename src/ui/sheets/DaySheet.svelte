@@ -72,27 +72,29 @@
   </p>
   {#if !locked}
     <div class="dayActions">
-      <button
-        class="row"
-        id="moveDay"
-        aria-expanded={!!moveTo}
-        onclick={() => (moveTo = moveTo ? null : daysToMoveTo(date))}
-      >
-        <Icon name="week" /><span class="name">Move to another day</span><Icon name="down" size={17} />
-      </button>
-      {#if moveTo}
-        <div transition:grow>
-          <div class="dayChoices">
-            {#each moveTo as d (d)}
-              <button data-move={d} onclick={() => leave(() => moveDay(date, d))}>
-                {d === today() ? 'Today' : weekdayAndDayOfMonth(d)}
-              </button>
-            {:else}
-              <p class="note">No day nearby fits. Skip this one and it moves on.</p>
-            {/each}
+      <div>
+        <button
+          class="row"
+          id="moveDay"
+          aria-expanded={!!moveTo}
+          onclick={() => (moveTo = moveTo ? null : daysToMoveTo(date))}
+        >
+          <Icon name="week" /><span class="name">Move to another day</span><Icon name="down" size={17} />
+        </button>
+        {#if moveTo}
+          <div transition:grow>
+            <div class="dayChoices">
+              {#each moveTo as d (d)}
+                <button data-move={d} onclick={() => leave(() => moveDay(date, d))}>
+                  {d === today() ? 'Today' : weekdayAndDayOfMonth(d)}
+                </button>
+              {:else}
+                <p class="note">No day nearby fits. Skip this one and it moves on.</p>
+              {/each}
+            </div>
           </div>
-        </div>
-      {/if}
+        {/if}
+      </div>
       <button
         class="row"
         id="changeGym"

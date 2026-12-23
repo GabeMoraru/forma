@@ -257,7 +257,7 @@ canvas {
 }
 input {
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
   font-size: 1rem;
   width: 100%;

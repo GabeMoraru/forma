@@ -360,13 +360,14 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await p.waitForTimeout(50);
     assert.deepEqual((await weeks()).at(-1).slice(1, 5), [2, 2, 0, 'open'], 'Thu and Fri are left');
 
-    // a missed workout: said the day after, with a day that still saves the week; gone once a workout is finished
+    // a missed workout, once nothing newer is said there: said the day after, with a day that still saves the week; gone once a workout is finished
     await at('2027-01-19');
+    await p.evaluate(() => (T.ui.planChange = null));
     await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-18']);
     await p.waitForTimeout(50);
     assert.equal(await p.locator('#missedNote').count(), 0, 'due today is not missed');
     await at('2027-01-20');
-    assert.match(await note(), /^Lower A was due yesterday\. (Train today|Add \w{3}) to stay on target\./);
+    assert.match(await note(), /^Lower A was due yesterday\. Add Sun to stay on target\./);
     assert.equal(await p.evaluate(() => T.dayStatus('2027-01-19').kind), 'missed');
     await finishOn('2027-01-20', 5);
     await p.locator('#missedNote').waitFor({state: 'detached'});

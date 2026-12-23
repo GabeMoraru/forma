@@ -79,6 +79,12 @@
           "#f1f1f6"
         ]
       },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "canonical": "#6d6b88",
+        "tonalRamp": ["#15141f", "#312f42", "#504e68", "#6d6b88", "#9694b0", "#b8b6cf", "#d6d5e6", "#f1f1f8"]
+      },
       "text": {
         "role": "neutral",
         "displayName": "Text",

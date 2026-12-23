@@ -11,7 +11,7 @@
   import {doneList, gymIcon, gymName, store, usualGymFor} from '../../model/store.svelte.ts';
   import type {DateKey} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
-  import {grow} from '../motion.ts';
+  import {grow, pulse, rise} from '../motion.ts';
   import {openDay, openTimeOff} from '../sheets/schedule.ts';
   import PlanChange from './PlanChange.svelte';
 
@@ -69,6 +69,9 @@
     return out;
   });
   const timeOff = $derived(currentBreak());
+  const timeOffLabel = $derived(
+    timeOff ? `Time off ${shortDate(timeOff.from)} – ${shortDate(timeOff.to)}` : 'Taking time off?',
+  );
 
   let grid: HTMLElement;
   let prev: HTMLButtonElement, next: HTMLButtonElement;
@@ -175,7 +178,7 @@
     </div>
     <div class="calGrid" bind:this={grid}>
       {#each bands as band (band.key)}
-        <span class="dayBand" data-kind={band.kind} style="grid-area:{band.row}/{band.from}/auto/{band.to}">
+        <span class="dayBand" in:rise data-kind={band.kind} style="grid-area:{band.row}/{band.from}/auto/{band.to}">
           {band.to - band.from > 1 ? (band.kind === 'break' ? 'Time off' : 'Off week') : 'Off'}
         </span>
       {/each}
@@ -216,13 +219,16 @@
       {/if}
       <div class="calHint">
         <span>Tap a day to change it</span>
-        {#if store.cfg.onboarding}<!-- first the usual week -->
-        {:else if timeOff}
-          <button class="text" id="timeOff" onclick={() => openDay(timeOff.from < t ? t : timeOff.from)}>
-            Time off {shortDate(timeOff.from)} – {shortDate(timeOff.to)}
+        <!-- not on the first run: the usual week comes first -->
+        {#if !store.cfg.onboarding}
+          <button
+            class="text"
+            id="timeOff"
+            use:pulse={timeOffLabel}
+            onclick={() => (timeOff ? openDay(timeOff.from < t ? t : timeOff.from) : openTimeOff())}
+          >
+            {timeOffLabel}
           </button>
-        {:else}
-          <button class="text" id="timeOff" onclick={openTimeOff}>Taking time off?</button>
         {/if}
       </div>
     </div>

@@ -72,6 +72,7 @@
         min={from && add(from, 1)}
         max={from && add(from, MAX_BREAK_DAYS)}
         bind:value={back}
+        use:pulse={back}
       />
     </label>
   </div>
