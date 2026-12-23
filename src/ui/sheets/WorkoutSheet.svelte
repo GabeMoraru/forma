@@ -9,7 +9,7 @@
   import {gymName, totalLogged, workoutMinutes} from '../../model/store.svelte.ts';
   import type {Session, SetEntry} from '../../model/types.ts';
   import {tick} from 'svelte';
-  import {animate, EASE} from '../../lib/motion.ts';
+  import {animate, EASE, scrollIntoSight} from '../../lib/motion.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import {grow, popIn} from '../motion.ts';
   import SetEditor from '../parts/SetEditor.svelte';
@@ -110,6 +110,8 @@
           onremoved={(undo) => {
             editing = null;
             removed = {slotKey: x.slotKey, undo};
+            // its row, with Undo, can be above what the fields filled
+            void tick().then(() => scrollIntoSight(document.querySelector(`[data-slot="${x.slotKey}"]`)));
           }}
         />
       {/each}

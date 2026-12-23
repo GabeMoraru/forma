@@ -2,7 +2,7 @@
 <script lang="ts">
   import {flushSync} from 'svelte';
   import {correctSet, isLastSet, removeSet} from '../../app/session.ts';
-  import {animate} from '../../lib/motion.ts';
+  import {animate, scrollIntoSight} from '../../lib/motion.ts';
   import {PAST_FAILURE, RIRS, rirLabel, rirMeaning} from '../../model/catalog.ts';
   import {stationKey} from '../../model/keys.ts';
   import {stepOf} from '../../model/progression.svelte.ts';
@@ -92,7 +92,8 @@
   </div>
 {/snippet}
 
-<div class="setEditor" bind:this={editor} transition:grow>
+<!-- opened past the sheet's edge: once grown, it scrolls into view -->
+<div class="setEditor" bind:this={editor} transition:grow onintroend={() => scrollIntoSight(editor)}>
   <div class="steps">{@render stepper('load', 'Weight (lb)')}{@render stepper('reps', 'Reps')}</div>
   <div class="fieldRow">
     <span class="fieldLabel">RIR</span>

@@ -144,3 +144,6 @@ const moving = (element: Element | null) => !!element?.getAnimations().some((a) 
  */
 export const screenOrSheetMoving = () =>
   viewTransitionRunning() || moving(document.getElementById('panel')) || moving(document.getElementById('v'));
+/** Scrolls just enough to show an element whole. */
+export const scrollIntoSight = (element: Element | null | undefined) =>
+  element?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
