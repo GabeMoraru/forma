@@ -3,7 +3,7 @@
   import {EX} from '../../model/catalog.ts';
   import {HOW} from '../../model/how.ts';
   import {dateOfVisitGym, stationKey} from '../../model/keys.ts';
-  import {exerciseGyms, exHistory} from '../../model/select.svelte.ts';
+  import {exerciseGyms, exHistory} from '../../model/progression.svelte.ts';
   import {gymIcon, gymName, gyms, isVisit} from '../../model/store.svelte.ts';
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';

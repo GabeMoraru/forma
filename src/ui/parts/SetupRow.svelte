@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {stepOf} from '../../model/select.svelte.ts';
+  import {stepOf} from '../../model/progression.svelte.ts';
   import {store} from '../../model/store.svelte.ts';
   import Icon from '../Icon.svelte';
   import {SETUP_LABELS} from '../sheets/setupLabels.ts';

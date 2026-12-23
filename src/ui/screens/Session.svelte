@@ -15,16 +15,8 @@
   import {logKey, stationKey} from '../../model/keys.ts';
   import {workoutName} from '../../model/plan.svelte.ts';
   import {POINTS} from '../../model/points.svelte.ts';
-  import {
-    countLoggedSets,
-    countSets,
-    exHistory,
-    pagesOf,
-    prescribe,
-    setSeq,
-    stepOf,
-    warmupSets,
-  } from '../../model/select.svelte.ts';
+  import {exHistory, prescribe, stepOf} from '../../model/progression.svelte.ts';
+  import {countLoggedSets, countSets, pagesOf, setSeq, warmupSets} from '../../model/select.svelte.ts';
   import {isSetLogged, pageHasSetsLeft, readSetEntry, type SetPosition} from '../../model/sets.ts';
   import {loggedSets, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Session, SlotView} from '../../model/types.ts';

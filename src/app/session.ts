@@ -7,7 +7,8 @@ import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
-import {countLoggedSets, countSets, freezeVer, pagesOf, sessionComparison, setSeq} from '../model/select.svelte.ts';
+import {sessionComparison} from '../model/progression.svelte.ts';
+import {countLoggedSets, countSets, freezeVer, pagesOf, setSeq} from '../model/select.svelte.ts';
 import {nextSetAfter, pageHasSetsLeft, restAfterSet, type NextSet} from '../model/sets.ts';
 import {
   gymFor,

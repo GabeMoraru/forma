@@ -2,7 +2,7 @@
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {EX} from '../../model/catalog.ts';
   import {exerciseOfStation, gymOfStation} from '../../model/keys.ts';
-  import {stepOf} from '../../model/select.svelte.ts';
+  import {stepOf} from '../../model/progression.svelte.ts';
   import {gymName, saveCfg, store} from '../../model/store.svelte.ts';
   import {DEMO} from '../demo/form.ts';
   import {SETUP_LABELS} from './setupLabels.ts';

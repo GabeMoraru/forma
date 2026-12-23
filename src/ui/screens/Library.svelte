@@ -5,7 +5,8 @@
   import {fmtL, plural} from '../../lib/format.ts';
   import {animate} from '../../lib/motion.ts';
   import {EX, MUSC} from '../../model/catalog.ts';
-  import {exerciseGyms, sparkPts, stations, strengthTrendPercent} from '../../model/select.svelte.ts';
+  import {exerciseGyms, sparkPts, strengthTrendPercent} from '../../model/progression.svelte.ts';
+  import {stations} from '../../model/select.svelte.ts';
   import type {MuscleGroup} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';

@@ -2,7 +2,7 @@
    The Guide (ui/guide/content.ts) reads these, so its text follows. A started block keeps its length, focus and
    workouts (cfg.blockShapes, cfg.frozen); every other rule here applies at once, to the running block too. Changing
    ORDER (or its length) re-reads every past session's block and week: that needs a migration. Rules that read
-   these: plan.svelte.ts (blocks, sets, RIR, reps, rest), select.svelte.ts (exercise selection, progression),
+   these: plan.svelte.ts (blocks, sets, RIR, reps, rest), select.svelte.ts (exercise selection),
    schedule.svelte.ts and points.svelte.ts (the week). */
 import type {ExerciseId} from './catalog.ts';
 import type {BlockShape, Loading, MuscleGroup, TemplateId} from './types.ts';
@@ -87,7 +87,7 @@ export const REST_SECONDS = 150;
 export const COMPOUND_WARMUP_SETS = 2;
 export const ISOLATION_WARMUP_SETS = 1;
 
-/* ---------- progression (select.svelte.ts `prescribe`) ---------- */
+/* ---------- progression (progression.svelte.ts `prescribe`) ---------- */
 /** estimated strength = load × (1 + STRENGTH_PER_REP × (reps + RIR)): one rep is worth about 2.5% of the load */
 export const STRENGTH_PER_REP = 0.025;
 /** reps above the range a load climbs, when a weight step is too big to land in it, before the weight goes up */

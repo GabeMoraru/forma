@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type {HistoryEntry} from '../../model/select.svelte.ts';
+  import type {HistoryEntry} from '../../model/progression.svelte.ts';
   import Icon from '../Icon.svelte';
   import HistTable from './HistTable.svelte';
   import Trend from './Trend.svelte';

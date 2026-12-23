@@ -2,7 +2,7 @@
   import {shortDate} from '../../lib/dates.ts';
   import {fmtL} from '../../lib/format.ts';
   import {rirLabel} from '../../model/catalog.ts';
-  import type {HistoryEntry} from '../../model/select.svelte.ts';
+  import type {HistoryEntry} from '../../model/progression.svelte.ts';
 
   // newest first; pass a slice to show only recent sessions
   let {history, noHead = false}: {history: HistoryEntry[]; noHead?: boolean} = $props();

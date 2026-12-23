@@ -1,7 +1,7 @@
 <script lang="ts">
   import {shortDate} from '../../lib/dates.ts';
   import {fmtL} from '../../lib/format.ts';
-  import {sparkPts, strength, type HistoryEntry} from '../../model/select.svelte.ts';
+  import {sparkPts, strength, type HistoryEntry} from '../../model/progression.svelte.ts';
 
   // oldest first
   let {history}: {history: HistoryEntry[]} = $props();
