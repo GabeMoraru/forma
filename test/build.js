@@ -67,6 +67,9 @@ try {
   // "Set up my gym" appears once the device copy is read (a loading line shows first)
   await page.click('#go');
   await page.waitForSelector('main.setup', {timeout: 5000});
+  await page.click('#setupDone');
+  await page.click('#viewPlan');
+  await page.waitForSelector('main.today', {timeout: 5000});
   await page.waitForTimeout(300);
   assert.deepEqual(errors, []);
   console.log('Passed production bundle boot');

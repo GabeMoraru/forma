@@ -236,7 +236,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Sheet titles."
+        "purpose": "Section titles (17px) and sheet titles (19px), set in Unbounded."
       },
       "button": {
         "displayName": "Button",
@@ -439,7 +439,7 @@
       }
     ],
     "dos": [
-      "**Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.",
+      "**Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-move` 0.42s (screens, sheets, entrances), `--dur-slow` 0.7s.",
       "**Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.",
       "**Do** honor reduced motion: no movement, opacity fades of 150ms or less.",
       "**Do** read colors from the variables in `src/styles/base.css`.",

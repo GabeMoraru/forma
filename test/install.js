@@ -1,7 +1,7 @@
-// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it opens on a new user's first screen, before
-// sign-in or setup, plays every step and fits small phones (the touch dot presses each tap only once it is on it), pauses
-// like the exercise demos, is not offered again at the end of onboarding, and opens again from Gym setup; opened from the
-// Home Screen, or on other browsers, it never offers itself, but Gym setup still plays it again on request.
+// Run with Playwright. The Add to Home Screen guide: in iPhone Safari it is the welcome's main button, plays every step
+// and fits small phones (the touch dot presses each tap only once it is on it), pauses like the exercise demos, never
+// opens by itself, and opens again from Gym setup; in the Home Screen app and other browsers the welcome's main button
+// goes on instead, but Gym setup still plays the guide on request.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -50,7 +50,8 @@ async function finishOnboarding(p) {
           assert.equal(await guide.count(), 0, 'onboarding ends without the guide');
         };
         if (!userAgent || homeScreen) {
-          assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
+          assert.equal(await p.locator('#addToHomeScreen').count(), 0, 'no guide outside iPhone Safari');
+          assert.equal(await p.locator('#go.primary').count(), 1, 'setup is the main button');
           await onboardThen();
           assert.equal(await reopenRow(), 1, 'Gym setup offers the guide outside iPhone Safari too');
           assert.equal(
@@ -62,8 +63,9 @@ async function finishOnboarding(p) {
           assert.deepEqual(errors, []);
           return;
         }
-        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('a new user in Safari starts with the guide'));
-        assert.equal(await p.locator('#go').count(), 1, 'the guide opens over the first screen');
+        assert.equal(await guide.count(), 0, 'the welcome first, the guide on request');
+        await p.locator('#addToHomeScreen.primary').tap();
+        await guide.waitFor({timeout: 3000}).catch(() => assert.fail('Add to Home Screen opens the guide'));
         // every scene plays: the touch dot presses the element each tap names only once it is on it, and is gone on the
         // Home Screen.
         // Once it has landed, the page's clock skips the rest of the scene.

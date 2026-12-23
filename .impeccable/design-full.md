@@ -37,7 +37,7 @@ typography:
     lineHeight: 1.14
     letterSpacing: '-0.04em'
   title:
-    fontFamily: 'Manrope, -apple-system, sans-serif'
+    fontFamily: 'Unbounded, sans-serif'
     fontSize: '1.1875rem'
     fontWeight: 530
     lineHeight: 1.3
@@ -187,7 +187,7 @@ Near-black violet-tinted neutrals, one violet light, and mint as the sign of wor
 
 - **Display** (650, 28px on a phone): screen titles and the workout's name.
 - **Numeral** (600, 26 to 32px): weight, reps, rest countdown, finish stats.
-- **Headline** (800, 23px): the exercise in a workout. **Title** (530, 19px): sheet titles.
+- **Headline** (800, 23px): the exercise in a workout. **Title** (Unbounded 530, 17px a section, 19px a sheet): their headings.
 - **Body** (16px), **Body Compact** (15px): rows and choices. **Note** (14px, muted): explanations.
 - **Label** (650, 13px, muted): field labels and tabs. **Micro** (12px): row details and tags.
 
@@ -215,9 +215,15 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Primary button.** The light itself: a violet gradient (`linear-gradient(110deg, #dfd6ff, #bca5ff 85%)`), dark 800-weight label, 56px tall, 14px corners, full width. Pressed scales to 0.955; disabled is 0.4 opacity (Log set 0.75, since its label says when it unlocks); focus is a 3px ring.
 
+A button that deletes is solid danger with dark ink, never the gradient.
+
+**Welcome (signature).** The one screen before a plan exists. The 3D athlete works through three exercises on a violet stage that runs to the screen's top edge and falls off into night; headline, one line of pitch and the main button sit in the dark below. It never scrolls.
+
+**First-run choice.** Two tall cards, one picked: violet tint, 2px violet ring and a check that pops in. The next button docks at the foot, its consequence said over it ("First workout: Upper A, today").
+
 **Text button.** Violet label, no box, 44px target.
 
-**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. It morphs into the logger when the workout opens.
+**Hero card (signature).** Today's workout on a pale-to-deep violet gradient (`#ded7ff`, `#b79fff`, `#815de3`) with contour lines, a 3D dumbbell that can be turned, dark ink and a near-black Start button. Once the workout is done it keeps the name, wears a mint check and offers Review workout; the check throws a spark into the week's pip. It morphs into the logger when the workout opens.
 
 **Body map.** The demos' athlete in dark graphite clay on a near-black stage with a polished floor: one high soft key, a violet rim from the right, a cold one from the left. A trained muscle is an ember, dull red to muscle orange by how much of its work is done; it melts into the clay instead of ending in an edge. A thin violet line marks the picked muscle. On the finish sheet the muscles catch one after another as the figure turns (2 s), then it rests.
 
@@ -237,6 +243,8 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 **Select.** Raised, 12px corners, a small muted chevron of our own.
 
+**Workout sheet.** Each logged set is a raised chip; the one being corrected wears a 2px violet ring and the logger's own steppers and RIR choices open under it.
+
 **Tab bar.** Three icon-over-label tabs on blurred near-black; the current one is violet on a dark violet fill that slides between tabs.
 
 **Sheet.** Surface panel rising from the bottom on `--ease-sheet`, dragged down to close.
@@ -245,7 +253,7 @@ Soft rounded rectangles, tighter as they nest: sheets 28px, cards and wells 18px
 
 ### Do:
 
-- **Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-slow` 0.7s.
+- **Do** animate every tap that changes the screen, with `--ease-out`, `--ease-in`, `--ease-spring`, `--ease-sheet` and `--dur-fast` 0.18s, `--dur-base` 0.32s, `--dur-move` 0.42s (screens, sheets, entrances), `--dur-slow` 0.7s.
 - **Do** keep `--ease-spring` for small rewards and snaps: a pop, a logged pill, a level up.
 - **Do** honor reduced motion: no movement, opacity fades of 150ms or less.
 - **Do** read colors from the variables in `src/styles/base.css`.

@@ -189,7 +189,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'Tap a day to move its workout, change its gym or skip it.',
           'Tap a rest day to train then. The workouts after it shift.',
-          'Tap a finished workout to see its sets.',
+          'Tap a finished workout, then a set, to correct or remove it.',
           `Away or ill? Take time off, up to ${MAX_BREAK_DAYS} days. The plan waits and your streak holds.`,
         ],
       },

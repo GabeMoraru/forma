@@ -57,8 +57,19 @@ import open, {launch} from './support/app.js';
           '440x956@3',
         ])
           assert(sizes.includes(size), 'no launch screen for ' + size);
-        await tap('#sampleNext');
-        assert.equal(await p.locator('#sample canvas').getAttribute('data-rep'), 'hack');
+        // the welcome fits one screen; a swipe across the athlete changes the exercise and opens nothing
+        assert(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'the welcome scrolls');
+        await p.evaluate(() => {
+          const sample = document.getElementById('sample');
+          for (const [type, clientX] of [
+            ['pointerdown', 250],
+            ['pointerup', 120],
+          ])
+            sample.dispatchEvent(new PointerEvent(type, {pointerType: 'touch', clientX, clientY: 200, bubbles: true}));
+          sample.click();
+        });
+        assert.equal(await p.locator('#sample canvas').getAttribute('data-rep'), 'latM');
+        assert.equal(await p.locator('dialog[open]').count(), 0);
         await tap('#go');
         const tabsShown = () => p.locator('#tabs').isVisible();
         assert.equal(await tabsShown(), false, 'no tab bar during gym setup');
@@ -67,11 +78,14 @@ import open, {launch} from './support/app.js';
         assert.equal(await p.locator('[name=eq]:checked').count(), 0);
         await tap('#toggleEq');
         await tap('#gymForm .primary');
+        await tap('#fullGym');
+        assert.equal(await p.locator('#fullGym').getAttribute('aria-pressed'), 'true');
         await tap('#setupDone');
         await fits();
         const day = await p.evaluate(() => T.dow(T.today()));
         await tap(`[data-wd="${day}"][data-mode=pref]`);
         assert.equal(await tabsShown(), false, 'no tab bar on the onboarding schedule');
+        assert.match(await p.locator('#firstWorkout').innerText(), /^First workout: Upper A, today$/);
         await tap('#viewPlan');
         assert.equal(await tabsShown(), true, 'tab bar once onboarding ends');
         // the plan: Block 1 first; a block after an Off week starts the day after it, not at its first workout

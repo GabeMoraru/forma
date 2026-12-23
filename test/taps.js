@@ -16,6 +16,7 @@ import {availableParallelism} from 'node:os';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
+import {logKey, sessionId} from '../src/model/keys.ts';
 
 // pages at once: TAPS_PAGES (CI's taps jobs, alone on their runners), else half the cores (other test files run beside
 // this one), so a small runner isn't starved
@@ -39,7 +40,20 @@ const PER_KIND = 3;
 // [scene pattern, control pattern, reason]
 const EXEMPT = [];
 
-// signed in (the Firebase stand-in) and set up: Today invites to share, Progress, Friends
+// signed in (the Firebase stand-in), set up and today's workout done: Today shows it and invites to share, Progress, Friends
+const TODAY = new Date().toLocaleDateString('sv'),
+  FINISHED = {
+    id: sessionId(TODAY, 'UA'),
+    date: TODAY,
+    tpl: 'UA',
+    gym: 'home',
+    blk: 'a1',
+    micro: 1,
+    log: {[logKey('UA', 0)]: [100, 95].map((load) => ({load, reps: 6, rir: 1, ts: Date.now()}))},
+    done: true,
+    started: Date.now() - 3600000,
+    finished: Date.now(),
+  };
 const SIGNED_IN = {
   uid: 'u1',
   docs: {
@@ -56,6 +70,7 @@ const SIGNED_IN = {
         eqv: 2,
       }),
     },
+    ['data/users/u1/' + FINISHED.id]: {j: JSON.stringify(FINISHED)},
   },
 };
 
@@ -309,6 +324,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     watchVolatile = null;
     volatilePaths = [];
     for (const el of document.querySelectorAll('body *')) if (volatile.has(el)) volatilePaths.push(pathOf(el));
+    tools.markVolatile(volatilePaths);
     return volatilePaths;
   };
   const pathOf = (el) => {
@@ -318,9 +334,16 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   };
   // kept to mark them again after a tap that draws the scene anew (another gym's chip reopens its sheet)
   let volatilePaths = [];
+  // (one still on the page needs no marking: a sibling that left would point its path at another element)
+  const markedBy = new Map();
   tools.markVolatile = (paths) => {
     volatilePaths = paths;
-    for (const path of paths) for (const el of document.querySelectorAll(path)) volatile.add(el);
+    for (const path of paths) {
+      if (markedBy.get(path)?.isConnected) continue;
+      const el = document.querySelector(path);
+      if (el) volatile.add(el);
+      markedBy.set(path, el);
+    }
   };
 
   // ---- the scene: its controls, and a key for a screen or sheet already crawled
