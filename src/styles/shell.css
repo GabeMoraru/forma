@@ -362,3 +362,8 @@ html[data-nav] .logger {
     sans-serif;
   letter-spacing: -0.03em;
 }
+
+/* a sheet takes focus when it opens; its first control shows its own ring */
+#panel:focus-visible {
+  outline: none;
+}
