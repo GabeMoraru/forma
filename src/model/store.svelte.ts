@@ -2,10 +2,10 @@
 import {today} from '../lib/clock.svelte.ts';
 import {add, dow} from '../lib/dates.ts';
 import {EQALL} from './catalog.ts';
-import {generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
+import {dateOfVisitGym, generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
 import {blockShapeV1, ORDER, VAR} from './program.ts';
-import type {AppData, Config, DateKey, Gym, Session, Slot, TemplateId} from './types.ts';
+import type {AppData, Config, DateKey, Gym, PlanMarks, Session, Slot, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
   skip: {},
@@ -333,11 +333,13 @@ export const gymById = (id: string | null | undefined): Gym | undefined =>
 export const isVisit = (id: string | null | undefined) => !!id && !!store.cfg.visits?.[id];
 export const gymName = (id: string | null | undefined) => gymById(id)?.name || 'Removed gym';
 export const gymIcon = (id: string | null | undefined) => gymById(id)?.ic || 'pin';
-/** the gym a date trains at: today's override, else its weekday's, else the first gym */
-export const gymFor = (d: DateKey): string => {
-  const g = store.cfg.gym[d] || store.cfg.days?.[dow(d)]?.g;
+/** the usual week's gym for a date: its weekday's, else the first gym */
+export const usualGymFor = (d: DateKey): string => {
+  const g = store.cfg.days?.[dow(d)]?.g;
   return gymById(g) ? (g as string) : gyms()[0]?.id;
 };
+/** the gym a date trains at: its own override, else the usual week's */
+export const gymFor = (d: DateKey): string => (gymById(store.cfg.gym[d]) ? store.cfg.gym[d] : usualGymFor(d));
 /** A gym's heaviest dumbbell when none is given: a gym of your own is assumed to have a full rack. */
 export const DEFAULT_HEAVIEST_DUMBBELL_LB = 100;
 /** A one-off visit's heaviest dumbbell when none is given. Lower than your own gym's default, so first sets there
@@ -377,9 +379,20 @@ export function addVisitGym(date: DateKey, {db, eq}: Pick<Gym, 'db' | 'eq'>): st
   };
   return id;
 }
+/** the one-off gym used last (planned or trained at), and that date */
+export function lastVisit(): {id: string; lastUsed: DateKey} | undefined {
+  const used = [
+    ...Object.keys(store.cfg.visits).map((id) => ({id, lastUsed: dateOfVisitGym(id)})),
+    ...Object.entries(store.cfg.gym).map(([lastUsed, id]) => ({id, lastUsed})),
+  ].filter(({id, lastUsed}) => isVisit(id) && lastUsed <= today());
+  return used.sort((a, b) => (a.lastUsed < b.lastUsed ? -1 : 1)).at(-1);
+}
 export const dayMode = (d: DateKey) => (store.cfg.days?.[dow(d)]?.s === 'pref' ? 'pref' : 'rest');
-/** a day the plan trains on: a Lift day of the usual week, or a forced one */
-export const isLiftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
+/** a day of time off (cfg.breaks) */
+export const inBreak = (d: DateKey, breaks = store.cfg.breaks) => !!breaks?.some(({from, to}) => from <= d && d <= to);
+/** a day the plan trains on: a Lift day of the usual week or a forced one, outside time off */
+export const isLiftDay = (d: DateKey, {on, breaks}: PlanMarks = store.cfg) =>
+  !inBreak(d, breaks) && (dayMode(d) === 'pref' || !!on[d]);
 
 /* ---------- sessions ---------- */
 const finished = $derived(

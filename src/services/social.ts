@@ -105,10 +105,10 @@ const clampWhole = (x: number, lowest: number, highest: number) => Math.min(high
 const MAX_SETS_PER_WORKOUT = 100;
 /** workouts a friend's profile lists (the app shares its last 5) */
 const MAX_RECENT_SHARED = 5;
-/** the most XP one day's workout can earn: every set, finishing, every set done, the week's target and a block's end,
+/** the most XP one day's workout can earn: every set, finishing, every set done, the week's target, a block's end and a comeback,
     at the top streak bonus (one workout a day) */
 const MAX_XP_PER_WORKOUT = Math.round(
-  (MAX_SETS_PER_WORKOUT * POINTS.set + POINTS.finish + POINTS.allSets + POINTS.week + POINTS.block) *
+  (MAX_SETS_PER_WORKOUT * POINTS.set + POINTS.finish + POINTS.allSets + POINTS.week + POINTS.block + POINTS.comeback) *
     multiplierFor(STREAK_MAX_WEEKS),
 );
 /** A shared profile as another account wrote it: null unless every field has the shape the screens read. The rules

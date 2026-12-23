@@ -1,11 +1,11 @@
-/* A workout session's state changes: starting it, logging sets, the rest between sets, finishing, skipping today and
-   today's gym. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
+/* A workout session's state changes: starting it, logging sets, the rest between sets, finishing. Changing
+   the plan (skipping today, today's gym): app/planChanges.svelte.ts. The rules they follow live in model/ (sets.ts, plan, select, schedule); sheets open in ui/sheets. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {EX} from '../model/catalog.ts';
 import {logKey} from '../model/keys.ts';
 import {createSession, curBlock, freezeBlock, preview, workoutName} from '../model/plan.svelte.ts';
-import {badges, points, sessionPoints, SKIPS_EXCUSED, skipsInWeek, type SessionPoints} from '../model/points.svelte.ts';
+import {badges, points, sessionPoints, type SessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {sessionComparison} from '../model/progression.svelte.ts';
 import {countLoggedSets, countSets, freezeVer, pagesOf, setSeq} from '../model/select.svelte.ts';
@@ -21,7 +21,6 @@ import {
   store,
   totalLogged,
   trainedOn,
-  unloggedSessionToday,
   workoutMinutes,
 } from '../model/store.svelte.ts';
 import type {PlannedSession, Session, SetEntry} from '../model/types.ts';
@@ -60,6 +59,8 @@ export function startSess(next: PlannedSession): string {
     ui.session = {id: session.id, page: first < 0 ? 0 : first, set: undefined};
     ui.draft = {};
   }
+  // what was said about the plan is behind us once training starts
+  ui.planChange = null;
   goTo('sess');
   return '';
 }
@@ -253,39 +254,4 @@ export function finish(s: Session): FinishedWorkout {
       .filter((b) => b.earned && !earnedBefore.has(b.id))
       .map((b) => b.name),
   };
-}
-
-/* ---------- today ---------- */
-/** "Can't train today?": marks today No lift (the plan moves on) and removes a workout opened today with nothing
-    logged (Undo brings it back). Returns where the workout moved, whether this week now has more skips than it excuses, and
-    the undo. */
-export function skipToday(): {moved: {name: string; day: string} | null; streakAtRisk: boolean; undo: () => void} {
-  const skippedDate = today(),
-    unlogged = unloggedSessionToday(),
-    // a plain copy: the store's own object goes with the removal
-    removedWorkout = unlogged && (JSON.parse(JSON.stringify(unlogged)) as Session);
-  if (removedWorkout) void removeSess(removedWorkout.id);
-  store.cfg.skip[skippedDate] = 1;
-  saveCfg();
-  const undo = () => {
-    delete store.cfg.skip[skippedDate];
-    saveCfg();
-    if (removedWorkout) {
-      store.sess[removedWorkout.id] = removedWorkout;
-      saveSess(removedWorkout.id);
-    }
-  };
-  return {moved: nextWorkout(), streakAtRisk: skipsInWeek(skippedDate) > SKIPS_EXCUSED, undo};
-}
-/** Today's gym (later days follow the usual week). The open workout moves with it: its pinned exercises and unsaved
-    fields go, since another gym has other machines. */
-export function setTodaysGym(gymId: string, live?: Session) {
-  if (live && live.gym !== gymId) {
-    live.gym = gymId;
-    delete live.ex;
-    ui.draft = {};
-    saveSess(live.id);
-  }
-  store.cfg.gym[today()] = gymId;
-  saveCfg();
 }

@@ -305,9 +305,72 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert.match(await p.locator('#weekResult').innerText(), /Week on target/, 'Today says how the first week went');
     await at('2027-01-20');
 
-    // "Streak reset" only when there was a streak to lose
-    assert.doesNotMatch(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1})), /reset/);
-    assert.match(await p.evaluate(() => T.weekSummary({result: 'missed', multiplier: 1.1})), /Streak reset/);
+    // coming back: the first workout after a missed week earns the bonus, once; Today looks ahead instead of scolding
+    const note = () => p.locator('#missedNote').innerText();
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-12']);
+    await p.waitForTimeout(50);
+    assert.equal(await note(), `New week, fresh streak. Your next workout earns +${XP.comeback} XP.`);
+    await finishOn('2027-01-19', 5);
+    await finishOn('2027-01-20', 6);
+    const comeback = 'Comeback ' + XP.comeback;
+    assert((await lines(sessionId('2027-01-19', ORDER[1]))).includes(comeback), 'the first workout back');
+    assert(!(await lines(sessionId('2027-01-20', ORDER[2]))).includes(comeback), 'only the first');
+
+    // 4 weeks on target earn a streak saver: a short week with a workout spends it, one with none does not
+    const fourWeeks = ['2026-12-21', '2026-12-28', '2027-01-04'].flatMap((monday) =>
+      [0, 1, 3, 4].map((n) => new Date(Date.parse(monday) + n * 864e5).toISOString().slice(0, 10)),
+    );
+    const mondayWeeks = ['14', '15', '17', '18'].map((d) => '2026-12-' + d);
+    await seed(cfg(), [...mondayWeeks, ...fourWeeks, '2027-01-11']);
+    assert.deepEqual((await weeks()).at(-2).slice(3, 6), [1, 'saved', 4], 'one workout and the saver keep the streak');
+    assert.equal(await p.evaluate(() => T.points().saver), false, 'it is spent');
+    await seed(cfg(), [...mondayWeeks, ...fourWeeks]);
+    assert.deepEqual((await weeks()).at(-2).slice(3, 6), [0, 'missed', 0], 'no workout at all: missed');
+    assert.equal(await p.evaluate(() => T.points().saver), true, 'the saver waits');
+
+    // a workout moved to a rest day is no skip: another one that week is still excused
+    await seed(cfg({days: days([1, 2, 4, 6]), skip: {'2027-01-12': 1, '2027-01-16': 1}, on: {'2027-01-13': 1}}), [
+      ...TRAINED.slice(0, 4),
+      '2027-01-11',
+      '2027-01-13',
+      '2027-01-14',
+    ]);
+    assert.deepEqual((await weeks())[1].slice(1, 5), [4, 3, 3, 'held'], 'Tue moved to Wed, Sat skipped');
+
+    // time off, judged on return: 10 days away hold the streak (the app never opened meanwhile)
+    await seed(cfg({breaks: [{from: '2027-01-08', to: '2027-01-17'}]}), TRAINED.slice(0, 3));
+    assert.deepEqual(
+      (await weeks()).map((w) => w.slice(1, 6)),
+      [
+        [3, 3, 3, 'hit', 1],
+        [0, 0, 0, 'rest', 1],
+        [4, 4, 0, 'open', 1],
+      ],
+    );
+    // ended early, the week asks for the days left again
+    await at('2027-01-18');
+    await seed(cfg(), TRAINED.slice(0, 4));
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => T.takeTimeOff('2027-01-18', '2027-01-28')), '');
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[4], 'rest');
+    await at('2027-01-20');
+    assert.equal(await p.locator('#heroName').innerText(), 'Time off');
+    await p.locator('#endTimeOff').tap();
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [2, 2, 0, 'open'], 'Thu and Fri are left');
+
+    // a missed workout: said the day after, with a day that still saves the week; gone once a workout is finished
+    await at('2027-01-19');
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-18']);
+    await p.waitForTimeout(50);
+    assert.equal(await p.locator('#missedNote').count(), 0, 'due today is not missed');
+    await at('2027-01-20');
+    assert.match(await note(), /^Lower A was due yesterday\. (Train today|Add \w{3}) to stay on target\./);
+    assert.equal(await p.evaluate(() => T.dayStatus('2027-01-19').kind), 'missed');
+    await finishOn('2027-01-20', 5);
+    await p.locator('#missedNote').waitFor({state: 'detached'});
+    await at('2027-01-20');
 
     // a unilateral exercise's Left and Right are one set
     const unilateral = await p.evaluate(() => {

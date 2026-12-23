@@ -1,7 +1,7 @@
 // Run with Playwright. The Add to Home Screen guide: in iPhone Safari it opens on a new user's first screen, before
 // sign-in or setup, plays every step and fits small phones (the touch dot presses each tap only once it is on it), pauses
-// like the exercise demos, is not offered again at the end of onboarding, and opens again from Schedule; opened from the
-// Home Screen, or on other browsers, it never offers itself, but Schedule still plays it again on request.
+// like the exercise demos, is not offered again at the end of onboarding, and opens again from Gym setup; opened from the
+// Home Screen, or on other browsers, it never offers itself, but Gym setup still plays it again on request.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -38,9 +38,10 @@ async function finishOnboarding(p) {
         p.on('pageerror', (e) => errors.push(e.message));
         await open(p);
         const guide = p.locator('dialog .a2hsScreen');
-        // Schedule offers the guide again, everywhere
+        // Gym setup offers the guide again, everywhere
         const reopenRow = async () => {
           await p.locator('[data-view=week]').tap();
+          await p.locator('#gd').tap();
           return p.locator('#homeScreenGuide').count();
         };
         const onboardThen = async () => {
@@ -51,13 +52,13 @@ async function finishOnboarding(p) {
         if (!userAgent || homeScreen) {
           assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
           await onboardThen();
-          assert.equal(await reopenRow(), 1, 'Schedule offers the guide outside iPhone Safari too');
+          assert.equal(await reopenRow(), 1, 'Gym setup offers the guide outside iPhone Safari too');
           assert.equal(
             (await p.locator('#homeScreenGuide .name').innerText()).split('\n')[0].trim(),
             'Home Screen guide',
           );
           await p.locator('#homeScreenGuide').tap();
-          await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row plays the guide again'));
+          await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Gym setup row plays the guide again'));
           assert.deepEqual(errors, []);
           return;
         }
@@ -120,7 +121,7 @@ async function finishOnboarding(p) {
         await p.locator('#a2hsDone').tap();
         await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
         await onboardThen();
-        assert.equal(await reopenRow(), 1, 'Schedule offers the guide again');
+        assert.equal(await reopenRow(), 1, 'Gym setup offers the guide again');
         await p.locator('#homeScreenGuide').tap();
         await guide.waitFor({timeout: 3000}).catch(() => assert.fail('the Schedule row opens the guide'));
         assert.deepEqual(errors, []);
