@@ -164,6 +164,9 @@ export interface Config {
   on: Record<DateKey, 1>;
   /** location override, per date */
   gym: Record<DateKey, string>;
+  /** a workout the user chose over the one the queue had, by its number (how many are finished before it), so it moves
+      with the day; the queue carries on from it */
+  chosenWorkouts?: Record<number, TemplateId>;
   /** time off, first and last day: no workouts, and the streak holds. Past ones stay: they explain past weeks */
   breaks?: {from: DateKey; to: DateKey}[];
   /** the next planned workout as last seen, and how many were finished then (n): once its date has passed with no

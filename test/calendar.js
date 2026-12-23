@@ -52,6 +52,17 @@ try {
   );
   await page.click('#undoChange');
   assert.deepEqual([await plan(), await marks()], untouched, 'Undo puts the plan back');
+  // another workout that day: the one it replaces is skipped, the order carries on from it
+  await openDay('2026-12-22');
+  await page.click('#changeWorkout');
+  await page.click('[data-workout="LB"]');
+  const place = untouched[0].findIndex((x) => x.startsWith('2026-12-22')),
+    changed = await plan();
+  assert.equal(changed[place], '2026-12-22 LB');
+  assert.equal(changed[place + 1].slice(11), 'UA', 'the workout after Lower B follows');
+  assert.match(await page.locator('#calChange').innerText(), /^Lower B replaces .+\. Upper A follows\./);
+  await page.click('#undoChange');
+  assert.deepEqual([await plan(), await marks()], untouched, 'Undo puts the workout back');
   // an extra day taken out again is no skip
   await openDay('2026-12-25');
   await page.click('#trainDay');

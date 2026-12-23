@@ -1,19 +1,30 @@
 <!-- One day of the plan: what it holds, and what can change there. Nothing changes until an action is tapped; what it
      did, and its undo, then shows on the screen behind (ui.planChange). -->
 <script lang="ts">
-  import {endTimeOff, moveDay, planAgain, skipDay, skipWarning, trainOn} from '../../app/planChanges.svelte.ts';
+  import {
+    changeWorkout,
+    endTimeOff,
+    moveDay,
+    planAgain,
+    skipDay,
+    skipWarning,
+    trainOn,
+  } from '../../app/planChanges.svelte.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {nice, weekdayAndDayOfMonth} from '../../lib/dates.ts';
   import {plural} from '../../lib/format.ts';
   import {preview, workoutName} from '../../model/plan.svelte.ts';
   import {
+    afterMissed,
     clearedMarks,
     currentBreak,
     daysToMoveTo,
     dayStatus,
     landsOn,
+    missedWorkout,
     offWeekOf,
+    otherWorkoutsFor,
     plan,
     skipMarks,
     workoutWith,
@@ -27,7 +38,7 @@
   import {chooseGym} from './gymChoice.ts';
   import {openDay} from './schedule.ts';
 
-  let {date}: {date: DateKey} = $props();
+  let {date, choosing_workout}: {date: DateKey; choosing_workout: boolean} = $props();
   // read once, as the day was opened: a change shows on the screen behind, not in the sheet as it leaves
   const readDay = () => {
     const {kind, session: held, open, number} = dayStatus(date),
@@ -45,13 +56,17 @@
       skipped: kind === 'skipped' ? workoutWith(date, clearedMarks(date)) : null,
       offWeek: kind === 'deload' ? offWeekOf(date) : null,
       timeOff: kind === 'break' ? currentBreak() : undefined,
+      others: changeable ? otherWorkoutsFor(date) : [],
+      missed: missedWorkout(),
       next: plan(1)[0],
     };
   };
-  const {kind, live, session, locked, lands, warning, skipped, offWeek, timeOff, next} = readDay();
+  const {kind, live, session, locked, lands, warning, skipped, offWeek, timeOff, others, missed, next} = readDay();
 
   // worked out when asked for: it tries the plan on each day around
   let moveTo = $state<DateKey[] | null>(null);
+  // svelte-ignore state_referenced_locally (only how the sheet opens)
+  let choosing = $state(choosing_workout);
   let refusal = $state('');
   // the sheet leaves first, so the workouts are seen moving
   const leave = (act: () => void) => {
@@ -95,6 +110,26 @@
           </div>
         {/if}
       </div>
+      {#if others.length}
+        <div>
+          <button class="row" id="changeWorkout" aria-expanded={choosing} onclick={() => (choosing = !choosing)}>
+            <Icon name="swap" /><span class="name">
+              Change workout<small>Skips {workoutName(session)}. The order carries on.</small>
+            </span><Icon name="down" size={17} />
+          </button>
+          {#if choosing}
+            <div transition:grow>
+              <div class="dayChoices">
+                {#each others as x (x.tpl)}
+                  <button data-workout={x.tpl} onclick={() => leave(() => changeWorkout(date, x.tpl))}>
+                    {workoutName(x)}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
       <button
         class="row"
         id="changeGym"
@@ -129,9 +164,7 @@
   </p>
 {:else if kind === 'missed'}
   <p class="note" id="dayFacts">
-    {next
-      ? `${workoutName(next)} was due. It moved to ${next.date === today() ? 'today' : weekdayAndDayOfMonth(next.date)}.`
-      : 'A workout was due.'}
+    {next && missed ? `${workoutName(missed)} was due. ${afterMissed(missed, next)}` : 'A workout was due.'}
   </p>
 {:else if kind === 'skipped'}
   <p class="note" id="dayFacts">

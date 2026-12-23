@@ -341,6 +341,20 @@ CASES.push(
     want: ['2026-12-21 LB', '2026-12-29 UA', '2026-12-31 LA', '2027-01-01 UB', '2027-01-04 LB'],
   },
   {
+    name: 'a chosen workout replaces the one due (Lower A), and the queue carries on from it',
+    now: '2026-12-22T12:00:00',
+    cfg: fresh({days: week([1, 2, 4, 5]), chosenWorkouts: {1: 'UB'}}),
+    sess: history(1, '2026-12-21', [1, 2, 4, 5]),
+    want: ['2026-12-22 UB', '2026-12-24 LB', '2026-12-25 UA', '2026-12-28 LA'],
+  },
+  {
+    name: 'a chosen workout keeps its number when its day is skipped; one already trained past changes nothing',
+    now: '2026-12-22T12:00:00',
+    cfg: fresh({days: week([1, 2, 4, 5]), skip: {'2026-12-22': 1}, chosenWorkouts: {0: 'LB', 1: 'UB'}}),
+    sess: history(1, '2026-12-21', [1, 2, 4, 5]),
+    want: ['2026-12-24 UB', '2026-12-25 LB'],
+  },
+  {
     name: 'a workout done in the off week leaves the rest of it off',
     now: '2026-12-23T12:00:00',
     cfg: fresh({days: week([1, 2, 4, 5])}),

@@ -1,5 +1,5 @@
-/* Changing the plan: skipping, moving, adding a day, time off, a date's gym. Each saves at once, says what it did and
-   can be undone (ui.planChange). The rules live in model/schedule.svelte.ts. */
+/* Changing the plan: skipping, moving, another workout, adding a day, time off, a date's gym. Each saves at once, says
+   what it did and can be undone (ui.planChange). The rules live in model/schedule.svelte.ts. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, shortDate, weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {plural} from '../lib/format.ts';
@@ -8,6 +8,7 @@ import {SKIPS_EXCUSED} from '../model/points.svelte.ts';
 import {
   clearedMarks,
   currentBreak,
+  dayStatus,
   marksForBreak,
   marksToMove,
   marksToTrainOn,
@@ -15,11 +16,11 @@ import {
   skipMarks,
   streakOutcome,
 } from '../model/schedule.svelte.ts';
-import {gymName, removeSess, saveCfg, saveSess, store, unloggedSessionToday} from '../model/store.svelte.ts';
-import type {Config, DateKey, PlannedSession, PlanMarks, Session} from '../model/types.ts';
+import {doneList, gymName, removeSess, saveCfg, saveSess, store, unloggedSessionToday} from '../model/store.svelte.ts';
+import type {Config, DateKey, PlannedSession, PlanMarks, Session, TemplateId} from '../model/types.ts';
 import {ui} from './ui.svelte.ts';
 
-type PlanSettings = Partial<Pick<Config, 'skip' | 'on' | 'breaks' | 'gym'>>;
+type PlanSettings = Partial<Pick<Config, 'skip' | 'on' | 'breaks' | 'gym' | 'chosenWorkouts'>>;
 /** Saves changed settings and offers the undo; a workout opened today with nothing logged goes when `closeToday`. */
 function change(settings: PlanSettings, describe: () => string, closeToday = false) {
   const before = $state.snapshot(
@@ -94,6 +95,24 @@ export function moveDay(from: DateKey, to: DateKey) {
   const marks = marksToMove(from, to);
   if (!marks) throw new Error(`moveDay: ${from} can't move to ${to}`);
   moveWorkout(from, marks);
+}
+/** Another workout on a planned day: the one it replaces is skipped, and the queue carries on from the new one. */
+export function changeWorkout(d: DateKey, tpl: TemplateId) {
+  const {session: replaced, number = doneList().length} = dayStatus(d),
+    place = number - doneList().length;
+  if (!replaced) throw new Error(`changeWorkout: no workout on ${d}`);
+  const nameAt = (workout: TemplateId) => workoutName(preview({tpl: workout, date: d, gym: replaced.gym}, place)),
+    replacedName = nameAt(replaced.tpl);
+  change(
+    {chosenWorkouts: {...store.cfg.chosenWorkouts, [number]: tpl}},
+    () => {
+      const following = plan(place + 2)[place + 1];
+      return (
+        `${nameAt(tpl)} replaces ${replacedName}.` + (following ? ` ${nameOf(following, place + 1)} follows.` : '')
+      );
+    },
+    d === today(),
+  );
 }
 /** A workout on a free day. Returns why it can't have one, '' when it does. */
 export function trainOn(d: DateKey): string {

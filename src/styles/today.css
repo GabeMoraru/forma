@@ -34,6 +34,12 @@
   justify-self: center;
   margin: -10px 0 -18px;
 }
+div.skipDay {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 20px;
+}
 /* under Start: why it couldn't, the last change to the plan (with Undo), or a missed workout */
 .heroNote,
 .heroNote.planChange {

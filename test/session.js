@@ -337,6 +337,15 @@ import open, {launch, settled} from './support/app.js';
     await settled(q);
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
     assert.match(await q.locator('#start').innerText(), /Resume workout/);
+    // opened with nothing logged, today can still hold another workout: the opened one goes, Undo brings it back
+    await tapQ('#otherWorkout');
+    await tapQ('[data-workout="UB"]');
+    await settled(q);
+    assert.equal(await q.locator('#heroName').innerText(), 'Upper B');
+    assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'the opened Upper A leaves no trace');
+    await tapQ('#undoChange');
+    await settled(q);
+    assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
     // dumbbells only: Upper A done, Lower A has nothing at this gym, so Upper B is next and Today says why
     await q.evaluate(() => {
       const s = T.store.sess['s_2026-12-19_UA'];

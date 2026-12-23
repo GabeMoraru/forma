@@ -83,6 +83,7 @@ function computePlan(n: number, marks: PlanMarks = store.cfg): (Session | Planne
     }
     if (!best) break;
     const gym = gymFor(best);
+    t = store.cfg.chosenWorkouts?.[nd + k] ?? t;
     place({tpl: trainableTpl(t, best, gym, k, hasExercisesCache), date: best, gym, micro});
     cur = add(best, 1);
     t = ORDER[(ORDER.indexOf(out[k].tpl) + 1) % ORDER.length];
@@ -175,6 +176,15 @@ export function marksToMove(from: DateKey, to: DateKey): PlanMarks | null {
   const forced = {...skipped, skip: without(skipped.skip, to), on: {...skipped.on, [to]: 1 as const}};
   return lands(forced) ? forced : null;
 }
+/** the workouts a planned day can hold instead of its own: those with exercises at its gym */
+export function otherWorkoutsFor(d: DateKey): Session[] {
+  const place = placeOf(d),
+    now = planned[place];
+  if (!now) return [];
+  return ORDER.filter((tpl) => tpl !== now.tpl)
+    .map((tpl) => preview({tpl, date: d, gym: now.gym}, place))
+    .filter((x) => countSets(x) > 0);
+}
 /** how far a workout can move, in days either way */
 const MOVE_DAYS = 7;
 /** the days the workout of `from` can move to */
@@ -254,6 +264,9 @@ export function missedWorkout(): {date: DateKey; tpl: TemplateId} | null {
   if (!due || due.date >= today() || due.n !== doneList().length || liveSession()) return null;
   return skip[due.date] || inBreak(due.date) ? null : due;
 }
+/** where a missed workout went, or what is next when another one took its place */
+export const afterMissed = (missed: {tpl: TemplateId}, next: Session | PlannedSession) =>
+  `${next.tpl === missed.tpl ? 'It moved to' : `${workoutName(next)} is next,`} ${next.date === today() ? 'today' : weekdayAndDayOfMonth(next.date)}.`;
 /** the first free day left this week that, trained, still reaches the week's target (what is left of it after time off
     and announced skips); null when none does or none is needed */
 export function catchUpDay(): DateKey | null {
@@ -299,9 +312,7 @@ export function planNote(): {text: string; add?: DateKey} | null {
         text: `${name} was due ${day}. One more day ${saves ? 'saves the week' : 'keeps you on target'}.`,
         add: catchUp,
       };
-    return {
-      text: `${name} was due ${day}. It moved to ${next.date === today() ? 'today' : weekdayAndDayOfMonth(next.date)}.`,
-    };
+    return {text: `${name} was due ${day}. ${afterMissed(missed, next)}`};
   }
   return back && {text: `${back.streakEnded ? 'New week, fresh streak' : 'New week'}. Your next workout ${bonus}.`};
 }

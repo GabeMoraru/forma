@@ -302,14 +302,17 @@
     {#if leftOpen}<button class="text skipDay" id="finishLeftOpen" onclick={() => openFinishSheet(leftOpen)}>
         Finish it as it is
       </button>{/if}
-    {#if isToday && (!live || unloggedToday)}<button
-        class="text skipDay"
-        id="skipT"
-        transition:grow
-        onclick={skipToday}
-      >
-        Can’t train today?
-      </button>{/if}
+    {#if session && !finishedToday && !timeOff && (!live || unloggedToday)}
+      {@const date = session.date}
+      <div class="skipDay" transition:grow>
+        <button class="text" id="otherWorkout" onclick={() => openDay(date, 'forward', {choosing_workout: true})}>
+          Change workout
+        </button>
+        {#if isToday}<button class="text" id="skipT" transition:grow onclick={skipToday}>
+            Can’t train today?
+          </button>{/if}
+      </div>
+    {/if}
     <!-- one card at most, under what today is about: a missed workout's note, else cheers, a recap, then the invite -->
     {#if !note}<CheerCard otherwise={recap} />{/if}
     <section class="up">
