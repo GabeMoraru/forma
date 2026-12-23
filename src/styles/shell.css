@@ -98,6 +98,9 @@ html[data-nav] #v {
 /* the tab bar stays above the screen sliding under it */
 html[data-nav] #tabs {
   view-transition-name: tabs;
+  /* its blur would stay over the new screen until the transition ends */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 ::view-transition-group(tabs) {
   z-index: 2;

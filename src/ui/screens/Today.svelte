@@ -101,7 +101,7 @@
     planSection = $state<HTMLElement>();
   const redrawn = () =>
     tick().then(() => {
-      for (const part of [...(overview?.querySelectorAll('.hero, .up') ?? []), planSection])
+      for (const part of [...(overview?.querySelectorAll('.hero, .heroNote, .up') ?? []), planSection])
         arrive(
           part,
           [

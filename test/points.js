@@ -428,13 +428,22 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         const set = {load: 20, reps: 10, rir: 1};
         x.log[T.logKey(tpl, i)] = [set, set, set, {...set, restSkipped: 1}];
         T.store.sess = {uni: x};
-        return T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const lines = T.sessionPoints('uni').lines.map((line) => line.label + ' ' + line.xp);
+        const shown = T.totalSets(T.muscleSets([x]));
+        x.log[T.logKey(tpl, i)].pop();
+        return {lines, shown, finished: T.setsAskedLogged(x)};
       }
     });
     assert(unilateral, 'a workout with a unilateral exercise');
     assert(
-      unilateral.includes('1 set ' + XP.set) && unilateral.includes('1 set, rest skipped ' + XP.setRestSkipped),
-      String(unilateral),
+      unilateral.lines.includes('1 set ' + XP.set) &&
+        unilateral.lines.includes('1 set, rest skipped ' + XP.setRestSkipped),
+      String(unilateral.lines),
+    );
+    assert.deepEqual(
+      [unilateral.shown, unilateral.finished],
+      [2, 1],
+      'the user sees pairs; one side alone is not finished',
     );
 
     // Progress shows the bonus this week's workouts earn (a week on target raises next week's)

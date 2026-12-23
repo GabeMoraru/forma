@@ -414,7 +414,7 @@
   font-size: var(--t-label);
   line-height: 1.35;
   text-align: center;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .lastTime b {
   color: var(--text);

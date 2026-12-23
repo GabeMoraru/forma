@@ -102,7 +102,7 @@
       <p><strong>{sets.done}</strong>/{sets.planned} sets</p>
       <ul>
         {#each exercisesOf.get(muscle)?.exercises ?? [] as [exercise, count] (exercise)}
-          <li>{count} × <ShortName ex={exercise} /></li>
+          <li><ShortName ex={exercise} /> ×{count}</li>
         {/each}
       </ul>
     {:else}<p>Not planned</p>{/if}
