@@ -464,7 +464,7 @@ export const GUIDE: GuideSection[] = [
           `Train ${WEEK_TARGET} days a week (fewer if your schedule allows fewer). No target on off weeks.`,
           'Change your plan mid-week and the target follows the days left.',
           `Each week on target: +${Math.round(STREAK_STEP * 100)}% XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
-          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Time off has no target.`,
+          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Time off holds your streak, but never grows it.`,
           `${numberWord(STREAK_SAVER_WEEKS).replace(/^./, (letter) => letter.toUpperCase())} weeks on target earn a streak saver: it covers one short week with at least one workout. You hold one at most.`,
           `Back after a missed week? Your first workout earns +${POINTS.comeback} XP.`,
         ],

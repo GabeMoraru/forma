@@ -36,16 +36,21 @@
     });
   });
   const weekText = $derived(
-    week.result === 'rest'
+    !week.excused
       ? 'No target this week. Rest up.'
       : week.result === 'hit'
         ? `Target reached: ${week.done} of ${week.target}`
-        : `${week.done} of ${week.target} done`,
+        : `${week.done} of ${week.target} done.` +
+          (progress.streak && week.excused < week.target
+            ? week.result === 'held'
+              ? ' Streak kept.'
+              : ` Your streak needs ${week.excused}.`
+            : ''),
   );
   const recent = $derived(weeks().slice(-12));
   const RESULT: Record<WeekResult, string> = {
     hit: 'On target',
-    held: 'Short by announced skips',
+    held: 'Short by skips or time off',
     saved: 'Kept by a streak saver',
     missed: 'Missed',
     rest: 'No target',
@@ -125,7 +130,7 @@
     {/each}
   </ol>
   <p class="note stripKey">
-    <span data-result="hit"></span>On target <span data-result="held"></span>Skips announced
+    <span data-result="hit"></span>On target <span data-result="held"></span>Skips, time off
     <span data-result="missed"></span>Missed
   </p>
 {/if}

@@ -7,11 +7,25 @@ import type {Session, SetEntry} from './types.ts';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
-/** A saved document has the shape every calculation reads: anything else would stop the app from opening. */
-export function isSession(value: unknown, id: string): value is Session {
+/** A saved document as a workout, or undefined when it can't be read as one. Repaired on the way (in place), as early
+    versions read them: numbers saved as text, a weight, reps or RIR missing (0), an id unlike its key. */
+export function readSession(value: unknown, id: string): Session | undefined {
+  if (isRecord(value)) {
+    value.id = id;
+    for (const sets of isRecord(value.log) ? Object.values(value.log) : [])
+      for (const set of Array.isArray(sets) ? sets : [])
+        if (isRecord(set))
+          for (const field of ['load', 'reps', 'rir']) {
+            const number = Number(set[field] ?? 0);
+            if (Number.isFinite(number)) set[field] = number;
+          }
+  }
+  return isSession(value) ? value : undefined;
+}
+/** the shape every calculation reads: anything else would stop the app from opening */
+function isSession(value: unknown): value is Session {
   return (
     isRecord(value) &&
-    value.id === id &&
     isDateKey(value.date) &&
     (ORDER as readonly unknown[]).includes(value.tpl) &&
     isRecord(value.log) &&
@@ -69,6 +83,8 @@ export function mergeSessions(current: Session, other: Session): Session {
     ([slotIndex]) => rest.gym === base.gym || hasSets(rest, logKey(rest.tpl, +slotIndex)),
   );
   if (pinned.length || base.ex) merged.ex = {...Object.fromEntries(pinned), ...base.ex};
+  // `rest` brought its own: another gym's
+  else delete merged.ex;
   if (current.done || other.done) merged.done = true;
   for (const field of ['started', 'finished', 'planned'] as const) {
     const value = earliest(current[field], other[field]);

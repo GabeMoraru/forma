@@ -368,8 +368,21 @@ const docs = {
       window.refuseWrites = false;
       window.readsFail = '';
     });
+    // a phone's clock an hour ahead: refused (the server's rules), then sent with the server's time
+    const serverTime = await p.evaluate(() => {
+      const at = Date.now() - 3600e3;
+      window.serverNow = at;
+      window.realFetch = window.fetch;
+      window.fetch = async () => new Response('', {headers: {date: new Date(at).toUTCString()}});
+      return Math.floor(at / 1000) * 1000;
+    });
     await tap(`[data-cheer="${workout.id}"]`);
     await p.waitForSelector(`[data-cheer="${workout.id}"][aria-pressed=true]`);
+    await p.evaluate(() => {
+      window.fetch = window.realFetch;
+      window.serverNow = undefined;
+    });
+    assert.equal((await stored())[`share/u1/cheers/u2_${workout.id}`]?.at, serverTime);
     await p.waitForFunction(() => !document.getElementById('cheerProblem'));
     assert((await stored())[`share/u1/cheers/u2_${workout.id}`], 'the cheer reaches Ana');
     assert(await fits(), 'a friend fits 320 px');

@@ -337,28 +337,42 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     ]);
     assert.deepEqual((await weeks())[1].slice(1, 5), [4, 3, 3, 'held'], 'Tue moved to Wed, Sat skipped');
 
-    // time off, judged on return: 10 days away hold the streak (the app never opened meanwhile)
-    await seed(cfg({breaks: [{from: '2027-01-08', to: '2027-01-17'}]}), TRAINED.slice(0, 3));
-    assert.deepEqual(
-      (await weeks()).map((w) => w.slice(1, 6)),
-      [
-        [3, 3, 3, 'hit', 1],
-        [0, 0, 0, 'rest', 1],
-        [4, 4, 0, 'open', 1],
-      ],
-    );
+    // time off, judged on return (the app never opened meanwhile): it holds the streak and never grows it, for part of a
+    // week or a whole one; the full target reached anyway counts
+    await seed(cfg({breaks: [{from: '2027-01-12', to: '2027-01-17'}]}), TRAINED.slice(0, 5));
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 1, 1, 'held', 1], 'one workout, then time off');
+    assert(!(await lines(sessionId('2027-01-11', ORDER[0]))).some((x) => x.startsWith('Week target')), 'no week XP');
+    await seed(cfg({breaks: [{from: '2027-01-11', to: '2027-01-17'}]}), TRAINED.slice(0, 4));
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 0, 0, 'held', 1], 'a whole week off');
+    await seed(cfg({breaks: [{from: '2027-01-15', to: '2027-01-15'}]}), [...TRAINED, '2027-01-16']);
+    assert.deepEqual((await weeks())[1].slice(1, 6), [4, 4, 4, 'hit', 2], 'a day off, and still four workouts');
+    // taken for the rest of this week: nothing earned, Today says the streak holds; undone, all is as before
+    await seed(cfg(), [...TRAINED.slice(0, 4), '2027-01-11', '2027-01-12', '2027-01-14', '2027-01-15', '2027-01-18']);
+    await at('2027-01-19');
+    const chip = () => p.locator('#weekChip').innerText();
+    const beforeTimeOff = [(await weeks()).at(-1), await xp()];
+    assert.equal(await p.evaluate(() => T.takeTimeOff('2027-01-19', '2027-01-25')), '');
+    await p.waitForTimeout(50);
+    assert.deepEqual((await weeks()).at(-1).slice(1, 6), [4, 1, 1, 'held', 2]);
+    assert.match(await chip(), /Streak kept/);
+    assert.equal(await xp(), beforeTimeOff[1], 'time off earns nothing');
+    await p.evaluate(() => T.ui.planChange.undo());
+    await p.waitForTimeout(50);
+    assert.deepEqual([(await weeks()).at(-1), await xp()], beforeTimeOff);
+    assert.match(await chip(), /1 of 4 this week/);
     // ended early, the week asks for the days left again
     await at('2027-01-18');
     await seed(cfg(), TRAINED.slice(0, 4));
     await p.waitForTimeout(50);
     assert.equal(await p.evaluate(() => T.takeTimeOff('2027-01-18', '2027-01-28')), '');
     await p.waitForTimeout(50);
-    assert.equal((await weeks()).at(-1)[4], 'rest');
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [4, 0, 0, 'held']);
+    assert.equal(await p.evaluate(() => T.sharedProfile().week.target), 0, 'friends see a rest');
     await at('2027-01-20');
     assert.equal(await p.locator('#heroName').innerText(), 'Time off');
     await p.locator('#endTimeOff').tap();
     await p.waitForTimeout(50);
-    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [2, 2, 0, 'open'], 'Thu and Fri are left');
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [4, 2, 0, 'open'], 'Thu and Fri hold the streak');
 
     // a missed workout, once nothing newer is said there: said the day after, with a day that still saves the week; gone once a workout is finished
     await at('2027-01-19');

@@ -9,6 +9,7 @@ import {
   isUnloggedWorkout,
   loadLocal,
   norm,
+  readSavedSession,
   releaseCfg,
   resetStore,
   saveStatus,
@@ -18,7 +19,6 @@ import {
   setRemoteRewriter,
   store,
 } from '../model/store.svelte.ts';
-import {isSession} from '../model/sessions.ts';
 import type {Config} from '../model/types.ts';
 import {BackendUnavailable, cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
 import {SYNC_FAILED_MESSAGE, WAITING_FOR_CONNECTION_MESSAGE, WORKING_FROM_DEVICE_MESSAGE} from './messages.ts';
@@ -164,8 +164,10 @@ function watchAccount(docs: AccountDocs) {
           if (id === 'cfg') cfgUnreadable = false;
           // only what changed is replaced, so an echo of our own save redraws nothing
           if (id === 'cfg') changed = applyAccountCfg(norm(parsed as Partial<Config>)) || changed;
-          else if (isSession(parsed, id)) changed = applyAccountSession(id, parsed) || changed;
-          else console.error(`Synced workout ${id} is not readable; skipped`);
+          else {
+            const session = readSavedSession(id, parsed);
+            if (session) changed = applyAccountSession(id, session) || changed;
+          }
           lastTaken[id] = json;
         }
         // an unlogged workout another device removed goes here too (one never seen on the account stays: not yet sent)

@@ -1,7 +1,7 @@
 <script module lang="ts">
   /* What the week chip shows. Kept past the screen: a workout is finished on another one, and the chip still has the
      week as it was when its sheet leaves. */
-  let week = $state({target: 0, done: 0, streak: 0});
+  let week = $state({target: 0, excused: 0, done: 0, streak: 0});
 </script>
 
 <script lang="ts">
@@ -120,11 +120,11 @@
   const progress = $derived(points());
   // the week chip holds while a sheet is open (the finish sheet plays the result first)
   $effect(() => {
-    const {target, done} = progress.week,
+    const {target, excused, done} = progress.week,
       streak = progress.streak;
     if (sheet.open && untrack(() => week.target)) return;
     const gained = untrack(() => week.target && done > week.done);
-    week = {target, done, streak};
+    week = {target, excused, done, streak};
     if (gained) void tick().then(fillPip);
   });
   // the finish sheet has left: the workout's check throws a spark into this week's pip, which takes it in
@@ -154,7 +154,7 @@
     <h1>Today</h1>
     <span class="date">{nice(today())}</span>
   </div>
-  {#if week.target}
+  {#if week.excused}
     <!-- this week against its target at a glance; opens Progress. It catches up once no sheet covers it, so the
          finish sheet's reward isn't given away behind it -->
     <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
@@ -162,7 +162,11 @@
         {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
       </span>
       <span use:pulse={week.done}>
-        {week.done >= week.target ? 'Week on target' : `${week.done} of ${week.target} this week`}
+        {week.done >= week.target
+          ? 'Week on target'
+          : week.streak && week.excused < week.target && week.done >= week.excused
+            ? 'Streak kept'
+            : `${week.done} of ${week.target} this week`}
       </span>
       {#if week.streak}<span class="chipStreak"><Icon name="flame" size={14} />{week.streak}</span>{/if}
     </button>

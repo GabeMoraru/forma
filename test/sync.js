@@ -48,6 +48,10 @@ const cfg = {
   assert.deepEqual(mergeSessions(merged, laptop), merged, 'and settled');
   // a gym changed before the first set yields to the copy with sets
   assert.equal(mergeSessions(copy({gym: 'work', log: {}}), laptop).gym, 'home');
+  // moved to another gym before the first set: the old gym's swap stays behind; at the same gym it is taken in
+  const swapped = copy({log: {}, ex: {7: 'preacherU'}});
+  assert.equal(mergeSessions(copy({gym: 'work', log: {}}), swapped).ex, undefined);
+  assert.deepEqual(mergeSessions(copy({log: {}}), swapped).ex, {7: 'preacherU'});
   console.log('ok   two copies of a workout merge set by set');
 }
 (async () => {
@@ -72,6 +76,48 @@ const cfg = {
     [],
   ]);
   console.log('ok   an unreadable workout or resume record never stops the app opening');
+
+  // one this version can't read stays in the device copy, unsent if it was; one an early version could read is repaired
+  const kept = await p.evaluate(async () => {
+    const before = localStorage.getItem('wp1'),
+      session = (id, sets) => ({id, tpl: 'UA', date: '2026-12-02', gym: 'home', done: true, log: {'UA:0': sets}});
+    const saved = JSON.parse(before);
+    saved.sess.s_unreadable = session('s_unreadable', [{load: 'heavy', reps: 5, rir: 1}]);
+    saved.sess.s_early = session('s_old_id', [{load: '50', reps: 5, rir: null}]);
+    localStorage.setItem('wp1', JSON.stringify(saved));
+    localStorage.setItem('wp1q', JSON.stringify({ids: ['s_unreadable'], cfgKeys: []}));
+    T.loadLocal();
+    T.sendUnsent();
+    await T.saveCfg();
+    const early = T.store.sess.s_early,
+      result = {
+        shown: Object.keys(T.store.sess),
+        early: [early.id, early.log['UA:0'][0]],
+        onDevice: JSON.parse(localStorage.getItem('wp1')).sess.s_unreadable?.log,
+        waiting: T.hasUnsent('s_unreadable'),
+      };
+    T.resetStore();
+    T.forgetUnsent();
+    localStorage.setItem('wp1', before);
+    T.loadLocal();
+    return result;
+  });
+  assert.deepEqual(kept, {
+    shown: ['s_early'],
+    early: ['s_early', {load: 50, reps: 5, rir: 0}],
+    onDevice: {'UA:0': [{load: 'heavy', reps: 5, rir: 1}]},
+    waiting: true,
+  });
+  // a new user's settings are current: what they untick stays unticked
+  assert.equal(
+    await p.evaluate(() => {
+      const settings = T.newUserConfig();
+      settings.gyms[0].eq = settings.gyms[0].eq.filter((x) => x !== 'cable2');
+      return T.norm(settings).gyms[0].eq.includes('cable2');
+    }),
+    false,
+  );
+  console.log('ok   a workout this version cannot read is kept, an early one repaired');
   await p.evaluate(() => T.goTo('week'));
   await p.waitForTimeout(300);
   const pick = async (mode) => {

@@ -6,7 +6,7 @@ import {EQALL} from './catalog.ts';
 import {dateOfVisitGym, generatedBlockIndex, logKey, newGymId, visitGymId} from './keys.ts';
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
 import {blockShapeV1, ORDER, VAR} from './program.ts';
-import {isSession, mergeSessions} from './sessions.ts';
+import {mergeSessions, readSession} from './sessions.ts';
 import type {AppData, Config, DateKey, Gym, PlanMarks, Session, Slot, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
@@ -24,6 +24,8 @@ export const emptyConfig = (): Config => ({
 export const newUserConfig = (): Config => ({
   ...emptyConfig(),
   gyms: [newGym('My gym', 'home')],
+  // the dual tower is its own item already: without this norm() ticks it again
+  eqv: 2,
   days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: null, s: NEW_USER_LIFT_DAYS.includes(d) ? 'pref' : 'rest'})),
   onboarding: 1,
 });
@@ -35,16 +37,27 @@ export const store: AppData = $state({cfg: emptyConfig(), sess: {}});
 const LOCAL_KEY = 'wp1';
 // each session's JSON as last written: a save re-serializes only the session it changed, not years of finished ones
 const sessionJson = new Map<string, string>();
+/* Saved workouts this version can't read (readSession), as they were: no screen sees them, but they stay in the device
+   copy and never count as removed. */
+const unreadableSessions = new Map<string, unknown>();
+export const isUnreadableSession = (id: string) => !store.sess[id] && unreadableSessions.has(id);
+/** A saved document as a workout; undefined (reported, and kept as it is) when it can't be read. */
+export function readSavedSession(id: string, saved: unknown): Session | undefined {
+  const session = readSession(saved, id);
+  if (session) return session;
+  console.error(`Saved workout ${id} is not readable; skipped`);
+  unreadableSessions.set(id, saved);
+  return undefined;
+}
 /** Loads the device copy; true if it holds a finished setup. */
 export function loadLocal(): boolean {
   try {
     const json = localStorage.getItem(LOCAL_KEY);
     if (json) {
       const saved = JSON.parse(json) as Partial<AppData>;
-      const readable = Object.entries(saved.sess ?? {}).filter(([id, session]) => {
-        if (isSession(session, id)) return true;
-        console.error(`Saved workout ${id} is not readable; skipped`);
-        return false;
+      const readable = Object.entries(saved.sess ?? {}).flatMap(([id, value]): [string, Session][] => {
+        const session = readSavedSession(id, value);
+        return session ? [[id, session]] : [];
       });
       store.sess = Object.fromEntries(readable);
       for (const [id, session] of readable) sessionJson.set(id, JSON.stringify(session));
@@ -126,6 +139,8 @@ export function saveLocal(changedDocId?: string): boolean {
       if (!json) sessionJson.set(id, (json = JSON.stringify($state.snapshot(store.sess[id]))));
       return JSON.stringify(id) + ':' + json;
     });
+    for (const [id, saved] of unreadableSessions)
+      if (isUnreadableSession(id)) sessions.push(JSON.stringify(id) + ':' + JSON.stringify(saved));
     localStorage.setItem(
       LOCAL_KEY,
       `{"cfg":${JSON.stringify($state.snapshot(store.cfg))},"sess":{${sessions.join(',')}}}`,
@@ -140,6 +155,7 @@ export function resetStore() {
   store.cfg = emptyConfig();
   store.sess = {};
   sessionJson.clear();
+  unreadableSessions.clear();
   accountCfgCanons = {};
 }
 export function clearLocal() {
@@ -372,6 +388,8 @@ function send(docId: string): Promise<void> {
 /** another device changed the same document at the same moment, several times running: tried again later */
 const isContention = (error: unknown) => ['aborted', 'failed-precondition'].includes(errorCode(error));
 async function sendOnce(docId: string) {
+  // it waits for a version that can read it
+  if (isUnreadableSession(docId)) return;
   // gone, but not removed here: never deleted from the account, nothing waits
   if (docId !== 'cfg' && !store.sess[docId] && !removedSessionIds.has(docId)) {
     unsent.delete(docId);
@@ -389,7 +407,7 @@ async function sendOnce(docId: string) {
         return {set: (written = cfgForAccount(current))};
       }
       const mine = store.sess[docId] && $state.snapshot(store.sess[docId]),
-        theirs = isSession(current, docId) ? current : undefined;
+        theirs = readSession(current, docId);
       sentSession = canon(mine);
       written = mine && theirs ? mergeSessions(mine, theirs) : (mine ?? theirs);
       if (mine) return {set: written};

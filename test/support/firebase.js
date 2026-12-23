@@ -12,6 +12,7 @@
 // window.writeFromAnotherDevice(path, value) changes the server's copy (undefined: deletes it) past the rules,
 // window.signOutError makes sign-out fail, window.readsFail = code makes document reads fail with that code (e.g.
 // 'unavailable': no connection). Sign-out's cache clear sets sessionStorage fbCacheCleared.
+// window.serverNow = ms: the server's clock, for cheers (else this page's).
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
   if (!sessionStorage.getItem('fbSeeded')) {
@@ -251,7 +252,7 @@ export default function fakeFirebase(seed = {}) {
         /^s_\d{4}-\d{2}-\d{2}_(UA|LA|UB|LB)$/.test(v.session) &&
         shortText(v.label, 40) &&
         isInt(v.at) &&
-        v.at <= Date.now() + 5 * 60e3
+        v.at <= (window.serverNow ?? Date.now()) + 5 * 60e3
       );
     return false;
   }
