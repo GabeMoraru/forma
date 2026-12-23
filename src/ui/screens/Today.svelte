@@ -199,7 +199,7 @@
     {@render title()}
     <section class="hero">
       <Contours />
-      <button class="model" aria-label="Rotate dumbbell">
+      <button class="model" id="heroModel" aria-label="Rotate dumbbell">
         <canvas width="912" height="768" {@attach dumbbell}></canvas>
       </button>
       {#if finishedToday}

@@ -307,8 +307,8 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   tools.findVolatile = async (ms = 1100, tickMs = 1200, maxMs = 2400) => {
     // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
     // --bob) and a demo's rep progress (inline scaleX); and the Add to Home Screen demo's caption, whose longest scene
-    // (2.8 s) outlasts tickMs
-    for (const el of document.querySelectorAll('.model, .repCycle i, .a2hsSay')) volatile.add(el);
+    // (2.8 s) outlasts tickMs; a countdown's colon, which only moves when the digits beside it do
+    for (const el of document.querySelectorAll('.model, .repCycle i, .a2hsSay, .rollingDigits')) volatile.add(el);
     watchVolatile = new Map();
     const start = performance.now();
     await sleep(ms);
@@ -324,7 +324,6 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     watchVolatile = null;
     volatilePaths = [];
     for (const el of document.querySelectorAll('body *')) if (volatile.has(el)) volatilePaths.push(pathOf(el));
-    tools.markVolatile(volatilePaths);
     return volatilePaths;
   };
   const pathOf = (el) => {
@@ -334,16 +333,9 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
   };
   // kept to mark them again after a tap that draws the scene anew (another gym's chip reopens its sheet)
   let volatilePaths = [];
-  // (one still on the page needs no marking: a sibling that left would point its path at another element)
-  const markedBy = new Map();
   tools.markVolatile = (paths) => {
     volatilePaths = paths;
-    for (const path of paths) {
-      if (markedBy.get(path)?.isConnected) continue;
-      const el = document.querySelector(path);
-      if (el) volatile.add(el);
-      markedBy.set(path, el);
-    }
+    for (const path of paths) for (const el of document.querySelectorAll(path)) volatile.add(el);
   };
 
   // ---- the scene: its controls, and a key for a screen or sheet already crawled

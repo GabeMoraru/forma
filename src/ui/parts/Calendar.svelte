@@ -74,10 +74,13 @@
   let grid: HTMLElement;
   let prev: HTMLButtonElement, next: HTMLButtonElement;
   async function shift(k: number) {
+    // a month with more or fewer weeks: what sits below slides to its new place
+    const slide = glideFromHere(document.querySelectorAll('.calFoot, .cal ~ section, .calendarLayout ~ section'));
     const f = pd(month),
       g = new Date(f.getFullYear(), f.getMonth() + k, 1);
     ui.calendarMonth = g.getFullYear() + '-' + pad(g.getMonth() + 1) + '-01';
     await tick();
+    slide(320);
     animate(
       grid,
       [
