@@ -460,6 +460,8 @@
 @media (max-width: 370px) {
   /* seven days across a 320 px screen: thinner frame and gaps, so "Upper" fits its day, clear of the number */
   .cd {
+    aspect-ratio: auto;
+    height: 44px;
     padding-top: 8%;
   }
   .dayWorkout {

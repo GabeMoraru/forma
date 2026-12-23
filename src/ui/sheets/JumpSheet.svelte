@@ -1,7 +1,6 @@
 <script lang="ts">
   import {closeSheet} from '../../app/sheet.svelte.ts';
-  import {logKey} from '../../model/keys.ts';
-  import {pageHasSetsLeft, setsIn, setsPerSide} from '../../model/sets.ts';
+  import {pageHasSetsLeft, setsFinished, setsPerSide} from '../../model/sets.ts';
   import type {Session, SlotView} from '../../model/types.ts';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
@@ -20,7 +19,7 @@
 
 {#each pages as q, n (n)}
   {#if n === firstOptional}<OptionalHead />{/if}
-  {@const logged = q.reduce((t, x) => t + setsIn(session.log[logKey(session.tpl, x.i)], !!x.sl.sides), 0)}
+  {@const logged = q.reduce((t, x) => t + setsFinished(session, x), 0)}
   {@const planned = q.reduce((t, x) => t + setsPerSide(x.sl), 0)}
   {@const done = !pageHasSetsLeft(session, q)}
   <button

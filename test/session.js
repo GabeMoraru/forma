@@ -383,7 +383,7 @@ import open, {launch} from './support/app.js';
           const s = T.store.sess[T.ui.session.id];
           return s.log[T.logKey(s.tpl, T.pagesOf(s)[0][0].i)]?.[0] ?? null;
         });
-    assert.match(await textQ('.lastTime'), /^Last time 90 × 5 · 1 left$/);
+    assert.match(await textQ('.lastTime'), /^Last time 90 × 5 · 1 RIR$/);
     assert.match(await textQ('.warmup'), /^Warm-up \d+ × \d/, 'warm-ups in lb');
     assert.equal(await picked(), 1, 'on target, its RIR is picked');
     await tapQ('[data-t=R][data-add="1"]');

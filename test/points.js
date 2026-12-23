@@ -441,7 +441,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
     await p.waitForTimeout(50);
     await p.evaluate(() => T.openProgress());
-    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*wk streak$/);
+    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*-week streak$/);
     assert.match(await p.locator('#streakBonus').innerText(), /×1\.1$/);
     await p.evaluate(() => T.closeSheet());
 

@@ -95,6 +95,17 @@ html[data-nav='pop'] {
 html[data-nav] #v {
   view-transition-name: screen;
 }
+/* the tab bar stays above the screen sliding under it */
+html[data-nav] #tabs {
+  view-transition-name: tabs;
+}
+::view-transition-group(tabs) {
+  z-index: 2;
+}
+::view-transition-old(tabs),
+::view-transition-old(root) {
+  animation-duration: 0.14s;
+}
 html[data-nav] #heroName,
 html[data-nav] #dayName {
   view-transition-name: workout-title;
@@ -116,17 +127,14 @@ html[data-nav] .logger {
 ::view-transition-group(workout-card) {
   border-radius: 18px;
   overflow: clip;
+  background: var(--surface);
 }
-/* a short crossfade so the two cards never read as stacked; plus-lighter (lost with the UA animation) keeps it opaque */
-::view-transition-old(workout-card),
-::view-transition-new(workout-card) {
-  mix-blend-mode: plus-lighter;
-}
+/* the old card clears first, over the logger's own surface, so the two never read as stacked */
 ::view-transition-old(workout-card) {
-  animation: navFade 0.24s linear 0.03s reverse both;
+  animation: navFade 0.09s linear reverse both;
 }
 ::view-transition-new(workout-card) {
-  animation: navFade 0.24s linear 0.03s both;
+  animation: navFade 0.18s linear 0.06s both;
 }
 @keyframes navFade {
   from {

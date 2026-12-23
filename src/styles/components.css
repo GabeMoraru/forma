@@ -162,10 +162,11 @@
 .load {
   font-size: 0.9375rem;
   font-weight: 750;
-  color: var(--violet);
+  color: var(--text);
   white-space: nowrap;
 }
 .load small {
+  color: var(--muted);
   font-size: 0.8125rem;
 }
 /* first time at a station: no load yet, a quiet tag, never the loudest thing on the row */

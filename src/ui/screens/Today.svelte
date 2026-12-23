@@ -16,6 +16,7 @@
   import {blockOf, preview, workoutName} from '../../model/plan.svelte.ts';
   import {currentBreak, offWeekOf, passedOverTemplates, plan, planNote} from '../../model/schedule.svelte.ts';
   import {sessionComparison} from '../../model/progression.svelte.ts';
+  import {sessionBests} from '../../model/bests.ts';
   import {totalSets, muscleSets} from '../../model/muscles.ts';
   import {slotsOf} from '../../model/select.svelte.ts';
   import {setsAsked, setsAskedLogged} from '../../model/sets.ts';
@@ -63,7 +64,8 @@
   const leftOpen = $derived(live && live.date < today() ? live : undefined);
   // today's workout is done: the hero shows it, and the next one waits below for its day (one workout a day)
   const finishedToday = $derived(live ? undefined : doneList().findLast((s) => s.date === today()));
-  const setsUp = $derived(finishedToday ? sessionComparison(finishedToday).up : 0);
+  const bests = $derived(finishedToday ? sessionBests(finishedToday).length : 0);
+  const setsUp = $derived(finishedToday && !bests ? sessionComparison(finishedToday).up : 0);
   const upcoming = $derived(finishedToday ? planned : planned.slice(timeOff ? 0 : 1));
   // the workout's size leaves out its optional exercises: the list below sets them apart
   const slotCount = $derived(session ? slotsOf(session).filter((x) => !x.sl.optional).length : 0);
@@ -78,11 +80,18 @@
   const refuse = (text: string) => (refusal = text);
   const planChange = $derived(shownPlanChange());
   const note = $derived(refusal || planChange ? null : planNote());
+  // the workout opens a frame later: until then the card still says Start, not Resume
+  let opening = $state(false);
+  const open = (workout: PlannedSession | Session) => {
+    opening = !live;
+    refuse(startSess(workout));
+    if (refusal) opening = false;
+  };
   function start() {
     if (!next) return;
     refusal = '';
-    if (early) chooseGym(gymFor(today()), {then: () => refuse(startSess(next))});
-    else refuse(startSess(next));
+    if (early) chooseGym(gymFor(today()), {then: () => open(next)});
+    else open(next);
   }
   const changeGym = (gym: string) => refuse(chooseGym(gym, {live}));
   // how last week went: seen once, here (app/weeks.svelte.ts)
@@ -128,9 +137,16 @@
     if (sheet.open && untrack(() => week.target)) return;
     const gained = untrack(() => week.target && done > week.done);
     week = {target, excused, done, streak};
-    if (gained) void tick().then(fillPip);
+    if (gained) {
+      fillingPip = done - 1;
+      void tick()
+        .then(fillPip)
+        .finally(() => (fillingPip = -1));
+    }
   });
   // the finish sheet has left: the workout's check throws a spark into this week's pip, which takes it in
+  // (hollow until then)
+  let fillingPip = $state(-1);
   let heroCheck = $state<HTMLElement>(),
     pips = $state<HTMLElement>();
   async function fillPip() {
@@ -165,7 +181,7 @@
          finish sheet's reward isn't given away behind it -->
     <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
       <span class="weekPips" aria-hidden="true" bind:this={pips}>
-        {#each {length: week.target}, k (k)}<i class={[k < week.done && 'on']}></i>{/each}
+        {#each {length: week.target}, k (k)}<i class={[k < week.done && k !== fillingPip && 'on']}></i>{/each}
       </span>
       <span use:pulse={week.done}>
         {week.done >= week.target
@@ -223,7 +239,8 @@
             <i bind:this={heroCheck}><Icon name="check" size={16} /></i>Done today
           </p>
           <div class="counts" id="heroCounts">
-            {plural(totalSets(muscleSets([done])), 'set')}{#if setsUp}<i></i>{setsUp} improved{/if}
+            {plural(totalSets(muscleSets([done])), 'set')}{#if bests}<i></i>{plural(bests, 'best')}{:else if setsUp}<i
+              ></i>{setsUp} improved{/if}
           </div>
         </div>
         <button class="start" id="reviewWorkout" onclick={() => openWorkout(done.id)}>
@@ -250,7 +267,7 @@
           {#if !timeOff}
             <div class="counts" id="heroCounts" use:pulse={slotCount + ':' + allSets}>
               {plural(slotCount, 'exercise')} <i></i>
-              {live ? setsAskedLogged(live) + '/' : ''}{plural(allSets, 'set')}
+              {live && !opening ? setsAskedLogged(live) + '/' : ''}{plural(allSets, 'set')}
             </div>
           {/if}
         </div>
@@ -262,7 +279,11 @@
           </button>
         {:else}
           <button class="start" id="start" onclick={start}>
-            <Icon name="play" size={18} />{live ? 'Resume workout' : early ? 'Start early' : 'Start workout'}
+            <Icon name="play" size={18} />{live && !opening
+              ? 'Resume workout'
+              : early
+                ? 'Start early'
+                : 'Start workout'}
           </button>
         {/if}
       {/if}
@@ -290,7 +311,12 @@
     {#if leftOpen}<button class="text skipDay" id="finishLeftOpen" onclick={() => finishLeftOpen(leftOpen)}>
         Finish it as it is
       </button>{/if}
-    {#if isToday && (!live || unloggedToday)}<button class="text skipDay" id="skipT" onclick={skipToday}>
+    {#if isToday && (!live || unloggedToday)}<button
+        class="text skipDay"
+        id="skipT"
+        transition:grow
+        onclick={skipToday}
+      >
         Can’t train today?
       </button>{/if}
     <!-- one card at most, under what today is about: a missed workout's note, else cheers, a recap, then the invite -->
@@ -316,14 +342,16 @@
     <section class="plan" bind:this={planSection}>
       <div class="heading">
         <h2>Workout plan</h2>
-        <small class="weekMeter">
-          Week {session.micro} of {block.len}<span aria-hidden="true">
-            {#each {length: block.len}, i (i)}<i
-                style="--i:{i}"
-                class={i + 1 < session.micro ? 'elapsed' : i + 1 === session.micro ? 'active' : ''}
-              ></i>{/each}
-          </span>
-        </small>
+        {#if offWeek}<small>{block.name} · Week {session.micro}</small>{:else}
+          <small class="weekMeter">
+            Week {session.micro} of {block.len}<span aria-hidden="true">
+              {#each {length: block.len}, i (i)}<i
+                  style="--i:{i}"
+                  class={i + 1 < session.micro ? 'elapsed' : i + 1 === session.micro ? 'active' : ''}
+                ></i>{/each}
+            </span>
+          </small>
+        {/if}
       </div>
       {#if skippedTpls.length}
         <p class="note" id="queueSkipped" transition:grow>

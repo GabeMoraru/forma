@@ -38,7 +38,7 @@
     Last time{before.isFirstSetInstead ? ', ' + setName(slot, 0).toLowerCase() + ':' : ''}
     <b>{loadAndReps(before.entry)}</b>
     <span class="nw">
-      · {lowerBecause || (before.entry.rir === PAST_FAILURE ? 'failed' : rirLabel(before.entry.rir) + ' left')}
+      · {lowerBecause || (before.entry.rir === PAST_FAILURE ? 'failed' : rirLabel(before.entry.rir) + ' RIR')}
     </span>
   {:else if target.load == null}
     First time: pick a weight you can lift {target.reps}× with {rirLabel(target.rir)} left.

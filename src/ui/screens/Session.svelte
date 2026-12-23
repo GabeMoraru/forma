@@ -451,6 +451,12 @@
   {@const warmup = warmupLabel(s, i)}
   {@const secondsLeft =
     rest?.ends_at && !rest.finished ? Math.max(0, Math.ceil(Math.min(rest.total_ms, rest.ends_at - now) / 1000)) : 0}
+  {@const place = pages.slice(0, pageIndex).flat().length + ei + 1}
+  {@const exerciseCount = pages.flat().length}
+  {@const mainCount = pages.flat().filter((x) => !x.sl.optional).length}
+  <!-- a logged set as it was saved: Update set has nothing to do yet -->
+  {@const unchanged =
+    !!done && Number(String(L).replace(',', '.')) === done.load && Number(R) === done.reps && rv === done.rir}
   {@const last = pageIndex === pages.length - 1}
   <!-- every set the workout asks for is in; optional exercises may still wait -->
   {@const mainDone = countLoggedSets(s) >= countSets(s)}
@@ -566,7 +572,7 @@
           <p class="ssNote" id="optionalNote">
             <b>Optional</b>
             <span>
-              {mainDone ? 'Main work done. Finish any time.' : 'Extra work. Skip it any time.'}
+              {mainDone ? 'Main work done. Finish any time.' : 'Extra work. Skip any time.'}
             </span>
           </p>
         {/if}
@@ -645,7 +651,13 @@
               {entryProblem.text}
             </p>
           {/if}
-          <button class="primary" id="log" disabled={gated} onclick={log}>
+          <button
+            class={['primary', unchanged && 'quiet']}
+            id="log"
+            disabled={gated}
+            use:pulse={unchanged}
+            onclick={log}
+          >
             <i class="sheen" aria-hidden="true"></i>
             {#if gated}<Icon name="lock" />Log {pair ? tabName(seq[pos]) : tabName(seq[pos]).toLowerCase()} after rest{:else}<Icon
                 name="check"
@@ -704,7 +716,8 @@
         <Icon name="left" />
       </button>
       <button class="text" id="list" onclick={jump}>
-        <Icon name="list" size={18} />{pages.slice(0, pageIndex).flat().length + ei + 1}/{pages.flat().length} exercises
+        <Icon name="list" size={18} />{#if sl.optional}Optional {place - mainCount}/{exerciseCount -
+            mainCount}{:else}{place}/{mainCount} exercises{/if}
       </button>
       <button
         id="next"

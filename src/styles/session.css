@@ -128,6 +128,9 @@
   gap: 6px;
 }
 .logger {
+  /* what slides below it as it grows comes out from under it */
+  position: relative;
+  z-index: 1;
   padding: 16px;
   background: linear-gradient(155deg, #22212f, var(--surface) 60%);
   box-shadow:
@@ -554,6 +557,12 @@
 /* rest over: a band of light crosses Log set once (Session.svelte); parked off its left edge until then */
 #log {
   overflow: clip;
+}
+/* a logged set, unchanged: Finish or Next is the action now */
+#log.quiet {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: none;
 }
 #log .sheen {
   position: absolute;

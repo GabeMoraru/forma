@@ -32,11 +32,11 @@
 .lvlStreak {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
   margin-left: auto;
 }
 .lvlStreak svg {
   align-self: center;
+  margin-right: 5px;
   color: var(--warn);
 }
 .lvlTitle .lvlStreak b {

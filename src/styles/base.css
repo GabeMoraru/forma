@@ -277,7 +277,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--muted);
 }
-.target b,
 .current,
 [aria-current='true'] {
   color: var(--violet);
