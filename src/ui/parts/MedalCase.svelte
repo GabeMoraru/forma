@@ -54,7 +54,7 @@
       <button class="text" id="allBadges" onclick={() => change(root.querySelector('.medalFront .medal'), null)}>
         <Icon name="left" size={17} />All badges
       </button>
-      <Medal look={badgeLook(shown)} mode="turn" size={176} />
+      <Medal look={badgeLook(shown)} mode="turn" size={208} />
       <div use:pulse={shown.id}>
         <b>{shown.name}</b>
         <p class="note">{open.hint}</p>

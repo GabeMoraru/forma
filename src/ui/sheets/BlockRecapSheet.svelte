@@ -4,13 +4,13 @@
   import '../../styles/recap.css';
   import '../../styles/progress.css';
   import type {Attachment} from 'svelte/attachments';
-  import {nextWorkout} from '../../app/session.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';
-  import {shortDate} from '../../lib/dates.ts';
+  import {nice, shortDate} from '../../lib/dates.ts';
   import {countWord} from '../../lib/format.ts';
   import {arrive} from '../../lib/motion.ts';
   import {muscleHeat} from '../../model/muscles.ts';
   import {MUSC} from '../../model/catalog.ts';
+  import {plan} from '../../model/schedule.svelte.ts';
   import {sparkPts} from '../../model/progression.svelte.ts';
   import {blockJustFinished, type BlockRecap} from '../../model/recap.ts';
   import {canSharePictures, drawShareImage} from '../art/shareImage.ts';
@@ -37,7 +37,7 @@
       : [...muscles.keys()].sort((a, b) => muscles.get(b)!.sets - muscles.get(a)!.sets).slice(0, 3),
   );
   const isLatest = $derived(blockJustFinished()?.id === block.id);
-  const nextDay = nextWorkout()?.day;
+  const nextDate = plan(1)[0]?.date;
   const shares = canSharePictures();
 
   const steps = $derived([
@@ -156,7 +156,9 @@
       </h3>
       {#if isLatest && recap.next}
         <p class="recapNext">
-          {recap.next.name} starts {nextDay ?? 'next'}{#if recap.next.f1}: {muscleNames(recap.next.f1)}{/if}.
+          {recap.next.name} starts {nextDate ? nice(nextDate) : 'next'}{recap.next.f1
+            ? ': ' + muscleNames(recap.next.f1).toLowerCase()
+            : ''}.
         </p>
       {/if}
       {#if shares}

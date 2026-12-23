@@ -80,7 +80,7 @@
   place-items: center;
   margin-bottom: 18px;
 }
-.recapScreen .recapTitle {
+.sheetBody h3.recapTitle {
   font:
     650 1.5rem/1.2 Unbounded,
     sans-serif;
@@ -128,7 +128,7 @@
   grid-template-columns: minmax(0, 1fr) 96px auto;
   align-items: center;
   gap: 14px;
-  padding: 18px 0;
+  padding: 24px 0;
   animation: enter 0.42s calc(0.15s + var(--i) * 140ms) var(--ease-out) both;
 }
 .recapGains li + li {
@@ -163,6 +163,8 @@
 .sharePreview {
   flex: 1;
   min-height: 0;
+  width: auto;
+  aspect-ratio: 9/16;
   align-self: center;
   margin: 14px 0 4px;
   border-radius: 14px;

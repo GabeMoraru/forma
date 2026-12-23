@@ -4,7 +4,7 @@
   import {closeBlockCard, markWeekRecapSeen, waitingBlock, waitingWeekRecap} from '../../app/recaps.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {plural} from '../../lib/format.ts';
-  import {blockTotals} from '../../model/recap.ts';
+  import {blockBests, blockWorkouts} from '../../model/recap.ts';
   import Icon from '../Icon.svelte';
   import type {IconName} from '../icons.ts';
   import {grow} from '../motion.ts';
@@ -15,8 +15,8 @@
   const week = $derived(block || quiet ? null : waitingWeekRecap());
   const blockLine = $derived.by(() => {
     if (!block) return '';
-    const {workouts, bests} = blockTotals(block);
-    return [plural(workouts, 'workout'), bests && plural(bests, 'best')].filter(Boolean).join(' · ');
+    const bests = blockBests(block);
+    return [plural(blockWorkouts(block), 'workout'), bests && plural(bests, 'best')].filter(Boolean).join(' · ');
   });
   const weekLine = $derived(
     week &&

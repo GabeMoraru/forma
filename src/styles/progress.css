@@ -205,6 +205,7 @@
 }
 .medalFront {
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 8px;
   text-align: center;

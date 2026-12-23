@@ -4,9 +4,12 @@
   import type {FinishedWorkout} from '../../app/session.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {countWord} from '../../lib/format.ts';
+  import {levelOf} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
   import BestRows from '../parts/BestRows.svelte';
+  import {badgeLook, levelLook} from '../parts/medals.ts';
   import RewardStage from '../parts/RewardStage.svelte';
+  import StrikeRow from '../parts/StrikeRow.svelte';
   import XpGain from '../parts/XpGain.svelte';
   import {openBlockRecap} from './index.ts';
 
@@ -33,12 +36,25 @@
     ...(improved && !bests.length ? [{label: 'Improved', value: improved, won: true}] : []),
     ...(bests.length ? [{label: countWord(bests.length, 'Best'), value: bests.length, won: true}] : []),
   ]);
-  const BESTS_AT = 1100;
-  const xpStart = $derived(bests.length ? BESTS_AT + 500 : 1000);
+  const BESTS_AT = 900;
+  // one medal at most: the best new badge, else a new level
+  const leveledTo = $derived.by(() => {
+    const level = levelOf(xpBefore + (earned?.total ?? 0));
+    return level > levelOf(xpBefore) ? level : 0;
+  });
+  const medal = $derived(
+    newBadges.length
+      ? {look: badgeLook(newBadges[0]), name: newBadges[0].name, before: 'A new badge', kind: 'New badge'}
+      : leveledTo
+        ? {look: levelLook(leveledTo), name: 'Level ' + leveledTo, before: 'Next level', kind: 'Level up'}
+        : null,
+  );
+  let medalReady = $state(false);
   let medalHasStage = $state(false);
 </script>
 
 <RewardStage heat={muscleHeat} {stats} dimmed={medalHasStage} />
+{#if medal}<StrikeRow {...medal} ready={medalReady} onspotlight={(on) => (medalHasStage = on)} />{/if}
 {#if bests.length}<BestRows {bests} delay={BESTS_AT} />{/if}
 {#if earned}<XpGain
     {earned}
@@ -46,8 +62,8 @@
     {streak}
     {newBadges}
     {oneMoreFor}
-    start={xpStart}
-    onspotlight={(on) => (medalHasStage = on)}
+    start={bests.length ? BESTS_AT + 350 : BESTS_AT}
+    onfilled={() => (medalReady = true)}
   />{/if}
 {#if finishedBlock}
   {@const {id, name} = finishedBlock}

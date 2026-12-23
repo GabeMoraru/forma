@@ -236,6 +236,15 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert.deepEqual((await weeks())[2].slice(3, 5), [4, 'hit'], 'finishing it the next morning counts');
     assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets['2027-01-18']), [4, 4, 4], 'then it is sealed');
 
+    // badges: tiers of one count, the nearest one next; the streak's own count is the streak now
+    const badge = (id) => p.evaluate((id) => T.badges().find((b) => b.id === id).earned, id);
+    assert(await badge('w10'), '12 workouts');
+    assert(!(await badge('w25')));
+    assert(!(await badge('full')), 'two sets a workout is not every set');
+    assert(await badge('r5'), 'one skipped rest leaves 11 rested workouts');
+    const {badge: nearest, count} = await p.evaluate(() => T.nextBadge());
+    assert.deepEqual([nearest.id, count, nearest.need], ['s4', 3, 4]);
+
     // a block ending mid-week (its deload starts) re-judges the week even when this launch never saw the old plan
     // (the target was kept by an earlier launch or another device), and the finish sheet already pays the week
     const liftDates = [];
@@ -254,6 +263,23 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     );
     assert(await p.evaluate(() => T.isDeadDay('2027-01-20')), 'the 48th workout ends the block');
     assert(blockEndLines.includes('Week target'), 'Mon and Tue are the week: ' + blockEndLines);
+    // its recap waits on Today through the off week, tells it screen by screen, and closes for good
+    assert.match(await p.locator('#blockCard').innerText(), /Block 1 done\s+48 workouts/);
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const {workouts, sets, gains, next} = T.blockRecap('a1');
+        return [workouts, sets, gains.every(({percent}) => percent >= 0), next.name];
+      }),
+      [48, 96, true, 'Block 2'],
+    );
+    await p.locator('#blockCard .row').tap();
+    await p.waitForSelector('dialog[open] [data-step=done]');
+    await p.locator('#recapNext').tap();
+    await p.waitForSelector('dialog[open] [data-step=body]');
+    await p.evaluate(() => T.closeSheet());
+    await p.locator('#blockCard .round').tap();
+    await p.locator('#blockCard').waitFor({state: 'detached'});
+    assert.equal(await p.evaluate(() => T.store.cfg.blockRecapSeen), 'a1');
     await at('2027-01-25');
     assert.deepEqual((await weeks()).at(-2).slice(1, 5), [2, 2, 2, 'hit'], 'the deload week does not miss');
     await at('2027-01-20');
@@ -302,7 +328,12 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await finishOn('2027-01-22', 1);
     await at('2027-01-25');
     assert.deepEqual((await weeks())[0].slice(1, 6), [2, 2, 2, 'hit', 1], 'Thu and Fri were the week');
-    assert.match(await p.locator('#weekResult').innerText(), /Week on target/, 'Today says how the first week went');
+    assert.match(await p.locator('#weekCard').innerText(), /Last week: 2 of 2/, 'Today says how the first week went');
+    await p.locator('#weekCard .row').tap();
+    await p.waitForSelector('dialog[open] .recapWeek');
+    await p.locator('#recapDone').tap();
+    await p.locator('#weekCard').waitFor({state: 'detached'});
+    assert.equal(await p.evaluate(() => T.store.cfg.recapSeen), '2027-01-18', 'opened once, it stays gone');
     await at('2027-01-20');
 
     // coming back: the first workout after a missed week earns the bonus, once; Today looks ahead instead of scolding
@@ -396,9 +427,8 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
     await p.waitForTimeout(50);
     await p.evaluate(() => T.openProgress());
-    await p.waitForSelector('dialog[open] .ptStats');
-    assert.match(await p.locator('.ptStats div').nth(0).locator('dd').innerText(), /^2\s*wk$/);
-    assert.equal(await p.locator('.ptStats div').nth(1).locator('dd').innerText(), '×1.1');
+    assert.match(await p.locator('dialog[open] #streak').innerText(), /^2\s*wk streak$/);
+    assert.match(await p.locator('#streakBonus').innerText(), /×1\.1$/);
     await p.evaluate(() => T.closeSheet());
 
     // signed in: weeks freeze only once the server's copy is in, never from the cache alone (it may be stale)
@@ -479,7 +509,8 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#finish');
     await tap('#confirmFinish');
     await fresh.waitForSelector('dialog[open] .xpGain');
-    assert.match(await fresh.locator('dialog[open] .summary').innerText(), /^\d{1,2} min/, 'not days of minutes');
+    assert.match(await fresh.locator('dialog[open] .stage').innerText(), /Minutes?\s+\d{1,2}\b/, 'not days of minutes');
+    assert.equal(await fresh.locator('.strikeRow').count(), 1, 'one medal: the first workout');
     assert.match(await fresh.locator('.xpHead b').innerText(), /^\+\d+ XP$/);
     assert.match(await fresh.locator('.xpChips').innerText(), /\+5\s+1 set, rest skipped/);
     const fits = () =>
@@ -488,7 +519,10 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         dialog
           .getAnimations({subtree: true})
           .forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish());
-        return [...dialog.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5);
+        // (the muscle strip scrolls sideways by itself)
+        return [...dialog.querySelectorAll('*')].every(
+          (x) => x.getBoundingClientRect().right <= innerWidth + 0.5 || x.parentElement.closest('.bodyMuscles'),
+        );
       });
     assert(await fits(), 'the XP card fits 320 px');
     assert.equal(await fresh.locator('#shareOffer').count(), 0, 'no sharing offer without an account');
@@ -506,14 +540,17 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#levelBtn');
     await fresh.waitForSelector('dialog[open] .lvlHero');
     assert.equal(await fresh.locator('#sheetTitle').textContent(), 'Progress');
-    assert.equal(await fresh.locator('.weekDays li').count(), 7);
-    assert.equal(await fresh.locator('.weekDays li[data-state=done]').count(), 1, 'today is trained');
+    assert.match(await fresh.locator('.weekNote').innerText(), /^1 of \d workouts?$/, 'today is trained');
     assert.match(
       await fresh.locator('#weekChip').innerText(),
       /1 of \d this week|Week on target/,
       'the chip counts it',
     );
     assert.equal(await fresh.locator('[data-badge=first].earned').count(), 1, 'first workout badge');
+    await tap('[data-family=workouts]');
+    await tap('[data-tier=w10]');
+    assert.match(await fresh.locator('.medalFront').innerText(), /10 workouts/, 'its tiers');
+    await tap('#allBadges');
     assert(await fits(), 'Progress fits 320 px');
     await tap('#pointsHow');
     await fresh.waitForSelector('dialog[open] .guideLead[data-section=points]');

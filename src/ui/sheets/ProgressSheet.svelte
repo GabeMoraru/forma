@@ -1,6 +1,7 @@
 <!-- Progress: level and streak, this week on the body, the next badge, recent weeks, medals and past blocks. Before the
      first workout only what is there to start with: the level, the week ahead and the first badge. -->
 <script lang="ts">
+  import {untrack} from 'svelte';
   import '../../styles/guide.css';
   import '../../styles/progress.css';
   import {today} from '../../lib/clock.svelte.ts';
@@ -16,7 +17,7 @@
     weeks,
     type WeekResult,
   } from '../../model/points.svelte.ts';
-  import {finishedBlocks} from '../../model/recap.ts';
+  import {blockWorkouts, finishedBlocks} from '../../model/recap.ts';
   import {doneList, liveSession} from '../../model/store.svelte.ts';
   import type {MuscleGroup} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
@@ -49,6 +50,17 @@
   );
   const values = $derived(
     Object.fromEntries([...ofMuscle].map(([muscle, {done, planned}]) => [muscle, `${done}/${planned}`])),
+  );
+
+  // it opens on the muscle with the most sets so far
+  let picked = $state<MuscleGroup | null>(
+    untrack(
+      () =>
+        [...ofMuscle].reduce<[MuscleGroup | null, number]>(
+          (most, [muscle, {done}]) => (done > most[1] ? [muscle, done] : most),
+          [null, 0],
+        )[0],
+    ),
   );
 
   const next = $derived(nextBadge());
@@ -108,7 +120,7 @@
     <span>{(progress.to - progress.xp).toLocaleString()} XP to Level {progress.level + 1}</span>
     {#if week.multiplier > 1}<span id="streakBonus">Streak bonus ×{week.multiplier.toFixed(1)}</span>{/if}
   </p>
-  {#if progress.saver}<p class="note" id="streakSaver">1 streak saver ready: it covers one short week.</p>
+  {#if progress.saver}<p class="note" id="streakSaver">1 streak saver ready for a short week.</p>
   {:else if progress.best > progress.streak && progress.best >= STREAK_SAVER_WEEKS}
     <p class="note">Best streak: {progress.best} weeks</p>
   {/if}
@@ -123,7 +135,7 @@
     <span class="weekNote" data-result={week.result}>{week.done} of {week.target} workouts</span>
   {:else}<span class="weekNote">Rest week</span>{/if}
 </div>
-<BodyMap {heat} {values} details={muscleDetails} />
+<BodyMap bind:picked {heat} {values} details={muscleDetails} />
 
 {#if next}
   <div class="nextBadge" id="nextBadge">
@@ -180,7 +192,10 @@
   <h3 class="cueHead">Past blocks</h3>
   {#each pastBlocks as block (block.id)}
     <button class="row pastBlock" data-block={block.id} onclick={() => openBlockRecap(block.id, back)}>
-      <span class="name">{block.name}<small>{block.len} weeks</small></span><Icon name="right" size={17} />
+      <span class="name">{block.name}<small>{plural(blockWorkouts(block), 'workout')}</small></span><Icon
+        name="right"
+        size={17}
+      />
     </button>
   {/each}
 {/if}

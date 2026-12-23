@@ -1,13 +1,10 @@
 <!-- What a finished workout earned, played once the sheet's stats are in: each line pops in and adds to the total, the
-     level bar fills, then the one big thing it earned (a badge, else a level) is struck as a medal; other badges are
-     chips. -->
+     level bar fills. The first new badge is struck as a medal above (StrikeRow.svelte); the others are chips. -->
 <script lang="ts">
   import type {Action} from 'svelte/action';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {levelOf, levelStart, type Badge, type SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
-  import {badgeLook, levelLook} from './medals.ts';
-  import StrikeRow from './StrikeRow.svelte';
   import XpBar from './XpBar.svelte';
 
   let {
@@ -16,8 +13,8 @@
     streak,
     newBadges,
     oneMoreFor,
-    start = 1000,
-    onspotlight,
+    start,
+    onfilled,
   }: {
     earned: SessionPoints;
     xpBefore: number;
@@ -25,8 +22,9 @@
     newBadges: Badge[];
     oneMoreFor: string;
     /** ms after the sheet opens that the first line lands */
-    start?: number;
-    onspotlight: (on: boolean) => void;
+    start: number;
+    /** the bar has filled (or crossed into a new level): time for the medal */
+    onfilled: () => void;
   } = $props();
 
   const STEP = 140,
@@ -42,17 +40,17 @@
   const settledAt = $derived(tallyEnd + (leveled ? LEVEL_UP_MS : 700));
   const weekReached = $derived(earned.lines.some((line) => line.label.startsWith('Week')));
   const HOT = /^(Week|Block|Streak)/;
-  const medal = $derived(newBadges.at(0));
 
   // the old level shows until the bar crosses into the new one
   let crossed = $state(reducedMotion.matches);
   const shownLevel = $derived(crossed ? levelAfter : levelBefore);
   $effect(() => {
-    if (!leveled || crossed) return;
-    const timer = setTimeout(() => {
-      crossed = true;
-    }, crossedAt);
-    return () => clearTimeout(timer);
+    const crossing = setTimeout(() => (crossed = true), crossedAt),
+      filled = setTimeout(onfilled, newBadges.length ? settledAt : crossedAt);
+    return () => {
+      clearTimeout(crossing);
+      clearTimeout(filled);
+    };
   });
 
   // the total steps up as each line lands
@@ -103,23 +101,4 @@
     {/each}
     {#if oneMoreFor}<li class="reward oneMore" style="--at:{settledAt + 180}ms">1 more for {oneMoreFor}</li>{/if}
   </ul>
-  {#if medal}
-    <StrikeRow
-      look={badgeLook(medal)}
-      name={medal.name}
-      before="A new badge"
-      kind="New badge"
-      delay={settledAt}
-      {onspotlight}
-    />
-  {:else if leveled}
-    <StrikeRow
-      look={levelLook(levelAfter)}
-      name="Level {levelAfter}"
-      before="Next level"
-      kind="Level up"
-      delay={crossedAt}
-      {onspotlight}
-    />
-  {/if}
 </div>

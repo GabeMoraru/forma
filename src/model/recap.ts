@@ -113,5 +113,5 @@ export function blockRecap(blockId: string): BlockRecap {
   };
 }
 const countBests = (sessions: Session[]) => sessions.reduce((sum, s) => sum + sessionBests(s).length, 0);
-/** what Today's card says of a finished block */
-export const blockTotals = (b: Block) => ({workouts: sessionsOf(b).length, bests: countBests(sessionsOf(b))});
+export const blockWorkouts = (b: Block) => sessionsOf(b).length;
+export const blockBests = (b: Block) => countBests(sessionsOf(b));

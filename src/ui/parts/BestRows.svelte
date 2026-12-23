@@ -12,7 +12,9 @@
 <ul class="bestRows" aria-label="New bests">
   {#each bests.slice(0, SHOWN) as { exercise, entry, previous }, i (exercise)}
     <li style="--i:{i};--at:{delay + i * 170}ms">
-      <span class="name"><ShortName ex={exercise} /><small>was {loadAndReps(previous)}</small></span>
+      <span class="name">
+        <span class="bestName"><ShortName ex={exercise} /></span><small>was {loadAndReps(previous)}</small>
+      </span>
       <span class="bestNow">
         <i aria-hidden="true">{loadAndReps(previous)}</i><b>{loadAndReps(entry)}</b>
       </span>

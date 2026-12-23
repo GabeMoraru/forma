@@ -8,7 +8,7 @@
     name,
     before,
     kind,
-    delay,
+    ready,
     onspotlight,
   }: {
     look: MedalLook;
@@ -16,38 +16,32 @@
     /** what the row says until it is struck */
     before: string;
     kind: string;
-    /** ms until it leaves for the stage */
-    delay: number;
+    /** its moment has come: it leaves for the stage */
+    ready: boolean;
     /** the medal has the stage (true), or gives it back */
     onspotlight: (on: boolean) => void;
   } = $props();
 
   // struck large, at rest small: one canvas at the large size, scaled
   const STAGE_SIZE = 176,
-    ROW_SIZE = 60,
+    ROW_SIZE = 56,
     // it stays on the stage until it has rocked to rest
     HOLD_MS = 1150;
   let slot: HTMLElement;
   let phase = $state<'blank' | 'striking' | 'struck'>('blank');
-  const timers: ReturnType<typeof setTimeout>[] = [];
+  let returnTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(returnTimer));
   const resting = `scale(${ROW_SIZE / STAGE_SIZE})`;
   let onStage = resting;
   $effect(() => {
-    timers.push(
-      setTimeout(
-        () => {
-          const stage = slot.closest('.sheetBody')?.querySelector('.stage')?.getBoundingClientRect(),
-            from = slot.getBoundingClientRect();
-          if (stage && !reducedMotion.matches) {
-            onStage = `translate(${stage.left + stage.width / 2 - from.left - from.width / 2}px,${stage.top + stage.height / 2 - from.top - from.height / 2}px)`;
-            onspotlight(true);
-          }
-          phase = 'striking';
-        },
-        reducedMotion.matches ? 0 : delay,
-      ),
-    );
-    return () => timers.forEach(clearTimeout);
+    if (!ready && !reducedMotion.matches) return;
+    const stage = slot.closest('.sheetBody')?.querySelector('.stage')?.getBoundingClientRect(),
+      from = slot.getBoundingClientRect();
+    if (stage && !reducedMotion.matches) {
+      onStage = `translate(${stage.left + stage.width / 2 - from.left - from.width / 2}px,${stage.top + stage.height / 2 - from.top - from.height / 2}px)`;
+      onspotlight(true);
+    }
+    phase = 'striking';
   });
   const rise = (flight: HTMLElement) => {
     animate(flight, [{transform: resting}, {transform: onStage}], {duration: 460, fill: 'forwards'});
@@ -58,14 +52,12 @@
       phase = 'struck';
       return;
     }
-    timers.push(
-      setTimeout(() => {
-        phase = 'struck';
-        onspotlight(false);
-        for (const running of flight?.getAnimations() ?? []) running.cancel();
-        animate(flight, [{transform: onStage}, {transform: resting}], {duration: 620, easing: EASE.sheet});
-      }, HOLD_MS),
-    );
+    returnTimer = setTimeout(() => {
+      phase = 'struck';
+      onspotlight(false);
+      for (const running of flight?.getAnimations() ?? []) running.cancel();
+      animate(flight, [{transform: onStage}, {transform: resting}], {duration: 620, easing: EASE.sheet});
+    }, HOLD_MS);
   }
 </script>
 
@@ -82,6 +74,8 @@
     {/await}
   </span>
   {#key phase === 'struck'}
-    <span class="name">{phase === 'struck' ? name : before}<small>{phase === 'struck' ? kind : '\u00a0'}</small></span>
+    <span class="name">
+      {#if phase === 'struck'}{name}<small>{kind}</small>{:else}{before}{/if}
+    </span>
   {/key}
 </div>
