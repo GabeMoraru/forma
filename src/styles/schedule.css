@@ -309,7 +309,7 @@
 .dayActions .row {
   min-height: 60px;
 }
-/* the days to move to open between two rows: the lines belong to the rows, not to what is next to them */
+/* the days to move to, or the other workouts, open between two rows: the lines belong to the rows, not to what is next to them */
 .dayActions > * + * {
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -317,10 +317,10 @@
 .dayActions .row:before {
   content: none;
 }
-#moveDay > svg:last-child {
+.dayActions [aria-expanded] > svg:last-child {
   transition: transform var(--dur-base) var(--ease-out);
 }
-#moveDay[aria-expanded='true'] > svg:last-child {
+.dayActions [aria-expanded='true'] > svg:last-child {
   transform: rotate(180deg);
 }
 .dayChoices {

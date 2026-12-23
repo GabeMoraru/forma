@@ -548,8 +548,11 @@ const finished = $derived.by(() => {
 export const doneList = (): Session[] => finished;
 /** a workout is already finished on this date: one a day, the next waits for tomorrow */
 export const trainedOn = (d: DateKey) => doneList().some((s) => s.date === d);
+/** the next workout due: the one chosen for it (cfg.chosenWorkouts), else the queue's */
 export function nextTpl(): TemplateId {
-  const d = doneList();
+  const d = doneList(),
+    chosen = store.cfg.chosenWorkouts?.[d.length];
+  if (chosen) return chosen;
   if (!d.length) return ORDER[0];
   // the last one finished, not the latest date: flying west (or a clock set back) dates a workout before the last one
   const last = d.reduce((a, b) => ((b.finished ?? 0) >= (a.finished ?? 0) ? b : a));

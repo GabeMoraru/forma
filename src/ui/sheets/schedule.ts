@@ -15,12 +15,17 @@ export async function openWorkout(sessionId: string) {
     {WorkoutSheet} = await loadLazySheet(title, loadMoreSheets);
   return openSheet(title, WorkoutSheet, {session: s});
 }
-/** a date of the calendar: a finished workout opens itself, any other day what is planned there and its changes */
-export async function openDay(date: DateKey, arrival: SheetArrival = 'forward') {
+/** a date of the calendar: a finished workout opens itself, any other day what is planned there and its changes
+    (`choosing_workout`: with the workouts it can hold instead shown) */
+export async function openDay(
+  date: DateKey,
+  arrival: SheetArrival = 'forward',
+  {choosing_workout = false}: {choosing_workout?: boolean} = {},
+) {
   const {kind, session} = dayStatus(date);
   if (kind === 'done' && session?.id && store.sess[session.id]) return openWorkout(session.id);
   const {DaySheet} = await loadLazySheet(nice(date), loadMoreSheets);
-  return openSheet(nice(date), DaySheet, {date}, {arrival});
+  return openSheet(nice(date), DaySheet, {date, choosing_workout}, {arrival});
 }
 export async function openTimeOff() {
   const {TimeOffSheet} = await loadLazySheet('Time off', loadMoreSheets);
