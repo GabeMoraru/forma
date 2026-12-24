@@ -191,7 +191,7 @@
           style="grid-area:{x.row}/{x.column}"
           aria-hidden="true"
         >
-          {TEMPLATE_DAYS[x.session.tpl].type === 'U' ? 'Upper' : 'Lower'}
+          <span use:pulse={x.session.tpl}>{TEMPLATE_DAYS[x.session.tpl].type === 'U' ? 'Upper' : 'Lower'}</span>
         </span>
       {/each}
       {#each days as { d, k, session, kind, row, column } (d)}

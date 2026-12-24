@@ -1,5 +1,5 @@
 // The calendar. Run: node test/calendar.js (needs Playwright + Chromium).
-// The usual week shows on it; a day opens a sheet that moves, skips or adds its workout, each with Undo; a finished day
+// The usual week shows on it; a day opens a sheet that changes, skips or adds its workout, each with Undo; a finished day
 // opens its workout. A forced day that would be a 3rd in a row is refused; an off week day offers no workout.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
@@ -41,9 +41,11 @@ try {
   const untouched = [await plan(), await marks()];
   await openDay('2026-12-22');
   assert.deepEqual([await plan(), await marks()], untouched, 'opening a day changes nothing');
-  await page.click('#moveDay');
-  await page.click('[data-move="2026-12-23"]');
-  assert.match(await page.locator('#calChange').innerText(), /moved to Wed 23/);
+  // moved to a day of choice: rest here, train there
+  await page.click('#skipDay');
+  assert.match(await page.locator('#calChange').innerText(), /moved to Thu 24/);
+  await openDay('2026-12-23');
+  await page.click('#trainDay');
   const moved = await plan();
   assert.equal(
     moved.find((x) => x.startsWith('2026-12-23'))?.slice(11),
@@ -51,16 +53,21 @@ try {
     'the same workout, a day later',
   );
   await page.click('#undoChange');
+  await openDay('2026-12-22');
+  await page.click('#planAgain');
+  assert.deepEqual([await plan(), await marks()], untouched, 'planned again, the plan is as it was');
+  await openDay('2026-12-22');
+  await page.click('#skipDay');
+  await page.click('#undoChange');
   assert.deepEqual([await plan(), await marks()], untouched, 'Undo puts the plan back');
   // another workout that day: the one it replaces is skipped, the order carries on from it
   await openDay('2026-12-22');
-  await page.click('#changeWorkout');
   await page.click('[data-workout="LB"]');
   const place = untouched[0].findIndex((x) => x.startsWith('2026-12-22')),
     changed = await plan();
   assert.equal(changed[place], '2026-12-22 LB');
   assert.equal(changed[place + 1].slice(11), 'UA', 'the workout after Lower B follows');
-  assert.match(await page.locator('#calChange').innerText(), /^Lower B replaces .+\. Upper A follows\./);
+  assert.match(await page.locator('#calChange').innerText(), /^Lower B is on Tue 22\. Upper A follows\./);
   await page.click('#undoChange');
   assert.deepEqual([await plan(), await marks()], untouched, 'Undo puts the workout back');
   // an extra day taken out again is no skip
