@@ -1,4 +1,4 @@
-/* Changing the plan: skipping, moving, another workout, adding a day, time off, a date's gym. Each saves at once, says
+/* Changing the plan: skipping, another workout, adding a day, time off, a date's gym. Each saves at once, says
    what it did and can be undone (ui.planChange). The rules live in model/schedule.svelte.ts. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, shortDate, weekdayAndDayOfMonth} from '../lib/dates.ts';
@@ -10,7 +10,6 @@ import {
   currentBreak,
   dayStatus,
   marksForBreak,
-  marksToMove,
   marksToTrainOn,
   plan,
   skipMarks,
@@ -65,9 +64,10 @@ const STREAK_WARNING = {
 /** what skipping a day costs the streak, as a sentence ('' when nothing) */
 export const skipWarning = (d: DateKey) => STREAK_WARNING[streakOutcome(d, skipMarks(d))].trim();
 
-/** The workout on a day goes elsewhere: says where it landed and whether the ones after it moved along. */
-function moveWorkout(from: DateKey, marks: PlanMarks) {
-  const before = plan(12).map((x) => x.date),
+/** No workout that day: it and the ones after move on. Says where it landed and whether the others moved along. */
+export function skipDay(from: DateKey) {
+  const marks = skipMarks(from),
+    before = plan(12).map((x) => x.date),
     place = before.indexOf(from),
     // past those: a workout months ahead
     warning = STREAK_WARNING[streakOutcome(from, marks)];
@@ -87,28 +87,18 @@ function moveWorkout(from: DateKey, marks: PlanMarks) {
     from === today(),
   );
 }
-/** no workout that day; it and the ones after move on */
-export const skipDay = (d: DateKey) => moveWorkout(d, skipMarks(d));
-/** "Can't train today?" */
-export const skipToday = () => skipDay(today());
-export function moveDay(from: DateKey, to: DateKey) {
-  const marks = marksToMove(from, to);
-  if (!marks) throw new Error(`moveDay: ${from} can't move to ${to}`);
-  moveWorkout(from, marks);
-}
 /** Another workout on a planned day: the one it replaces is skipped, and the queue carries on from the new one. */
 export function changeWorkout(d: DateKey, tpl: TemplateId) {
   const {session: replaced, number = doneList().length} = dayStatus(d),
     place = number - doneList().length;
   if (!replaced) throw new Error(`changeWorkout: no workout on ${d}`);
-  const nameAt = (workout: TemplateId) => workoutName(preview({tpl: workout, date: d, gym: replaced.gym}, place)),
-    replacedName = nameAt(replaced.tpl);
   change(
     {chosenWorkouts: {...store.cfg.chosenWorkouts, [number]: tpl}},
     () => {
       const following = plan(place + 2)[place + 1];
       return (
-        `${nameAt(tpl)} replaces ${replacedName}.` + (following ? ` ${nameOf(following, place + 1)} follows.` : '')
+        `${workoutName(preview({tpl, date: d, gym: replaced.gym}, place))} is on ${weekdayAndDayOfMonth(d)}.` +
+        (following ? ` ${nameOf(following, place + 1)} follows.` : '')
       );
     },
     d === today(),

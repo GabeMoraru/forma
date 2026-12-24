@@ -164,40 +164,14 @@ export function marksToTrainOn(d: DateKey): PlanMarks | string {
 }
 /** a workout's place in the queue ahead (0 = the next one), by its date */
 const placeOf = (d: DateKey) => planned.findIndex((x) => x.date === d);
-/** Marks that move the workout of `from` to `to`; null when it can't land there (the queue keeps its order). */
-export function marksToMove(from: DateKey, to: DateKey): PlanMarks | null {
-  const place = placeOf(from),
-    skipped = skipMarks(from),
-    lands = (marks: PlanMarks) => {
-      const x = planWith(marks, to > from ? to : from)[place];
-      return x?.date === to && x.tpl === planned[place].tpl;
-    };
-  if (lands(skipped)) return skipped;
-  const forced = {...skipped, skip: without(skipped.skip, to), on: {...skipped.on, [to]: 1 as const}};
-  return lands(forced) ? forced : null;
-}
-/** the workouts a planned day can hold instead of its own: those with exercises at its gym */
-export function otherWorkoutsFor(d: DateKey): Session[] {
+/** the workouts a planned day can hold: its own and the others with exercises at its gym */
+export function workoutsFor(d: DateKey): Session[] {
   const place = placeOf(d),
     now = planned[place];
   if (!now) return [];
-  return ORDER.filter((tpl) => tpl !== now.tpl)
-    .map((tpl) => preview({tpl, date: d, gym: now.gym}, place))
-    .filter((x) => countSets(x) > 0);
-}
-/** how far a workout can move, in days either way */
-const MOVE_DAYS = 7;
-/** the days the workout of `from` can move to */
-export function daysToMoveTo(from: DateKey): DateKey[] {
-  const out: DateKey[] = [],
-    place = placeOf(from),
-    // between its neighbors in the queue; past the next one, the workouts after it shift
-    earliest = place ? add(planned[place - 1].date, 1) : today();
-  for (let i = -MOVE_DAYS; i <= MOVE_DAYS; i++) {
-    const d = add(from, i);
-    if (d !== from && d >= earliest && d >= today() && !trainedOn(d) && marksToMove(from, d)) out.push(d);
-  }
-  return out;
+  return ORDER.map((tpl) => preview({tpl, date: d, gym: now.gym}, place)).filter(
+    (x) => x.tpl === now.tpl || countSets(x) > 0,
+  );
 }
 /** where the workout of a day lands under these marks, or null when none does */
 export const landsOn = (d: DateKey, marks: PlanMarks): DateKey | null =>

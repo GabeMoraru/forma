@@ -53,7 +53,7 @@ export type WeekResult = 'hit' | 'held' | 'saved' | 'missed' | 'rest' | 'open';
 export interface Week {
   monday: DateKey;
   target: number;
-  /** the target with announced skips ("Can't train today?") and time off taken out: this many hold the streak */
+  /** the target with announced skips (Rest picked for a planned day) and time off taken out: this many hold the streak */
   excused: number;
   done: number;
   result: WeekResult;
@@ -81,7 +81,7 @@ const deadDays = $derived.by(() => {
 export const isDeadDay = (d: DateKey) => deadDays.has(d);
 const forcedDay = (d: DateKey, {on, skip, breaks}: PlanMarks) =>
   !!on[d] && !skip[d] && !deadDays.has(d) && !inBreak(d, breaks);
-/** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
+/** announced skips (Rest picked for a planned day) a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
 /** The week's plan days, Monday first: lift days from the first workout on, outside deload, time off or not. This week's days that have
     passed keep what they were when last seen (cfg.weekLiftDays), so a later change of plan (usual week, forced days, a

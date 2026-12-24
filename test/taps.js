@@ -656,7 +656,7 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
       {name: 'Schedule (onboarding)', part: 'setup', state: 'onboardingSchedule', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Today', part: 'today', state: 'planned', path: []},
       // a skip says where the workout went, under Start, with Undo
-      {name: 'Today skipped', part: 'today', state: 'planned', path: [{click: '#skipT'}]},
+      {name: 'Today skipped', part: 'today', state: 'planned', path: [{click: '#changeDay'}, {click: '#skipDay'}]},
       // tabs and gyms past onboarding, so their sheets' own sheets are in reach too
       {name: 'Schedule', part: 'setup', state: 'planned', path: [{eval: 'T.goTo("week")'}]},
       {name: 'Exercises', part: 'today', state: 'planned', path: [{eval: 'T.goTo("hist")'}]},

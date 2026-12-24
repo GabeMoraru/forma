@@ -25,7 +25,8 @@ import open, {launch, settled} from './support/app.js';
     await tap('[data-view=today]');
 
     // skipping today says where the workout went, under Start, and can be undone
-    await tap('#skipT');
+    await tap('#changeDay');
+    await tap('#skipDay');
     assert.match(await text('#heroNote'), /moved to \w{3} \d+/, 'the note names the new day');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), 1);
     await tap('#undoChange');
@@ -329,7 +330,8 @@ import open, {launch, settled} from './support/app.js';
     await tapQ('#back');
     await settled(q);
     assert.match(await q.locator('#start').innerText(), /Resume workout/);
-    await tapQ('#skipT');
+    await tapQ('#changeDay');
+    await tapQ('#skipDay');
     assert.equal(await q.evaluate(() => T.liveSession()), undefined, 'skipping today puts the unlogged workout back');
     assert.deepEqual(await q.evaluate(() => Object.keys(T.store.sess)), [], 'and leaves no trace of it');
     assert.doesNotMatch(await q.locator('#start').innerText(), /Resume/);
@@ -338,7 +340,7 @@ import open, {launch, settled} from './support/app.js';
     assert.equal(await q.evaluate(() => T.liveSession()?.id), 's_2026-12-19_UA', 'Undo reopens it');
     assert.match(await q.locator('#start').innerText(), /Resume workout/);
     // opened with nothing logged, today can still hold another workout: the opened one goes, Undo brings it back
-    await tapQ('#otherWorkout');
+    await tapQ('#changeDay');
     await tapQ('[data-workout="UB"]');
     await settled(q);
     assert.equal(await q.locator('#heroName').innerText(), 'Upper B');

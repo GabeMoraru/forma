@@ -7,7 +7,7 @@
 <script lang="ts">
   import {onDestroy, tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
-  import {endTimeOff, shownPlanChange, skipToday, trainOn} from '../../app/planChanges.svelte.ts';
+  import {endTimeOff, shownPlanChange, trainOn} from '../../app/planChanges.svelte.ts';
   import {startSess} from '../../app/session.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {dow, nice, pd, weekdayAndDayOfMonth, WEEKDAYS} from '../../lib/dates.ts';
@@ -304,14 +304,9 @@
       </button>{/if}
     {#if session && !finishedToday && !timeOff && (!live || unloggedToday)}
       {@const date = session.date}
-      <div class="skipDay" transition:grow>
-        <button class="text" id="otherWorkout" onclick={() => openDay(date, 'forward', {choosing_workout: true})}>
-          Change workout
-        </button>
-        {#if isToday}<button class="text" id="skipT" transition:grow onclick={skipToday}>
-            Can’t train today?
-          </button>{/if}
-      </div>
+      <button class="text skipDay" id="changeDay" transition:grow onclick={() => openDay(date)}>
+        <span use:pulse={date}>Change {isToday ? 'today' : weekdayAndDayOfMonth(date)}</span>
+      </button>
     {/if}
     <!-- one card at most, under what today is about: a missed workout's note, else cheers, a recap, then the invite -->
     {#if !note}<CheerCard otherwise={recap} />{/if}

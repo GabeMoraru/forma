@@ -299,7 +299,14 @@
 }
 .calFoot .planChange.note {
   margin: 0;
-  padding: 2px 4px;
+  padding: 0 4px;
+}
+/* one column of links: Undo ends where the link under it does, in its size */
+.planChange > .text {
+  justify-content: flex-end;
+}
+.calFoot .planChange > .text {
+  font-size: var(--t-label);
 }
 /* a day's sheet: what can change there, then the workout */
 .dayActions {
@@ -309,34 +316,27 @@
 .dayActions .row {
   min-height: 60px;
 }
-/* the days to move to, or the other workouts, open between two rows: the lines belong to the rows, not to what is next to them */
-.dayActions > * + * {
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-}
 .dayActions .row:before {
   content: none;
 }
-.dayActions [aria-expanded] > svg:last-child {
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.dayActions [aria-expanded='true'] > svg:last-child {
-  transform: rotate(180deg);
-}
 .dayChoices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 2px 0 14px;
 }
 .dayChoices button {
+  flex: 1 1 28%;
+  min-height: 48px;
   background: var(--raised);
   border-radius: 14px;
   font-size: 0.9375rem;
 }
-.dayChoices .note {
-  grid-column: 1/-1;
-  margin: 0;
+.dayChoices [aria-pressed='true'] {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+#dayChoicesNote {
+  margin: 10px 0 8px;
 }
 .skipWarning {
   display: block;

@@ -1,15 +1,7 @@
 <!-- One day of the plan: what it holds, and what can change there. Nothing changes until an action is tapped; what it
      did, and its undo, then shows on the screen behind (ui.planChange). -->
 <script lang="ts">
-  import {
-    changeWorkout,
-    endTimeOff,
-    moveDay,
-    planAgain,
-    skipDay,
-    skipWarning,
-    trainOn,
-  } from '../../app/planChanges.svelte.ts';
+  import {changeWorkout, endTimeOff, planAgain, skipDay, skipWarning, trainOn} from '../../app/planChanges.svelte.ts';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {nice, weekdayAndDayOfMonth} from '../../lib/dates.ts';
@@ -19,14 +11,13 @@
     afterMissed,
     clearedMarks,
     currentBreak,
-    daysToMoveTo,
     dayStatus,
     landsOn,
     missedWorkout,
     offWeekOf,
-    otherWorkoutsFor,
     plan,
     skipMarks,
+    workoutsFor,
     workoutWith,
   } from '../../model/schedule.svelte.ts';
   import {setsAsked} from '../../model/sets.ts';
@@ -38,7 +29,7 @@
   import {chooseGym} from './gymChoice.ts';
   import {openDay} from './schedule.ts';
 
-  let {date, choosing_workout}: {date: DateKey; choosing_workout: boolean} = $props();
+  let {date}: {date: DateKey} = $props();
   // read once, as the day was opened: a change shows on the screen behind, not in the sheet as it leaves
   const readDay = () => {
     const {kind, session: held, open, number} = dayStatus(date),
@@ -56,17 +47,13 @@
       skipped: kind === 'skipped' ? workoutWith(date, clearedMarks(date)) : null,
       offWeek: kind === 'deload' ? offWeekOf(date) : null,
       timeOff: kind === 'break' ? currentBreak() : undefined,
-      others: changeable ? otherWorkoutsFor(date) : [],
+      choices: changeable ? workoutsFor(date) : [],
       missed: missedWorkout(),
       next: plan(1)[0],
     };
   };
-  const {kind, live, session, locked, lands, warning, skipped, offWeek, timeOff, others, missed, next} = readDay();
+  const {kind, live, session, locked, lands, warning, skipped, offWeek, timeOff, choices, missed, next} = readDay();
 
-  // worked out when asked for: it tries the plan on each day around
-  let moveTo = $state<DateKey[] | null>(null);
-  // svelte-ignore state_referenced_locally (only how the sheet opens)
-  let choosing = $state(choosing_workout);
   let refusal = $state('');
   // the sheet leaves first, so the workouts are seen moving
   const leave = (act: () => void) => {
@@ -86,50 +73,25 @@
       · Started{/if}
   </p>
   {#if !locked}
-    <div class="dayActions">
-      <div>
+    <!-- what the day holds: a workout or rest. The one it holds now just closes the sheet -->
+    <div class="dayChoices" role="group" aria-label="Workout">
+      {#each choices as x (x.tpl)}
         <button
-          class="row"
-          id="moveDay"
-          aria-expanded={!!moveTo}
-          onclick={() => (moveTo = moveTo ? null : daysToMoveTo(date))}
+          data-workout={x.tpl}
+          aria-pressed={x.tpl === session.tpl}
+          onclick={() => (x.tpl === session.tpl ? closeSheet() : leave(() => changeWorkout(date, x.tpl)))}
         >
-          <Icon name="week" /><span class="name">Move to another day</span><Icon name="down" size={17} />
+          {workoutName(x)}
         </button>
-        {#if moveTo}
-          <div transition:grow>
-            <div class="dayChoices">
-              {#each moveTo as d (d)}
-                <button data-move={d} onclick={() => leave(() => moveDay(date, d))}>
-                  {d === today() ? 'Today' : weekdayAndDayOfMonth(d)}
-                </button>
-              {:else}
-                <p class="note">No day nearby fits. Skip this one and it moves on.</p>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </div>
-      {#if others.length}
-        <div>
-          <button class="row" id="changeWorkout" aria-expanded={choosing} onclick={() => (choosing = !choosing)}>
-            <Icon name="swap" /><span class="name">
-              Change workout<small>Skips {workoutName(session)}. The order carries on.</small>
-            </span><Icon name="down" size={17} />
-          </button>
-          {#if choosing}
-            <div transition:grow>
-              <div class="dayChoices">
-                {#each others as x (x.tpl)}
-                  <button data-workout={x.tpl} onclick={() => leave(() => changeWorkout(date, x.tpl))}>
-                    {workoutName(x)}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {/if}
-        </div>
-      {/if}
+      {/each}
+      <button id="skipDay" aria-pressed="false" onclick={() => leave(() => skipDay(date))}>Rest</button>
+    </div>
+    <p class="note" id="dayChoicesNote">
+      Rest moves {workoutName(session)}
+      {lands ? 'to ' + weekdayAndDayOfMonth(lands) : 'on'}.{choices.length > 1 ? ' Another workout skips it.' : ''}
+      {#if warning}<em class="skipWarning">Rest: {warning}</em>{/if}
+    </p>
+    <div class="dayActions">
       <button
         class="row"
         id="changeGym"
@@ -137,14 +99,6 @@
       >
         <Icon name="pin" /><span class="name">Change gym<small>{gymName(session.gym)}</small></span>
         <Icon name="right" size={17} />
-      </button>
-      <button class="row" id="skipDay" onclick={() => leave(() => skipDay(date))}>
-        <Icon name="close" /><span class="name">
-          Skip this day<small>
-            {lands ? `${workoutName(session)} moves to ${weekdayAndDayOfMonth(lands)}.` : 'The workout moves on.'}
-            {#if warning}<em class="skipWarning">{warning}</em>{/if}
-          </small>
-        </span>
       </button>
     </div>
   {/if}
