@@ -35,6 +35,22 @@ npm run format                        # apply Prettier
 | `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub |
 | `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers           |
 | `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is          |
+| `functions/`                    | Firebase Cloud Functions: the alert when a rest ends (below)                                          |
 | `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                   |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).
+
+## Rest alerts
+
+iOS pauses a hidden app, so the server tells the phone when a rest ends: the app asks for an alert as the rest starts (`functions/index.js`), Cloud Tasks waits, and Web Push delivers it to the Home Screen app (iOS 16.4 and up). Late alerts are dropped. Nothing is stored. The switch is on the Gyms screen, and shows only once `PUSH_KEY` (`src/services/cloud.svelte.ts`) is filled in.
+
+Set up once (needs the Blaze plan):
+
+```sh
+npm install --prefix functions
+npx web-push generate-vapid-keys                                          # never replace the pair: every phone would go silent
+firebase functions:secrets:set PUSH_PRIVATE_KEY --project forma-44da8     # paste the private key
+firebase deploy --only functions --project forma-44da8                    # again after each change in functions/
+```
+
+Then put the public key in `PUSH_KEY` and merge. Merging deploys the site only, never `functions/`.

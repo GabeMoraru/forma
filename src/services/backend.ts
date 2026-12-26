@@ -48,6 +48,10 @@ export interface SyncBackend {
   /** every document of a collection, or with newestFirst only the newest few by a number field */
   listDocuments(path: string, newestFirst?: NewestFirst): Promise<SnapshotDoc[]>;
   deleteDocument(path: string): Promise<void>;
+  /** the public key alerts to this device are asked for with ('' while the server sends none) */
+  readonly pushKey: string;
+  /** Calls one of the server's functions (functions/index.js). Goes on after the app is hidden; rejects with no connection. */
+  callServer(name: 'scheduleRestAlert' | 'cancelRestAlert', data: Record<string, unknown>): Promise<void>;
   /** all of them or none; the rules judge each one seeing the others done (getAfter) */
   writeBatch(writes: BatchWrite[]): Promise<void>;
 }
