@@ -4,7 +4,8 @@
    - pages: the network first; the last copy when offline, or when the network takes over NAVIGATION_TIMEOUT_MS (it still refreshes the copy)
    - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are dropped,
      unless the cached page still uses them
-   - everything else here (fonts, icons, manifest): the cached copy at once, refreshed in the background */
+   - everything else here (fonts, icons, manifest): the cached copy at once, refreshed in the background
+   Rest alerts are at the end. */
 const CACHE = 'forma';
 // one copy per URL: a server's Vary (Origin, Accept-Encoding) would make module and font requests miss
 const ANY = {ignoreVary: true};
@@ -171,4 +172,30 @@ async function namesInUse(cache) {
       if (response) texts.push(await response.text());
     }
   return used;
+}
+
+/* Rest alerts (functions/rest.js REST_OVER). iPhones from iOS 18.4 show them and open Forma by themselves (Declarative Web
+   Push); this does the same on older ones. Each push shows something, whatever it holds: iOS takes the permission away
+   from an app that stays silent. */
+self.addEventListener('push', (event) => {
+  let sent = null;
+  try {
+    sent = event.data.json().notification;
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(sent?.title || 'Forma', {
+      body: sent?.body,
+      tag: sent?.tag,
+      icon: './icons/icon-192.png',
+    }),
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openForma());
+});
+async function openForma() {
+  const [open] = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+  // refused when the window is gone after all
+  if (!(await open?.focus().catch(() => null))) await self.clients.openWindow('./');
 }

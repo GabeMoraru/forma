@@ -12,6 +12,7 @@
 // window.writeFromAnotherDevice(path, value) changes the server's copy (undefined: deletes it) past the rules,
 // window.signOutError makes sign-out fail, window.readsFail = code makes document reads fail with that code (e.g.
 // 'unavailable': no connection). Sign-out's cache clear sets sessionStorage fbCacheCleared.
+// seed.pushKey: the server sends rest alerts; window.serverCalls lists the calls to its functions.
 // window.serverNow = ms: the server's clock, for cheers (else this page's).
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
@@ -153,6 +154,12 @@ export default function fakeFirebase(seed = {}) {
       subs
         .filter(([p]) => p === path.slice(0, path.lastIndexOf('/')))
         .forEach(([p, next]) => setTimeout(() => next(snapshot(p)), 10));
+      return Promise.resolve();
+    },
+    pushKey: seed.pushKey ?? '',
+    callServer(name, data) {
+      if (window.serverUnreachable) return fail('unavailable');
+      (window.serverCalls ??= []).push({name, ...data});
       return Promise.resolve();
     },
     // all or none; each write is judged seeing the batch done (the rules' getAfter), reads see the state before

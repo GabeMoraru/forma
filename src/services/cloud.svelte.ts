@@ -13,6 +13,9 @@ const FIREBASE = {
   projectId: 'forma-44da8',
   appId: '1:1085582015154:web:e41f6ff849fd44f55de7ab',
 };
+// The public half of the key that signs rest alerts (README, "Rest alerts"). Not a secret.
+// Empty: the server isn't set up, and nothing offers alerts.
+const PUSH_KEY = '';
 // The dev server opened over the Wi-Fi (http://<mac>.local:5173, the live preview): the Firebase emulators on that Mac,
 // under a demo- project, so it can never reach production.
 const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
@@ -72,7 +75,9 @@ const loadBackend = (): Promise<SyncBackend> =>
     ? Promise.resolve(window.firebaseStandIn)
     : (backendLoading ??= import('./firebase.ts')
         .then(({createFirebaseBackend}) =>
-          createFirebaseBackend(EMULATOR_HOST ? {...FIREBASE, projectId: 'demo-forma'} : FIREBASE, EMULATOR_HOST),
+          EMULATOR_HOST
+            ? createFirebaseBackend({...FIREBASE, projectId: 'demo-forma'}, EMULATOR_HOST, '')
+            : createFirebaseBackend(FIREBASE, null, PUSH_KEY),
         )
         .catch((error: unknown) => {
           backendLoading = null;

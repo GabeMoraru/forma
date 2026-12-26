@@ -3,9 +3,11 @@
   import {EQALL} from '../../model/catalog.ts';
   import {gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import {authState, webAuth} from '../../app/auth.ts';
+  import {canHaveRestAlerts, restAlertsOn, setRestAlerts} from '../../app/restAlert.ts';
   import Icon from '../Icon.svelte';
   import {grow, popIn, reveal} from '../motion.ts';
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
+  import Switch from '../parts/Switch.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {canAddToHomeScreen, openHomeScreenGuide} from '../sheets/index.ts';
   import {syncProblemMessage} from '../../app/sync.svelte.ts';
@@ -15,6 +17,16 @@
   // first run, one gym: does it have everything, or which equipment
   const firstGym = $derived(store.cfg.onboarding && gyms().length === 1 ? gyms()[0] : undefined);
   const hasEverything = $derived(firstGym?.eq.length === EQALL.length);
+
+  let alertsOn = $state(restAlertsOn());
+  let alertsBusy = $state(false);
+  let alertsProblem = $state('');
+  async function switchAlerts() {
+    alertsBusy = true;
+    alertsProblem = await setRestAlerts(!alertsOn);
+    alertsOn = restAlertsOn();
+    alertsBusy = false;
+  }
 
   // Sign out found changes not sent yet ('unsent': asked here), or couldn't sign out ('failed')
   let signOutStop = $state<'unsent' | 'failed' | null>(null);
@@ -92,6 +104,21 @@
       <Icon name="right" size={17} />
     </button>
   </div>
+{/if}
+{#if authState.signedIn && !store.cfg.onboarding && canHaveRestAlerts()}
+  <div class="surface restAlerts">
+    <Switch
+      id="restAlerts"
+      on={alertsOn}
+      label="Rest alerts"
+      detail="When rest ends and Forma isn’t open"
+      disabled={alertsBusy}
+      onchange={switchAlerts}
+    />
+  </div>
+  {#if alertsProblem}
+    <p class="note problem" id="restAlertsProblem" role="alert" transition:grow>{alertsProblem}</p>
+  {/if}
 {/if}
 {#if authState.signedIn}
   <p class="note account">

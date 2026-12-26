@@ -493,9 +493,12 @@
 #calTitle {
   display: inline-block;
 }
-/* Gyms: the Home Screen guide again */
+/* Gyms: the Home Screen guide again, and rest alerts */
 .homeScreenOffer {
   margin-top: 26px;
+}
+.restAlerts {
+  margin-top: 14px;
 }
 .homeScreenOffer .row {
   min-height: 64px;

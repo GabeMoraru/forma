@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 export const OWN_RUNNER = ['test/taps.js'];
 export const GROUPS = [
   ['test/build.js', 'test/session.js', 'test/superset.js', 'test/optional.js', 'test/gym.js', 'test/calendar.js'],
-  ['test/form.js', 'test/points.js', 'test/install.js', 'test/sync.js', 'test/newuser.js'],
+  ['test/form.js', 'test/points.js', 'test/install.js', 'test/sync.js', 'test/newuser.js', 'test/alerts.js'],
   [
     'test/friends.js',
     'test/motion.js',

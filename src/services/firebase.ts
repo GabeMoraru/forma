@@ -34,8 +34,15 @@ import {
 } from 'firebase/firestore';
 import type {SyncBackend} from './backend.ts';
 
+/** where functions/index.js runs */
+const FUNCTIONS_REGION = 'us-central1';
+
 /** emulatorHost: the Mac running the Firebase emulators (ports in firebase.json); null for production */
-export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: string | null): SyncBackend {
+export function createFirebaseBackend(
+  config: FirebaseOptions,
+  emulatorHost: string | null,
+  pushKey: string,
+): SyncBackend {
   const app = initializeApp(config),
     auth = getAuth(app),
     google = new GoogleAuthProvider();
@@ -86,6 +93,20 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
         )
       ).docs,
     deleteDocument: (path) => deleteDoc(doc(firestore, path)),
+    pushKey,
+    // Firebase's callable protocol, by hand: its SDK can't ask for keepalive, and a phone is often locked right after a set
+    callServer: async (name, data) => {
+      const token = await auth.currentUser?.getIdToken();
+      const response = await fetch(`https://${FUNCTIONS_REGION}-${config.projectId}.cloudfunctions.net/${name}`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
+        body: JSON.stringify({data}),
+      }).catch((error: unknown) => {
+        throw Object.assign(new Error('Server unreachable', {cause: error}), {code: 'unavailable'});
+      });
+      if (!response.ok) throw new Error(`${name}: ${response.status}`);
+    },
     writeBatch: (writes) => {
       const batch = writeBatch(firestore);
       writes.forEach((w) =>

@@ -16,7 +16,7 @@ assert.ok(docs.length >= 5, `expected CLAUDE.md, README.md, PRODUCT.md and DESIG
 // Firebase's copied sign-in helper is not ours to name
 const code = tracked.filter(
   (path) =>
-    /^(src|test|public|scripts|\.github)\/.*\.(ts|js|mjs|svelte|css|json|yml|html|webmanifest)$|^[^/]+\.(js|ts|json)$/.test(
+    /^(src|test|public|scripts|functions|\.github)\/.*\.(ts|js|mjs|svelte|css|json|yml|html|webmanifest)$|^[^/]+\.(js|ts|json)$/.test(
       path,
     ) && !path.startsWith('public/__/'),
 );

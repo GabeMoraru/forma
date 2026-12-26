@@ -47,6 +47,7 @@ import {
 } from '../model/store.svelte.ts';
 import type {MuscleGroup, PlannedSession, Session, SetEntry} from '../model/types.ts';
 import {goTo} from './navigation.ts';
+import {callOffWhileOpen, cancelRestAlert, clearShownAlerts, scheduleRestAlert} from './restAlert.ts';
 import {ui, type RestState} from './ui.svelte.ts';
 
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. Returns
@@ -308,12 +309,14 @@ export function startRest({
   const total_ms = (seconds ?? 0) * 1000;
   ui.rest = {...details, ends_at: seconds ? Date.now() + total_ms : null, total_ms, finished: false};
   scheduleRestEnd();
+  if (ui.rest.ends_at) scheduleRestAlert(ui.rest.ends_at);
 }
 /** A rest saved before iOS closed the app (app/resume.svelte.ts) carries on from its deadline. */
 export function resumeRest(rest: RestState) {
   endRest();
   ui.rest = rest;
   scheduleRestEnd();
+  if (rest.ends_at) callOffWhileOpen(rest.ends_at);
 }
 // the stored copy of the set a rest follows, while it is still that log of an open session
 function loggedEntry(r: RestState) {
@@ -334,13 +337,18 @@ export function endRest() {
   clearTimeout(restFinishTimer);
   clearTimeout(restClearTimer);
   restSerial++;
+  cancelRestAlert();
   ui.rest = null;
 }
 // at the deadline: the rest bar (or the header chip, on another screen) shows it done, then the rest folds away.
 // iOS pauses a Home Screen app as soon as it is swiped away, and its timers with it (they run late on return,
 // by however long the phone slept): coming back to the front measures the deadline again.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && ui.rest && !ui.rest.finished) scheduleRestEnd();
+  if (document.visibilityState !== 'visible') return;
+  clearShownAlerts().catch(() => {});
+  if (!ui.rest || ui.rest.finished) return;
+  scheduleRestEnd();
+  if (ui.rest.ends_at) callOffWhileOpen(ui.rest.ends_at);
 });
 function scheduleRestEnd() {
   clearTimeout(restFinishTimer);
