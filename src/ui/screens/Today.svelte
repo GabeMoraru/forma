@@ -170,7 +170,7 @@
   {#if week.excused}
     <!-- this week against its target at a glance; opens Progress. It catches up once no sheet covers it, so the
          finish sheet's reward isn't given away behind it -->
-    <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
+    <button class="weekChip" id="weekChip" transition:grow onclick={() => openProgress()}>
       <span class="weekPips" aria-hidden="true" bind:this={pips}>
         {#each {length: week.target}, k (k)}<i class={[k < week.done && k !== fillingPip && 'on']}></i>{/each}
       </span>
@@ -184,7 +184,9 @@
       {@render chipStreak()}
     </button>
   {:else if offWeek}
-    <button class="weekChip" id="weekChip" onclick={() => openProgress()}>Off week {@render chipStreak()}</button>
+    <button class="weekChip" id="weekChip" transition:grow onclick={() => openProgress()}>
+      Off week {@render chipStreak()}
+    </button>
   {/if}
 {/snippet}
 

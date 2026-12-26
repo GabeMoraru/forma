@@ -198,6 +198,8 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
     for (const n of el.childNodes) if (n.nodeType === 3) text += n.data;
     return text.trim().replace(/\s+/g, ' ');
   };
+  // half pixels are common (a 14 px icon's path is 10.5 tall) and measure a hair off after a scroll: they always round down
+  const wholePx = (x) => Math.round(x - 0.01);
   /**
    * Map signature → {count, shown, el, look}: `shown` of them on screen now. Positions are in their scroller
    * (scrolling moves nothing); on the page, what is pinned (fixed, sticky, or inside one) is where it shows.
@@ -236,10 +238,10 @@ function pageTools({signedIn, perKind, reactionMs, snapshotFloorMs}) {
           scroller && scroller !== document.documentElement ? scroller.getBoundingClientRect() : {left: 0, top: 0};
       const parts = [
         el.tagName,
-        Math.round(r.left - origin.left + (scroller?.scrollLeft ?? 0)),
-        Math.round(r.top - origin.top + (scroller?.scrollTop ?? 0)),
-        Math.round(r.width),
-        Math.round(r.height),
+        wholePx(r.left - origin.left + (scroller?.scrollLeft ?? 0)),
+        wholePx(r.top - origin.top + (scroller?.scrollTop ?? 0)),
+        wholePx(r.width),
+        wholePx(r.height),
         ownText(el),
         // a demo's tempo label lights with its phase (tempoTick): its color ticks, and the borders' currentColor with it
         ...props.map((name) => (tempoColors.includes(name) && el.matches('.repTempo [data-seg]') ? '' : look[name])),
