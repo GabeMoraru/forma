@@ -554,7 +554,7 @@
   border-radius: 50%;
   pointer-events: none;
 }
-/* rest over: a band of light crosses Log set once (Session.svelte); parked off its left edge until then */
+/* rest over: a band of light crosses Log set once (showRestOver, ui/session/restClock.svelte.ts); parked off its left edge until then */
 #log {
   overflow: clip;
 }

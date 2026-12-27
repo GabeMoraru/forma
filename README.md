@@ -25,18 +25,18 @@ npm run test:rules                    # firestore.rules against the Firestore em
 npm run format                        # apply Prettier
 ```
 
-| Path                            | What                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, save warning, screen, sheet)                                       |
-| `src/model/`                    | domain: exercise catalog, program rules, store and saving, blocks, schedule, selection, prescription  |
-| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, sync, reload onto a new deploy        |
-| `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion               |
-| `src/styles/`                   | one stylesheet per region, imported by `app.css` in cascade order; tokens in `base.css`               |
-| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub |
-| `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers           |
-| `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is          |
-| `functions/`                    | Firebase Cloud Functions: the alert when a rest ends (below)                                          |
-| `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                   |
+| Path                            | What                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, save warning, screen, sheet)                                                                |
+| `src/model/`                    | domain: exercise catalog, program rules, store and saving, blocks, schedule, selection, prescription                           |
+| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, sync, reload onto a new deploy                                 |
+| `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `session/` the workout screen's parts; `demo/` 3D exercise demos; icons and motion |
+| `src/styles/`                   | one stylesheet per region, imported by `app.css` in cascade order; tokens in `base.css`                                        |
+| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`), friends (`social.ts`), Firebase SDK (`firebase.ts`), re2js stub                          |
+| `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers                                    |
+| `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is                                   |
+| `functions/`                    | Firebase Cloud Functions: the alert when a rest ends (below)                                                                   |
+| `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                                            |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).
 
