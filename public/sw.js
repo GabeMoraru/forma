@@ -1,7 +1,9 @@
 /* Offline launch from the Home Screen, and no network round trip for files that never change.
    Registered by src/main.ts in production builds; test/build.js launches offline through it. Leaves alone: other sites (Firebase, Google), sign-in's /__/ helper,
    and requests made with cache: 'no-store' (src/app/update.ts asks the server which build is live).
-   - pages: the network first; the last copy when offline, or when the network takes over NAVIGATION_TIMEOUT_MS (it still refreshes the copy)
+   - pages: the last copy at once, refreshed behind it; the open app is told what was kept, so it can move to a new build
+     (src/app/update.ts). With no copy, or when the app reloads for a new build (FROM_NETWORK_NEXT): the network first,
+     the copy when that fails or takes over NAVIGATION_TIMEOUT_MS
    - assets/ (content-hashed names): the cached copy, fetched once; copies unused for 30 days (older builds') are dropped,
      unless the cached page still uses them
    - everything else here (fonts, icons, manifest): the cached copy at once, refreshed in the background
@@ -11,8 +13,10 @@ const CACHE = 'forma';
 const ANY = {ignoreVary: true};
 const KEEP_MS = 30 * 864e5,
   DAY_MS = 864e5;
-// on a weak signal a launch shows the last copy instead of a blank screen
+// on a weak signal a reload shows the last copy instead of a blank screen
 const NAVIGATION_TIMEOUT_MS = 1000;
+// an entry src/app/update.ts leaves in the cache: the next page load wants the server's page, not the copy
+const FROM_NETWORK_NEXT = 'from-network-next';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -27,7 +31,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/__/')
   )
     return;
-  if (request.mode === 'navigate') event.respondWith(networkFirst(event));
+  if (request.mode === 'navigate') event.respondWith(openPage(event));
   else if (url.pathname.includes('/assets/')) event.respondWith(cacheFirst(event));
   else event.respondWith(staleWhileRevalidate(event));
 });
@@ -63,28 +67,35 @@ const stamped = async (response) => {
   return new Response(await response.blob(), {status: response.status, statusText: response.statusText, headers});
 };
 
-async function networkFirst(event) {
-  const cache = await caches.open(CACHE);
+async function openPage(event) {
+  const cache = await caches.open(CACHE),
+    fromNetworkNow = await cache.delete(FROM_NETWORK_NEXT);
   // one copy of the page whatever its query (?code=… invite links)
   const page = new URL(event.request.url);
   page.search = '';
   let saved = Promise.resolve();
   const fromNetwork = fetch(event.request).then((response) => {
     // cloned before the page reads the body; saved even when the cached copy was shown first
-    if (usable(response)) saved = savePage(cache, page.href, response.clone());
+    if (usable(response)) saved = savePage(cache, page.href, response.clone()).then(tellKeptPage);
     return response;
   });
   event.waitUntil(fromNetwork.then(() => saved).catch(() => {}));
   const cached = await cache.match(page.href, ANY);
   if (!cached) return fromNetwork;
+  if (!fromNetworkNow) return cached;
   return Promise.race([
     fromNetwork.catch(() => cached),
     new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, cached)),
   ]);
 }
 
+/** tells the open app which page is kept now */
+async function tellKeptPage(html) {
+  for (const client of await self.clients.matchAll({type: 'window'})) client.postMessage({keptPage: html});
+}
+
 /** Keeps a page only once everything it can load is kept, lazy sheets too: a launch that showed the last copy never
-    fetched a new build's files, and offline a workout could not be finished without them. */
+    fetched a new build's files, and offline a workout could not be finished without them. Returns its HTML. */
 async function savePage(cache, href, response) {
   const page = await stamped(response),
     wanted = new Set();
@@ -105,10 +116,12 @@ async function savePage(cache, href, response) {
         [...(await file.text()).matchAll(/[\w.-]+-[\w-]{8}\.(?:js|css)\b/g)].map(([name]) => keep(new URL(name, url).href)),
       );
   };
-  const named = [...(await page.clone().text()).matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)];
+  const html = await page.clone().text();
+  const named = [...html.matchAll(/(?:src|href)="([^"]*assets\/[^"]+)"/g)];
   await Promise.all(named.map(([, path]) => keep(new URL(path, href).href)));
   await cache.put(href, page);
   await prune();
+  return html;
 }
 
 async function cacheFirst(event) {

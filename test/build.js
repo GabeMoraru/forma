@@ -116,6 +116,8 @@ try {
   await page.reload({waitUntil: 'commit'});
   await page.waitForSelector('#guideBtn', {timeout: 8000});
   assert.doesNotMatch(await entryScript(page), /-next-/);
+  // tapped since: the new build is kept for the next launch, never loaded under the finger
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})));
   pageDelayMs = 0;
   // the late page still refreshes the cached copy; until it lands, the browser holds the next load of that page
   for (const giveUpAt = Date.now() + 15000; delayedPagesInFlight; await page.waitForTimeout(100))
@@ -128,6 +130,8 @@ try {
     });
   for (const giveUpAt = Date.now() + 15000; !(await cachedPageIsNext()); await page.waitForTimeout(100))
     assert.ok(Date.now() < giveUpAt, 'the late page is kept');
+  await page.waitForTimeout(300);
+  assert.doesNotMatch(await entryScript(page), /-next-/);
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector('#guideBtn', {timeout: 15000});
@@ -146,14 +150,21 @@ try {
   await page.click('#confirmFinish');
   await page.click('#done');
   assert.deepEqual(errors, []);
-  // back on the first build for what follows
+  // back on the first build for what follows: the launch opens the last copy, and untapped it moves to the build now live
   await context.setOffline(false);
   servedDir = currentDir;
   await page.reload();
   await page.waitForSelector('#guideBtn', {timeout: 15000});
-  for (const giveUpAt = Date.now() + 15000; await cachedPageIsNext(); await page.waitForTimeout(100))
-    assert.ok(Date.now() < giveUpAt, 'the first build is kept again');
-  console.log('Passed slow network launches from the cache, and offline after it');
+  await page.waitForFunction(
+    () => {
+      const script = document.querySelector('script[type="module"][src]');
+      return script && !script.src.includes('-next-') && document.querySelector('#guideBtn');
+    },
+    null,
+    {timeout: 15000},
+  );
+  assert.equal(await cachedPageIsNext(), false);
+  console.log('Passed launches from the cache, then onto a new build, and offline after it');
 
   // back after 31 days: an older build's files are dropped, never the ones the cached page loads (lazy sheets included)
   await page.evaluate(async (base) => {

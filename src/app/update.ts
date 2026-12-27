@@ -3,6 +3,8 @@
      it names another build, the app reloads. Only when nothing would be lost: on Today or in a workout
      (app/resume.svelte.ts puts that back), with no sheet open and no tap since it came back. Otherwise the next return
      tries again.
+   - A launch opens the page public/sw.js kept, which can be the last build's. Once the worker has the new build whole it
+     says so, and the app reloads into it under the same conditions; otherwise the next launch opens it.
    - A lazy sheet's code (ui/sheets/lazy.ts) that this build named is gone from the server: the tap reloads onto
      the new build, once the live page shows it really is another build (a weak signal fails imports too).
    public/sw.js lets the check (cache: 'no-store') through to the network. */
@@ -17,9 +19,20 @@ let reloadingForNewBuild = false;
 /** true once a reload onto the new build has started: a failed sheet open then says nothing */
 export const isReloadingForNewBuild = () => reloadingForNewBuild;
 
-/** After a failed import: reloads onto the build the server has now, at most once per RELOAD_GUARD_MS; false when it
-    won't. */
-function reloadForNewBuild(): boolean {
+/** Reloads past the page the service worker keeps (public/sw.js FROM_NETWORK_NEXT). */
+async function reloadFromNetwork() {
+  reloadingForNewBuild = true;
+  if (navigator.serviceWorker?.controller)
+    await caches
+      .open('forma')
+      .then((cache) => cache.put('from-network-next', new Response()))
+      .catch(() => {});
+  location.reload();
+}
+
+/** After a failed import, or once the service worker keeps a new build (`alreadyKept`): reloads onto it, at most once
+    per RELOAD_GUARD_MS; false when it won't. */
+function reloadForNewBuild(alreadyKept = false): boolean {
   if (!navigator.onLine) return false;
   try {
     if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT_KEY) ?? 0) < RELOAD_GUARD_MS) return false;
@@ -28,16 +41,22 @@ function reloadForNewBuild(): boolean {
     // no storage, so no guard against a loop: leave the error to the caller
     return false;
   }
-  reloadingForNewBuild = true;
-  location.reload();
+  if (alreadyKept) {
+    reloadingForNewBuild = true;
+    location.reload();
+  } else void reloadFromNetwork();
   return true;
 }
 
 /** the entry script a page's HTML loads: its content-hashed name changes with every build */
 const entryScriptOf = (root: ParentNode) => root.querySelector('script[type="module"][src]')?.getAttribute('src') ?? '';
+const isAnotherBuild = (html: string) => {
+  const entry = entryScriptOf(new DOMParser().parseFromString(html, 'text/html'));
+  return !!entry && entry !== entryScriptOf(document);
+};
 
 let tappedSinceReturn = false;
-/** nothing would be lost by a reload now: Today or a workout, no sheet, no tap since the app came back */
+/** nothing would be lost by a reload now: Today or a workout, no sheet, no tap since the app opened or came back */
 const safeToReload = () => !tappedSinceReturn && !sheet.open && (ui.view === 'today' || ui.view === 'sess');
 
 /** Asks the server for the live page and reloads when it loads a different build than this one (when `whenSafe`,
@@ -50,23 +69,25 @@ async function reloadIfNewBuild(whenSafe: boolean) {
   // no-store: past the HTTP cache (GitHub Pages keeps pages 10 minutes) and the service worker
   const response = await fetch('./', {cache: 'no-store'});
   if (!response.ok) return;
-  const live = entryScriptOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
-  if (!live || live === entryScriptOf(document)) return;
+  if (!isAnotherBuild(await response.text())) return;
   if (!whenSafe) {
     reloadForNewBuild();
     return;
   }
   // on return: the page now matches the server, so this can't loop
   if (!safeToReload()) return;
-  reloadingForNewBuild = true;
-  location.reload();
+  await reloadFromNetwork();
 }
 
-/** Production bundles: reload onto a new deploy when the app comes back from the background, or when this page's
+/** Production bundles: reload onto a new deploy after a launch, when the app comes back from the background, or when this page's
     lazy code is gone from the server. */
 export function watchForNewBuild() {
   addEventListener('vite:preloadError', () => void reloadIfNewBuild(false).catch(() => {}));
   addEventListener('pointerdown', () => (tappedSinceReturn = true), {capture: true, passive: true});
+  // the worker kept the page this launch fetched behind the copy it opened (public/sw.js): another build, all its code in
+  navigator.serviceWorker?.addEventListener('message', ({data}: MessageEvent<{keptPage?: string}>) => {
+    if (data.keptPage && isAnotherBuild(data.keptPage) && safeToReload()) reloadForNewBuild(true);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !navigator.onLine) return;
     tappedSinceReturn = false;

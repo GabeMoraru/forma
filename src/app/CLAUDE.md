@@ -19,6 +19,7 @@ State changes and side effects. Sync, sign-in and friends: `src/services/CLAUDE.
 
 ## Offline and new deploys
 
-- `public/sw.js` (production only): offline launch; pages network-first (cached copy after 1 s), a page kept only once all its code is, lazy chunks too, `assets/` cache-first, never `/__/`, `no-store` or other origins; lazy sheets cached once idle.
+- `public/sw.js` (production only): offline launch; pages from the cached copy at once, refreshed behind it, a page kept only once all its code is, lazy chunks too, `assets/` cache-first, never `/__/`, `no-store` or other origins; lazy sheets cached once idle.
+- A launch can open the last build: once the worker keeps the new one whole it tells the page (`keptPage`), and `app/update.ts` reloads into it when safe (as below; no tap since the launch), else the next launch opens it. Other reloads for a new build go past the kept page (`FROM_NETWORK_NEXT`).
 - iOS keeps a Home Screen app paused: on each return `app/update.ts` fetches the page and reloads into a new deploy (only on Today or in a workout, no sheet open, no tap since the return); a lazy sheet whose code a deploy removed reloads too.
 - Test: `build.js`.
