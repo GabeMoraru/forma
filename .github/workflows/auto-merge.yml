@@ -1,7 +1,7 @@
 # Merges a PR once CI passes on it, but only if GabeMoraru opened it from a branch in this repo
 # and it is not a draft. PRs from anyone else are left alone.
 # Runs on workflow_run, in this repo's context: it never checks out or runs PR code, it only calls the API,
-# and it merges exactly the commit CI tested.
+# and it merges exactly the commit CI tested, only while main is still what CI tested it with (else it says so on the PR).
 # A merge made with GITHUB_TOKEN starts no push workflows, so it deploys itself: deploy.yml runs as a job of this run,
 # which skips the queue a separately started run waits in, and publishes the build CI made when main's tree is the one CI built.
 # This run's ref is main, which the github-pages environment allows.
@@ -36,23 +36,44 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN: ${{ github.event.workflow_run.id }}
         run: |
           # query as fields, not in the path: gh api expands ":branch" in a path (branch/... names)
           PR=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$BRANCH" \
             --jq '.[] | select(.user.login == "GabeMoraru" and (.draft | not) and .head.sha == env.SHA) | .number')
           if [ -z "$PR" ]; then echo "No open, ready PR by GabeMoraru at $SHA; nothing to merge."; exit 0; fi
+          # puts why it can't merge on the PR, where whoever works on it sees it
+          refuse() {
+            gh api "repos/$REPO/issues/$PR/comments" -f body="Not merged: $1" --silent || true
+            echo "::error::PR #$PR not merged: $1"
+            exit 1
+          }
           # GitHub needs a moment to work out mergeability; retry a few times.
           for i in 1 2 3 4 5 6 7 8; do
-            if MERGE_SHA=$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" --jq .sha); then
-              echo "merged=true" >> "$GITHUB_OUTPUT"
-              echo "merge_sha=$MERGE_SHA" >> "$GITHUB_OUTPUT"
-              gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
-              exit 0
+            read -r MERGEABLE TEST_MERGE < <(gh api "repos/$REPO/pulls/$PR" --jq '"\(.mergeable) \(.merge_commit_sha)"') || true
+            if [ "$MERGEABLE" = false ]; then
+              refuse "it conflicts with main. Merge main into this branch, resolve the conflicts and push."
+            fi
+            # GitHub's trial merge of the PR counts only once it is made on main as it is now
+            MAIN=$(gh api "repos/$REPO/commits/main" --jq .sha) || MAIN=
+            read -r BASE TREE < <(gh api "repos/$REPO/git/commits/$TEST_MERGE" --jq '"\(.parents[0].sha) \(.tree.sha)"') || true
+            if [ "$MERGEABLE" = true ] && [ -n "$MAIN" ] && [ "$BASE" = "$MAIN" ] &&
+              BUILDS=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name'); then
+              # CI names its build after the tree it tested: another PR merged since makes a different one
+              if ! grep -qx "site-$TREE" <<< "$BUILDS"; then
+                refuse "main changed after these tests started. Merge main into this branch and push to test them together."
+              fi
+              # shortcut: another merge can still land between the check and this call (about a second); a merge queue closes it
+              if MERGE_SHA=$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" --jq .sha); then
+                echo "merged=true" >> "$GITHUB_OUTPUT"
+                echo "merge_sha=$MERGE_SHA" >> "$GITHUB_OUTPUT"
+                gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
+                exit 0
+              fi
             fi
             sleep $((i * 2))
           done
-          echo "::error::Could not merge PR #$PR (conflict or not mergeable)"
-          exit 1
+          refuse "GitHub did not say in time whether it can merge. Re-run the Auto-merge job, or merge by hand."
   deploy:
     needs: merge
     if: needs.merge.outputs.merged == 'true'
