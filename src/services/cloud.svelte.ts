@@ -15,7 +15,7 @@ const FIREBASE = {
 };
 // The public half of the key that signs rest alerts (README, "Rest alerts"). Not a secret.
 // Empty: the server isn't set up, and nothing offers alerts.
-const PUSH_KEY = '';
+const PUSH_KEY = 'BOWHZKzqwX_1_GwmjsoHyjOxTuWY6-EOfDSPJ4HUCSL0dGk4mQc0c6sc0l4uxbotk9hWlhZ3wV8iHnEhN-bTBSw';
 // The dev server opened over the Wi-Fi (http://<mac>.local:5173, the live preview): the Firebase emulators on that Mac,
 // under a demo- project, so it can never reach production.
 const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
