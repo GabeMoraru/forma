@@ -109,6 +109,39 @@ import open, {launch} from './support/app.js';
       return {size: T.lastThumb.size, gone: gone.width, kept: kept.every((canvas) => canvas.width > 0)};
     });
     assert.deepEqual(thumbs, {size: 12, gone: 0, kept: true});
+    // A moving thumbnail draws each frame of its rep once, then shows the kept ones; only a few exercises keep theirs.
+    // (at real speed: sped up, thumbnails come to rest in a second and a half)
+    const thumbnails = await software.newPage({viewport: {width: 375, height: 812}});
+    thumbnails.on('pageerror', (e) => errors.push(e.message));
+    await open(thumbnails, {animationSpeed: 1});
+    const reps = await thumbnails.evaluate(async () => {
+      const shown = [];
+      for (const key of Object.keys(T.EX).slice(20, 21 + T.REPS_KEPT)) {
+        const canvas = document.createElement('canvas');
+        canvas.style.cssText = 'position:fixed;top:0;left:0;width:60px;height:60px';
+        document.body.append(canvas);
+        const thumb = T.repPreview(canvas, key);
+        const period = (T.cadence(key).period + 0.5) * 1000,
+          wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        for (const giveUpAt = Date.now() + 5000; ![...T.repFrames.keys()].at(-1)?.startsWith(key + ' '); await wait(20))
+          if (Date.now() > giveUpAt) throw Error('no kept frames of ' + key);
+        const frames = [...T.repFrames.values()].at(-1);
+        if (!shown.length) {
+          await wait(period * 3);
+          const drawn = [...frames.values()],
+            before = canvas.toDataURL();
+          await wait(period / 4);
+          const moved = canvas.toDataURL() !== before;
+          shown.push({drawn: drawn.length, moved, same: drawn.every((frame, i) => [...frames.values()][i] === frame)});
+        }
+        thumb.destroy();
+        canvas.remove();
+      }
+      return {...shown[0], size: T.repFrames.size, cap: T.REPS_KEPT};
+    });
+    assert(reps.drawn > 8 && reps.drawn <= 50 && reps.moved && reps.same, JSON.stringify(reps));
+    assert.equal(reps.size, reps.cap);
+    await thumbnails.close();
     const software2d = await drawBodyMapAndMedal(plain);
     assert.equal(software2d.accelerated, false);
     // without WebGL the medal is an SVG of the same shape and mark

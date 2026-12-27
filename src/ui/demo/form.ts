@@ -1056,7 +1056,7 @@ const names: Record<Joint, string> = {
   J: 'Hip',
   N: 'Head',
 };
-function cadence(key: string) {
+export function cadence(key: string) {
   const [e, p, c, q] = [...EX[key].tempo].map(Number),
     lift = c || 0.9,
     hold = q || 0.52,
@@ -1489,6 +1489,37 @@ function keepLastThumb(key: string, canvas: HTMLCanvasElement) {
     if (!oldestCanvas.isConnected) oldestCanvas.width = 0;
   }
 }
+// a small thumbnail's rep, kept frame by frame: drawn once, then only copied (drawing it anew every frame kept a phone
+// busy all through a rest). By exercise and size, least recently shown first, capped for memory: about 5 MB a rep.
+export const repFrames = new Map<string, Map<number, HTMLCanvasElement>>(),
+  REPS_KEPT = 5;
+const FRAMES_PER_LIFT = 24,
+  MAX_KEPT_FRAME_WIDTH = 320;
+function showFrame(canvas: HTMLCanvasElement, key: string, draw: Draw, step: number, otherArm: boolean) {
+  const rep = `${key} ${canvas.width}x${canvas.height}`,
+    frames = repFrames.get(rep) ?? new Map<number, HTMLCanvasElement>(),
+    at = otherArm ? -1 - step : step,
+    kept = frames.get(at);
+  repFrames.delete(rep);
+  repFrames.set(rep, frames);
+  if (kept) {
+    const ctx = canvas.getContext('2d')!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(kept, 0, 0);
+    return;
+  }
+  draw(step / FRAMES_PER_LIFT, otherArm);
+  const frame = document.createElement('canvas');
+  frame.width = canvas.width;
+  frame.height = canvas.height;
+  frame.getContext('2d')!.drawImage(canvas, 0, 0);
+  frames.set(at, frame);
+  for (const [oldest, oldFrames] of repFrames) {
+    if (repFrames.size <= REPS_KEPT) break;
+    repFrames.delete(oldest);
+    for (const old of oldFrames.values()) old.width = 0;
+  }
+}
 let previewObserver: IntersectionObserver | undefined;
 const drawn = new Set<HTMLCanvasElement>(),
   moving = new Set<HTMLCanvasElement>(),
@@ -1567,7 +1598,10 @@ function previewTick(now: number) {
         state.last = now;
         const {period, phase, lift, hold} = state.rep,
           t = state.elapsed,
-          x = phase(t % period);
+          keepsFrames = !state.sway && canvas.width <= MAX_KEPT_FRAME_WIDTH,
+          step = Math.round(phase(t % period) * FRAMES_PER_LIFT),
+          x = keepsFrames ? step / FRAMES_PER_LIFT : phase(t % period),
+          otherArm = alternatesArms(state.key) && Math.floor(t / period) % 2 === 1;
         let turned = false;
         if (state.sway) {
           const sway = state.sway,
@@ -1584,7 +1618,8 @@ function previewTick(now: number) {
           }
         }
         if (x !== state.shown || turned) {
-          state.draw(x, alternatesArms(state.key) && Math.floor(t / period) % 2 === 1);
+          if (keepsFrames) showFrame(canvas, state.key, state.draw, step, otherArm);
+          else state.draw(x, otherArm);
           state.shown = x;
         }
       }
