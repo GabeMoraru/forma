@@ -134,9 +134,11 @@ import open, {launch, settled} from './support/app.js';
         // the gated RIR choices are locked on purpose while the rest runs
         [...document.querySelectorAll('#rest button, .logger button, .logger input')].flatMap((control) => {
           if (control.closest('[inert]')) return [];
-          const box = control.getBoundingClientRect();
-          if (!box.width || box.bottom < 0 || box.top > innerHeight) return [];
-          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          const box = control.getBoundingClientRect(),
+            middle = box.y + box.height / 2;
+          // its middle past the edge of the screen: a scroll away, not covered
+          if (!box.width || middle < 0 || middle >= innerHeight) return [];
+          const hit = document.elementFromPoint(box.x + box.width / 2, middle);
           return control.contains(hit)
             ? []
             : [`${control.id || control.textContent.trim()} under ${hit?.id || hit?.className}`];
@@ -277,8 +279,9 @@ import open, {launch, settled} from './support/app.js';
     // finishing goes to Today: the Session screen's own "done: go to Today" is the same navigation
     await tap('#finish');
     await tap('#confirmFinish');
+    // the reward sheet's code loads first, however long a busy machine takes
+    await p.waitForFunction(() => T.ui.view === 'today');
     await settled(p);
-    assert.equal(await p.evaluate(() => T.ui.view), 'today');
 
     // a tab tapped while the workout is still opening wins
     await tap('#shClose');

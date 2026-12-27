@@ -8,8 +8,8 @@ import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} fr
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {extname, join} from 'node:path';
-import {chromium} from 'playwright';
 import {build} from 'vite';
+import {launch} from './support/app.js';
 
 // two deploys: the same app, its scripts under new names (as any code change gives them)
 const currentDir = mkdtempSync(join(tmpdir(), 'forma-dist-')),
@@ -56,7 +56,7 @@ const entryScript = (page) => page.locator('script[type="module"][src]').getAttr
 const cachedPaths = (page) =>
   page.evaluate(async () => (await (await caches.open('forma')).keys()).map((r) => new URL(r.url).pathname));
 
-const browser = await chromium.launch();
+const browser = await launch({gpu: true});
 try {
   const context = await browser.newContext({viewport: {width: 390, height: 844}});
   const page = await context.newPage();

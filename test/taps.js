@@ -18,11 +18,12 @@ import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 import {logKey, sessionId} from '../src/model/keys.ts';
 
-// pages at once: TAPS_PAGES (CI's taps jobs, alone on their runners), else half the cores (other test files run beside
-// this one), so a small runner isn't starved
+// pages at once: TAPS_PAGES (CI's taps jobs), else by core: a page mostly waits, so alone on a small machine one and a
+// half a core, but half a core on a bigger one, where other test files run beside this one (npm test: scripts/parallel.js)
+const CORES = availableParallelism();
 const WORKERS = process.env.TAPS_PAGES
   ? Number(process.env.TAPS_PAGES)
-  : Math.max(2, Math.min(8, Math.floor(availableParallelism() / 2)));
+  : Math.max(2, Math.min(8, Math.floor(CORES * (CORES < 8 ? 1.5 : 0.5))));
 if (!(Number.isInteger(WORKERS) && WORKERS > 0)) throw new Error('TAPS_PAGES must be a positive whole number');
 // TAPS_SHARD=2/3 crawls the second of three shares of the starting scenes, by part (CI's taps jobs split the crawl)
 const [SHARD, SHARDS] = (process.env.TAPS_SHARD ?? '1/1').split('/').map(Number);

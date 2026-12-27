@@ -18,7 +18,7 @@ npm install && npm run test:install   # deps + Playwright Chromium
 npm run dev                           # dev server with hot reload (localhost signs in with Google)
 firebase emulators:start --project demo-forma   # Auth + Firestore emulators, used by the dev server on http://<mac>.local (needs Java)
 npm run check                         # ESLint, Prettier check, svelte-check types, production build (at once)
-npm test                              # the next two at once; or run one: node test/form.js
+npm test                              # the next two (at once on 8 cores or more); or one: node test/form.js
 npm run test:quick                    # every test but taps.js (the slowest)
 npm run test:taps                     # taps.js alone
 npm run test:rules                    # firestore.rules against the Firestore emulator (needs Java)
@@ -36,7 +36,7 @@ npm run format                        # apply Prettier
 | `src/lib/`                      | dates, clock, formatting, motion, feedback, Firebase errors (`errors.ts`), platform helpers                                    |
 | `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is                                   |
 | `functions/`                    | Firebase Cloud Functions: the alert when a rest ends (below)                                                                   |
-| `scripts/`                      | `parallel.js`: runs `npm run check`'s steps at once                                                                            |
+| `scripts/`                      | `parallel.js`: runs `npm run check`'s and `npm test`'s steps at once                                                           |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).
 
