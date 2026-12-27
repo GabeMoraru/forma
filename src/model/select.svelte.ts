@@ -46,6 +46,15 @@ const hasEq = (G: Equipped, r: Requirement) =>
   typeof r === 'string' ? G.eq.includes(r) : r.some((x) => G.eq.includes(x));
 /** a gym's equipment allows an exercise */
 export const avail = (ex: string, G: Equipped) => EX[ex].q.every((r) => hasEq(G, r));
+/** the gym's equipment an exercise uses, dumbbells aside: they come in many pairs, so sharing them is no shared machine */
+export const machinesOf = (ex: string, G: Equipped): string[] =>
+  EX[ex].q.flat().filter((id) => id !== 'db' && G.eq.includes(id));
+const onOneMachine = (a: string, b: string, G: Equipped) =>
+  machinesOf(a, G).some((id) => machinesOf(b, G).includes(id));
+/** a superset's second exercise on its partner's machine: the planned one if it is, else another for its role, else
+    the planned one after all (`pagesOf` then keeps the two apart) */
+const onPartnersMachine = (ex: string, partner: string, G: Equipped): string =>
+  [ex, ...(ROLEX[ROLEOF[ex]] ?? [])].find((x) => avail(x, G) && onOneMachine(x, partner, G)) ?? ex;
 function fillIn(x: string, G: Equipped, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
   const e = EX[x],
     pool = [...(ROLEX[ROLEOF[x]] || []), ...Object.keys(EX).filter((k) => EX[k].g === e.g)],
@@ -59,13 +68,19 @@ function dayEx(slots: Slot[], g: string, avoid?: Set<string | null> | null): (st
   if (!G) return cs.map((c) => c[0]);
   const out = cs.map((c) => c.find((e) => avail(e, G as Gym)) || null),
     used = new Set(out);
-  return out.map((x, i) => {
+  const picks = out.map((x, i) => {
     if (x) return x;
     const f = fillIn(cs[i][0], G, used, avoid);
     used.add(f);
     return f;
   });
+  return pairOnOneMachine(slots, picks, G);
 }
+const pairOnOneMachine = (slots: Slot[], picks: (string | null)[], G: Equipped) =>
+  picks.map((ex, i) => {
+    const partner = picks[i - 1];
+    return ex && partner && supAt(slots, i) ? onPartnersMachine(ex, partner, G) : ex;
+  });
 /* Each workout has one version per gym: what that gym's equipment allows. Fill-ins avoid what the previous block used
  at the same gym, so variation between mesocycles holds at every gym. A block's versions freeze on its first session;
  a frozen exercise the gym can no longer do, or one the slot now prefers less than an exercise the gym has again (a
@@ -99,10 +114,14 @@ function computeVersion(b: Block, g: string): Version {
         d,
         // shorter: the block gained slots at the end since (norm()), which take the live pick
         f.length <= slots.length
-          ? slots.map((slot, i) => {
-              const x = f[i];
-              return x && EX[x] && avail(x, G) && !outranked(x, slot) ? x : L()[d]![i];
-            })
+          ? pairOnOneMachine(
+              slots,
+              slots.map((slot, i) => {
+                const x = f[i];
+                return x && EX[x] && avail(x, G) && !outranked(x, slot) ? x : L()[d]![i];
+              }),
+              G,
+            )
           : L()[d],
       ];
     }),
@@ -147,10 +166,19 @@ export function freezeVer(b: Block): boolean {
   return ch;
 }
 const sessEx = (s: AnySession) => verOf(blockOf(s), s.gym)[s.tpl] || dayEx(templatesOf(s)[s.tpl].slots, s.gym);
-/** the exercise the plan gives a slot at the session's gym, whatever is pinned (null: the gym can't train it) */
-export const plannedExerciseAt = (s: AnySession, i: number): string | null => sessEx(s)[i];
+/** the exercise the plan gives a slot at the session's gym, whatever is pinned there (null: the gym can't train it); a
+    superset's second exercise follows a swap of the first to its machine */
+export function plannedExerciseAt(s: AnySession, i: number): string | null {
+  const planned = sessEx(s)[i],
+    partner = 'ex' in s && s.ex?.[i - 1],
+    gym = gymById(s.gym);
+  return planned && partner && EX[partner] && gym && supAt(templatesOf(s)[s.tpl].slots, i)
+    ? onPartnersMachine(planned, partner, gym)
+    : planned;
+}
 /** exercise a session actually used for a slot (pinned by a swap, or when the first set is logged) */
-export const exAt = (s: AnySession, i: number): string => ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
+export const exAt = (s: AnySession, i: number): string =>
+  ('ex' in s && s.ex?.[i]) || (plannedExerciseAt(s, i) as string);
 /** the exercise a logged slot was done with; `template`: the log key's workout, which older saves can hold from another
     day than the session's own */
 export const exerciseOfLoggedSlot = (s: Session, template: TemplateId, slotIndex: number): string | null =>
@@ -212,13 +240,15 @@ const supAt = (slots: Slot[], i: number) => {
     p = slots[i - 1];
   return !!p && (sl.role ? supersetPartnerRole(sl) === p.role : !!sl.sup);
 };
-// a session's screens: one exercise, or a superset pair [A,B]
+// a session's screens: one exercise, or a superset pair [A,B], always on one machine
 export function pagesOf(s: AnySession): SlotView[][] {
   const sl = templatesOf(s)[s.tpl].slots,
+    gym = gymById(s.gym),
     out: SlotView[][] = [];
   slotsOf(s).forEach((x) => {
     const last = out.at(-1);
-    if (last?.length === 1 && last[0].i === x.i - 1 && supAt(sl, x.i)) last.push(x);
+    if (last?.length === 1 && last[0].i === x.i - 1 && supAt(sl, x.i) && (!gym || onOneMachine(last[0].ex, x.ex, gym)))
+      last.push(x);
     else out.push([x]);
   });
   return out;

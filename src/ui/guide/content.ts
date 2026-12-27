@@ -247,7 +247,10 @@ export const GUIDE: GuideSection[] = [
       },
       {
         heading: 'Supersets',
-        points: ['Two exercises done back to back: A1, B1, A2, B2.', 'No rest between A and B. Full rest after B.'],
+        points: [
+          'Two exercises done back to back on one machine: A1, B1, A2, B2.',
+          'No rest between A and B. Full rest after B.',
+        ],
       },
     ],
   },

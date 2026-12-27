@@ -1,5 +1,5 @@
 // Superset regression tests. Run: node test/superset.js (needs Playwright + Chromium).
-// Row + Kelso shrug stay paired in every block and at every gym, share one session screen, and alternate A1, B1, A2, B2.
+// Row + Kelso shrug stay paired on one machine in every block and at every gym, share one session screen, and alternate A1, B1, A2, B2.
 import open, {launch, settled} from './support/app.js';
 import GYMS from './support/gyms.js';
 const cfg = {
@@ -38,13 +38,38 @@ const check = (ok, name, info = '') => {
             };
           const s = {id: 'p', tpl: d, date: '2026-12-19', gym: g, log: {}, blk: bk.id, micro: 3},
             pg = T.pagesOf(s),
-            pair = pg.filter((q) => q.length > 1);
-          out.push({bk: bk.id, d, g, pairs: pair.map((q) => q.map((x) => x.ex).join('+'))});
+            pair = pg.filter((q) => q.length > 1),
+            machines = (x) => T.machinesOf(x.ex, T.gymById(g));
+          out.push({
+            bk: bk.id,
+            d,
+            g,
+            pairs: pair.map((q) => q.map((x) => x.ex).join('+')),
+            oneMachine: pair.every(([a, b]) => machines(a).some((id) => machines(b).includes(id))),
+          });
         }
     return out;
   });
   const bad = plan.filter((x) => x.pairs.length !== 1 || !/^[a-zA-Z0-9]+\+[a-zA-Z0-9]+$/.test(x.pairs[0]));
   check(!bad.length, 'every upper day has one superset pair in every block and at every gym', JSON.stringify(bad));
+  check(
+    plan.every((x) => x.oneMachine),
+    'both exercises of every pair are on one machine',
+    JSON.stringify(plan.filter((x) => !x.oneMachine)),
+  );
+  // a block started before that rule can hold a frozen shrug on another machine
+  const frozen = await p.evaluate(() => {
+    const block = T.blocks().find((bk) => T.verOf(bk, 'home').UB.includes('cableRow')),
+      planned = T.verOf(block, 'home');
+    T.store.cfg.ver = {
+      [block.id]: {home: {...planned, UB: planned.UB.map((ex) => (T.ROLEOF[ex] === 'traps' ? 'smithShrug' : ex))}},
+    };
+    const s = {id: 'p', tpl: 'UB', date: '2026-12-19', gym: 'home', log: {}, blk: block.id, micro: 3},
+      pairs = T.pagesOf(s).filter((page) => page.length > 1);
+    delete T.store.cfg.ver;
+    return pairs.map((page) => page.map((x) => x.ex).join('+')).join();
+  });
+  check(frozen === 'cableRow+kelsoC', 'a frozen shrug moves to its row’s machine', frozen);
   const rows = new Set(
     plan
       .map((x) => x.pairs[0]?.split('+'))
@@ -232,18 +257,41 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(150);
   hd = await head();
   check(hd.letter === 'B' && headShows(hd, want[1], want[0]), 'tab B1 shows B and names A', JSON.stringify(hd));
-  // swapping B, then undoing it, stays on B
+  // B swapped to another machine gets its own screen, which stays shown; undoing it pairs them again, still on B
   const swapped = await p.evaluate(() => {
     const s = T.liveSession(),
       b = T.pagesOf(s)[T.ui.session.page][1].i,
       planned = T.exAt(s, b);
     T.swapExercise(s.id, b, T.swapOptions(s, b)[0]);
-    return {b, planned, changed: T.exAt(s, b) !== planned};
+    return {b, planned, changed: T.exAt(s, b) !== planned, shown: T.pagesOf(s)[T.ui.session.page].map((x) => x.i)};
   });
   const letter = () => p.locator('#exHead .exLetter').textContent();
-  check(swapped.changed && (await letter()) === 'B', 'a swapped B stays shown', JSON.stringify(swapped));
+  check(
+    swapped.changed && swapped.shown.join() === String(swapped.b) && !(await p.locator('#exHead .exLetter').count()),
+    'B swapped to another machine leaves the superset and stays shown',
+    JSON.stringify(swapped),
+  );
   await p.evaluate((b) => T.undoSwap(T.liveSession().id, b), swapped.b);
-  check((await letter()) === 'B', 'and so does its undo');
+  check((await letter()) === 'B', 'its undo pairs them again, on B');
+  const followed = await p.evaluate(() => {
+    const s = T.liveSession(),
+      row = T.pagesOf(s)[T.ui.session.page][0].i,
+      pair = () =>
+        T.pagesOf(s)
+          .find((page) => page[0].i === row)
+          .map((x) => x.ex)
+          .join('+');
+    delete s.ex;
+    T.swapExercise(s.id, row, 'cableRow');
+    const swappedRow = pair();
+    T.undoSwap(s.id, row);
+    return [swappedRow, pair()].join(', ');
+  });
+  check(
+    followed === 'cableRow+kelsoC, rowH+kelsoH',
+    'swapping the row takes its shrug to the new machine, and undo back',
+    followed,
+  );
   await p.click('.setTabs [data-set="0"]');
   await p.waitForTimeout(150);
   const logSet = async () => {
