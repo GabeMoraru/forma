@@ -4,6 +4,7 @@
 - Lasting states: sync (`ui.syncProblem`, worded by `syncProblemMessage()`: boot logo, the Gyms screen's account line) and saves that reached neither device nor account (`saveStatus.dataAtRisk`: `#saveWarning` above every screen).
 - Class names, ids, `data-*` are the contract: tests read them; keep when editing markup.
 - The rest bar and the header's rest chip: `src/app/CLAUDE.md`.
+- The workout screen: `ui/screens/Session.svelte` holds which set is shown and moves between screens (`move`); its parts are in `ui/session/` (header, exercise, set entry, rows under it, rest countdown, swipe).
 - No hover styles: use `:active`.
 
 ## Sheets
