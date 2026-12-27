@@ -31,7 +31,7 @@
   import Icon from '../Icon.svelte';
   import {grow, popIn, pulse, reveal, rise} from '../motion.ts';
   import Switch from '../parts/Switch.svelte';
-  import {openFriend} from '../sheets/index.ts';
+  import {openFriend} from '../sheets/friends.ts';
   import CheerButton from './CheerButton.svelte';
   import FindFriend from './FindFriend.svelte';
   import {avatarInitial} from './avatar.ts';

@@ -9,7 +9,7 @@
   import Icon from '../Icon.svelte';
   import type {IconName} from '../icons.ts';
   import {grow} from '../motion.ts';
-  import {openBlockRecap, openWeekRecap} from '../sheets/index.ts';
+  import {openBlockRecap, openWeekRecap} from '../sheets/progress.ts';
 
   let {otherwise}: {otherwise: Snippet} = $props();
   const block = $derived(waitingBlock());

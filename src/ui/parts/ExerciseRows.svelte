@@ -10,7 +10,7 @@
   import ShortName from '../ShortName.svelte';
   import OptionalHead from './OptionalHead.svelte';
   import SetPips from './SetPips.svelte';
-  import {openSlotSheet} from '../sheets/index.ts';
+  import {openSlotSheet} from '../sheets/workout.ts';
   import {setsLabel} from '../setName.ts';
 
   // a session's exercises; a superset is one card: both exercises, done back to back, one tap

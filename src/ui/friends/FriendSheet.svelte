@@ -9,7 +9,7 @@
   import Icon from '../Icon.svelte';
   import {grow, reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
-  import {openFriends} from '../sheets/index.ts';
+  import {openFriends} from '../sheets/friends.ts';
   import CheerButton from './CheerButton.svelte';
 
   let {uid}: {uid: string} = $props();

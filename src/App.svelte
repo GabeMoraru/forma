@@ -21,7 +21,9 @@
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
   import {whyNotLoaded} from './ui/sheets/lazy.ts';
-  import {loadSetupScreen, openFriends, openGuide} from './ui/sheets/index.ts';
+  import {openFriends} from './ui/sheets/friends.ts';
+  import {openGuide} from './ui/sheets/guide.ts';
+  import {loadSetupScreen} from './ui/sheets/lazy.ts';
 
   keepWeeksSettled();
   watchFriends(() => openFriends());

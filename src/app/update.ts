@@ -75,7 +75,7 @@ export function watchForNewBuild() {
 }
 
 /** Production with the service worker (public/sw.js): offline launch, and the lazy code `warmLazyCode` loads cached
-    at once (ui/sheets/index.ts `warmLazySheets`). */
+    at once (ui/sheets/lazy.ts `warmLazySheets`). */
 export async function registerServiceWorker(warmLazyCode: () => Promise<unknown>) {
   const registration = await navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready);
   // what this first load fetched before the worker ran, so the next launch works offline

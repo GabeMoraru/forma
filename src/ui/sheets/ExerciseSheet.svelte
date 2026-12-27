@@ -13,7 +13,7 @@
   import HistBox from '../parts/HistBox.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import {openExerciseSheet} from './exercise.ts';
-  import {openMachineSetup} from './index.ts';
+  import {openMachineSetup} from './exercise.ts';
 
   // trained before: strength and history first, then form; new: form first
   let {ex, gym}: {ex: string; gym?: string} = $props();

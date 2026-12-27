@@ -15,7 +15,9 @@
   import {grow, pulse} from '../motion.ts';
   import {shortName} from '../names.ts';
   import Brand from '../parts/Brand.svelte';
-  import {canAddToHomeScreen, demoSheet, openGuideSection, openHomeScreenGuide} from '../sheets/index.ts';
+  import {demoSheet} from '../sheets/exercise.ts';
+  import {openGuideSection} from '../sheets/guide.ts';
+  import {canAddToHomeScreen, openHomeScreenGuide} from '../sheets/homeScreen.ts';
 
   // a new user lands on Today soon: set up its thumbnails' WebGL surface (shader compile) now, while nothing moves
   $effect(() => {

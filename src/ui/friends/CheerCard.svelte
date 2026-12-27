@@ -13,7 +13,7 @@
   import {plural} from '../../lib/format.ts';
   import Icon from '../Icon.svelte';
   import {grow, popIn} from '../motion.ts';
-  import {openFriends} from '../sheets/index.ts';
+  import {openFriends} from '../sheets/friends.ts';
   import HeartMark from './HeartMark.svelte';
 
   let {otherwise}: {otherwise: Snippet} = $props();

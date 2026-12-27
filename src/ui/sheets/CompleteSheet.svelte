@@ -12,7 +12,7 @@
   import RewardStage from '../parts/RewardStage.svelte';
   import StrikeRow from '../parts/StrikeRow.svelte';
   import XpGain from '../parts/XpGain.svelte';
-  import {openBlockRecap} from './index.ts';
+  import {openBlockRecap} from './progress.ts';
 
   let {
     sets,

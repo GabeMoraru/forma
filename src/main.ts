@@ -4,7 +4,7 @@ import App from './App.svelte';
 import {takeLinkedHandle} from './app/friends.svelte.ts';
 import {startSync} from './app/sync.svelte.ts';
 import {registerServiceWorker, watchForNewBuild} from './app/update.ts';
-import {warmLazySheets} from './ui/sheets/index.ts';
+import {warmLazySheets} from './ui/sheets/lazy.ts';
 import {installPressFeedback} from './ui/motion.ts';
 
 // dev server only: ?fresh forgets everything this address saved (data, sign-in, Firestore cache), for a first run
