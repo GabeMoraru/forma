@@ -29,7 +29,7 @@ import {
   plannedExerciseAt,
   setSeq,
 } from '../model/select.svelte.ts';
-import {nextSetAfter, pageHasSetsLeft, removeLoggedSet, restAfterSet, type NextSet} from '../model/sets.ts';
+import {nextSetAfter, pageHasSetsLeft, removeLoggedSet, replaceSet, restAfterSet, type NextSet} from '../model/sets.ts';
 import {onlyMachineOf, swapOptions} from '../model/swap.ts';
 import {
   gymById,
@@ -166,7 +166,7 @@ export function correctSet(
   const {s, slotKey, entry} = loggedSetOf(sessionId, slotIndex, setIndex);
   if (!s.done) throw new Error('correctSet: ' + sessionId + ' is still open (logSet updates it)');
   // the mark of a rest skipped after it stays
-  s.log[slotKey][setIndex] = {...entry, ...corrected, ts: setLoggedAt(s, slotKey, setIndex)};
+  replaceSet(s, slotKey, setIndex, {...entry, ...corrected, ts: setLoggedAt(s, slotKey, setIndex)});
   void saveSess(s.id);
 }
 /** a workout keeps one set: without any it would not be one */
@@ -188,7 +188,7 @@ export function removeSet(sessionId: string, slotIndex: number, setIndex: number
     const now = store.sess[sessionId];
     // gone, or logged again since: that one stays
     if (!now || now.log[slotKey]?.[setIndex]) return;
-    now.log[slotKey][setIndex] = {...removed, ts: setLoggedAt(now, slotKey, setIndex)};
+    replaceSet(now, slotKey, setIndex, {...removed, ts: setLoggedAt(now, slotKey, setIndex)});
     if (plannedBefore !== undefined) now.planned = plannedBefore;
     void saveSess(now.id);
   };

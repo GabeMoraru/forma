@@ -7,7 +7,7 @@ import {dateOfVisitGym, generatedBlockIndex, logKey, newGymId, visitGymId} from 
 import {MYDAYS, MYGYMS, SEED} from './legacy.ts';
 import {blockShapeV1, ORDER, VAR} from './program.ts';
 import {mergeSessions, readSession} from './sessions.ts';
-import type {AppData, Config, DateKey, Gym, PlanMarks, Session, Slot, TemplateId} from './types.ts';
+import type {AppData, Config, DateKey, Gym, PlanMarks, Session, SetEntry, Slot, TemplateId} from './types.ts';
 
 export const emptyConfig = (): Config => ({
   skip: {},
@@ -41,9 +41,16 @@ const sessionJson = new Map<string, string>();
    copy and never count as removed. */
 const unreadableSessions = new Map<string, unknown>();
 export const isUnreadableSession = (id: string) => !store.sess[id] && unreadableSessions.has(id);
+/** A finished workout's log as loaded: $state leaves class instances plain, so years of sets are read without its
+    per-field tracking. It redraws only when replaced (`s.log = {...}`, as model/sets.ts `replaceSet` does), never when
+    changed in place. */
+class FinishedLog {
+  [key: string]: (SetEntry | null | undefined)[];
+}
 /** A saved document as a workout; undefined (reported, and kept as it is) when it can't be read. */
 export function readSavedSession(id: string, saved: unknown): Session | undefined {
   const session = readSession(saved, id);
+  if (session?.done) session.log = Object.assign(new FinishedLog(), session.log);
   if (session) return session;
   console.error(`Saved workout ${id} is not readable; skipped`);
   unreadableSessions.set(id, saved);

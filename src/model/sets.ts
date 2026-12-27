@@ -4,7 +4,7 @@ import {logKey} from './keys.ts';
 import {slotAt} from './plan.svelte.ts';
 import {mainSlotsOf, setSeq} from './select.svelte.ts';
 import {loggedSets} from './store.svelte.ts';
-import type {PlannedSession, Session, Slot, SlotView} from './types.ts';
+import type {PlannedSession, Session, SetEntry, Slot, SlotView} from './types.ts';
 
 /* ---------- sets done once per side (Left, Right) ---------- */
 /** sets of each side when every set is done once per side (Left, Right), else all of the slot's sets */
@@ -41,13 +41,20 @@ export const isSetLogged = (s: Pick<Session, 'log' | 'tpl'>, slotIndex: number, 
 /** a screen (one exercise or a superset pair) still has sets to log */
 export const pageHasSetsLeft = (s: Session, page: SlotView[]) => page.some((x) => loggedSets(s, x.i) < x.sl.sets);
 
+/** Puts a set in a workout's log as a new log, never changed in place: a finished workout's redraws only when replaced
+    (store.svelte.ts `FinishedLog`). */
+export function replaceSet(s: Session, key: string, setIndex: number, entry: SetEntry | null) {
+  const sets = [...(s.log[key] ?? [])];
+  sets[setIndex] = entry;
+  s.log = {...s.log, [key]: sets};
+}
 /** Takes a logged set back, in an open or a finished workout: a hole in the log, like a set skipped, and the time it
     went, so another device's copy never brings it back. The caller saves the session. */
 export function removeLoggedSet(s: Session, slotIndex: number, setIndex: number, now = Date.now()) {
   const key = logKey(s.tpl, slotIndex),
     entry = s.log[key]?.[setIndex];
   if (!entry) return;
-  s.log[key][setIndex] = null;
+  replaceSet(s, key, setIndex, null);
   s.removed = {...s.removed, [key]: {...s.removed?.[key], [setIndex]: Math.max(now, entry.ts ?? 0)}};
   // an optional set counted on both sides of the "every set" bonus (app/session.ts finish)
   if (s.planned !== undefined && slotAt(s, slotIndex).optional) s.planned--;

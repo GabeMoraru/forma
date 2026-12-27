@@ -32,6 +32,7 @@ Each loads when Claude reads a file in its folder. Read it first when the work r
   - Ids via `model/keys.ts`; counted words via `plural()` (`lib/format.ts`); UI text that states a rule's number reads its constant.
 - Screens never import `services/`: sign-in via `app/auth.ts`, friends via `app/friends.svelte.ts`.
 - `store` (`model/store.svelte.ts`) = `{cfg, sess}` deep `$state`.
+  - A finished workout's `log` is plain as loaded: change it with `replaceSet` (`model/sets.ts`), never in place.
   - Mutate in place, then `saveCfg()` / `saveSess(id)`; every session change goes through `saveSess(id)` (a save writes the other sessions from their last saved JSON).
   - Persisted shapes: `model/types.ts`.
   - Old saves migrate in `norm()`.
