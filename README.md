@@ -44,7 +44,7 @@ Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/work
 
 iOS pauses a hidden app, so the server tells the phone when a rest ends: the app asks for an alert as the rest starts (`functions/index.js`), Cloud Tasks waits, and Web Push delivers it to the Home Screen app (iOS 16.4 and up). Late alerts are dropped. Nothing is stored. The switch is on the Gyms screen, and shows only once `PUSH_KEY` (`src/services/cloud.svelte.ts`) is filled in.
 
-Set up once (needs the Blaze plan):
+Set up for `forma-44da8` already (Blaze plan, the key pair); only the deploy is repeated. From scratch:
 
 ```sh
 npm install --prefix functions
