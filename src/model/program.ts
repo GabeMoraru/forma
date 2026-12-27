@@ -143,7 +143,7 @@ export const VAR = {
   row90: ['row90', 'row90C'],
   pushdown: ['pushdown', 'crossExt'],
   ezPush: ['pushEZs', 'pushEZ'],
-  kelso: ['kelsoH', 'kelsoW', 'smithShrug'],
+  kelso: ['kelsoH', 'kelsoW', 'kelsoC', 'smithShrug'],
   lat: ['latM', 'latDB', 'latC'],
   latC: ['latC', 'latM', 'latDB'],
   preach: ['preacher', 'elbowDB', 'cableCurl'],
@@ -174,7 +174,7 @@ export const POOL = {
   chest: ['incline', 'convpress', 'pecfly', 'frontraise', 'smithInc', 'uniPecFly', 'cableFly'],
   rowH: ['rowTW', 'row90', 'cableRow', 'uniRow'],
   vert: ['pulldown', 'uniPull'],
-  traps: ['kelso', 'smithShrug'],
+  traps: ['kelso'],
   side: ['lat', 'latC', 'latDB'],
   delt2: ['revFly', 'shoulderPress', 'cableRear'],
   tri: ['ohext', 'pushdown', 'crossExt', 'ezPush'],
@@ -223,9 +223,9 @@ export const REG: Partial<Record<PoolOption, string>> = {
   hammerDB: 'brachialis',
   curlSL: 'lengthened',
 };
-/** Supersets: role -> the role it follows straight after, with no rest between (Kelso shrugs after the row, on the same
-    machine when the gym has it). Set by role, so the pair holds through block rotation and per-gym swaps; it breaks
-    only if a gym drops either one. */
+/** Supersets: role -> the role it follows straight after, with no rest between (Kelso shrugs after the row). Both are
+    done on one machine: the second exercise follows the first one's (`onPartnersMachine`), through block rotation, gyms
+    and swaps. No match: they are two separate exercises. */
 export const SUPER: Partial<Record<Role, Role>> = {traps: 'rowH'};
 /** role whose slot the gym can't fill -> the role that takes its set instead (no adductor machine: the compound leg
     press, squat or hack squat gets the extra set, and counts as training the adductors) */

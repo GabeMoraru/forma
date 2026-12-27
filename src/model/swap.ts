@@ -3,7 +3,7 @@ import {EX, type EquipmentId} from './catalog.ts';
 import {stationKey} from './keys.ts';
 import {templatesOf} from './plan.svelte.ts';
 import {exHistory, type HistoryEntry} from './progression.svelte.ts';
-import {avail, candidates, exAt, primaryExercise, ROLEOF, ROLEX, slotsOf} from './select.svelte.ts';
+import {avail, candidates, exAt, machinesOf, primaryExercise, ROLEOF, ROLEX, slotsOf} from './select.svelte.ts';
 import {gymById} from './store.svelte.ts';
 import type {Session} from './types.ts';
 
@@ -28,11 +28,9 @@ export function swapOptions(s: Session, slotIndex: number, gym_lacks_machine = f
     preferences = candidates(slot.ex, s.gym),
     role = slot.role ?? ROLEOF[primaryExercise(slot)],
     usedToday = new Set(slotsOf(s).map((x) => x.ex)),
-    // dumbbells come in many pairs: another dumbbell exercise is not the same machine
-    needs = (ex: string) => EX[ex].q.flat().filter((id) => id !== 'db' && gym.eq.includes(id)),
-    shownNeeds = needs(shown),
+    shownMachines = machinesOf(shown, gym),
     rank = (ex: string) =>
-      +needs(ex).some((id) => shownNeeds.includes(id)) * 4 +
+      +machinesOf(ex, gym).some((id) => shownMachines.includes(id)) * 4 +
       +!preferences.includes(ex) * 2 +
       +(!!EX[ex].c !== !!EX[shown].c);
   return [...new Set([...preferences, ...(ROLEX[role] ?? [])])]

@@ -125,6 +125,7 @@ group('cableRow uniRow', 'row', [99, 11], 'S', 'E', 'Back line', {seat: 1, cable
 group('kelsoH kelsoW', 'shrug', [115, 30], 'S', 'G', 'Retract', {chest: 1});
 Object.assign(specs.kelsoH, {t: 50});
 specs.kelsoW.seat = 1;
+group('kelsoC', 'shrug', [115, 24], 'S', 'G', 'Retract', {seat: 1, cable: 'Belly'});
 group('smithShrug', 'shrug', [26, 8], 'S', 'G', 'Straight up');
 group('pulldown pulldownN uniPull', 'pull', [162, 7], 'S', 'E', 'Ribs', {t: -10, seat: 1, cable: 'High'});
 specs.pulldownN.grip = specs.uniPull.grip = 'neu';
@@ -323,7 +324,7 @@ function pose(key: string, u: number, swap = false): Pose {
       K = at(J, up(193), 44);
       A = at(K, Z, -43);
       T = mul(Y, -1);
-    } else if (is('uniRow', 'cableRow')) {
+    } else if (is('uniRow', 'cableRow', 'kelsoC')) {
       K = at(J, up(78), 44);
       A = at(K, up(110), 43);
       T = Y;
@@ -403,7 +404,7 @@ function pose(key: string, u: number, swap = false): Pose {
           const dir = unit(at(F, side, 0.38));
           swing(dir, dir);
         } else reach(at(at(S, side, 32), F, 56.4 - 23.4 * u), side);
-        if (d.cable && !is('cableRow')) pulley(is('row90C') ? [s * 51, -74, 119] : [0, 27, 112], G);
+        if (d.cable && !is('cableRow', 'kelsoC')) pulley(is('row90C') ? [s * 51, -74, 119] : [0, 27, 112], G);
       }
     } else if (has('pull')) {
       const wide = is('pulldown'),
@@ -493,7 +494,7 @@ function pose(key: string, u: number, swap = false): Pose {
   const {G, K, A, T, toe} = limbs[0],
     mid = (p: 'G' | 'A') => mix(limbs[0][p], limbs[1][p], 0.5),
     handle = mid('G');
-  if (is('cableRow')) {
+  if (is('cableRow', 'kelsoC')) {
     across(handle, 1.6, G[0] + 4, steel);
     pulley([0, 27, 112], handle);
   }

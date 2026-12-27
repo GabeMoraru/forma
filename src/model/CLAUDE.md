@@ -77,7 +77,7 @@ Loads when Claude reads a file here. No UI imports in `model/`.
   - Workouts started before that rule (no `unilateralSetsPerSide`) keep one entry per set.
 - Supersets: `SUPER` maps a role to the role it follows with no rest (Meso 4 uses `sup:1`).
   - `orderSlots` keeps the pair adjacent, `pagesOf(s)` = screens (pair = [A,B]), `setSeq` = A1, B1, A2….
-  - Pair breaks only if a gym drops either.
+  - Both are on one machine: B takes its role's exercise for A's machine (`onPartnersMachine`), also after A is swapped or in a frozen version; `pagesOf` splits a pair on two machines (B swapped away, no match).
   - UI: ONE card on Today/plan (`.ssCard`) and in the slot sheet (A/B picker `SsPicker.svelte`); in a session the set tabs (A1, B1…) switch A and B, and the header shows the one picked (`.ssNote` names the other).
   - Test: `superset.js`.
 - Schedule: queue `ORDER`.

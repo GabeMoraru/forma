@@ -617,10 +617,10 @@ const check = (ok, name, info = '') => {
     out.first = [options[0].exercise, options.find((x) => x.exercise === 'convpress')?.last?.sets[0].load];
     out.swap = [T.swapExercise(s.id, 0, 'convpress'), T.exAt(s, 0), T.isSwapped(s, 0), Object.keys(T.ui.draft).join()];
     out.undo = [T.undoSwap(s.id, 0), T.exAt(s, 0), T.isSwapped(s, 0)];
-    // the superset's second half swaps and stays in its pair
+    // the superset's second half swaps to another machine: out of the pair
     const pair = T.pagesOf(s).find((page) => page.length > 1);
     T.swapExercise(s.id, pair[1].i, 'smithShrug');
-    out.pair = T.pagesOf(s).some((page) => page[1]?.ex === 'smithShrug');
+    out.pair = T.pagesOf(s).some((page) => page.length === 1 && page[0].ex === 'smithShrug');
     // the gym doesn't have it: unticked with the swap, ticked again by the undo
     out.machine = [T.onlyMachineOf('incline'), T.onlyMachineOf('pushdown'), T.onlyMachineOf('dbcurl')];
     T.swapExercise(s.id, 0, 'convpress', {gym_lacks_machine: true});

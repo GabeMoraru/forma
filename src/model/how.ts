@@ -199,6 +199,11 @@ const FORM_NOTES = {
     s: ['Cable high, one arm, kneel or sit'],
     d: ['Full stretch overhead', 'Elbow down to your side'],
   },
+  kelsoC: {
+    w: 'Traps',
+    s: ['Right after the rows, same cable; a bar or two handles'],
+    d: ['Arms straight; pinch shoulder blades together', 'Stay still; only the shoulder blades move'],
+  },
   smithShrug: {
     w: 'Traps',
     s: ['Bar at mid thigh, straps on'],

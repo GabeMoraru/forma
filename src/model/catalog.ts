@@ -309,6 +309,7 @@ export const EXERCISES = {
     uni: 1,
     q: [CBL],
   },
+  kelsoC: {g: 'traps', n: 'Cable Kelso shrug', eq: 'cable', m: 'Traps', tempo: '2000', q: [['cableRow', ...CBL]]},
   smithShrug: {g: 'traps', n: 'Smith machine shrug', eq: 'smith', m: 'Traps', tempo: '2000', q: ['smith']},
   latDB: {
     delt: 'side',
