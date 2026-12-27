@@ -37,11 +37,14 @@ export const dow = (s: DateKey) => {
   return d;
 };
 export const monday = (s: DateKey) => add(s, -((dow(s) + 6) % 7));
+// made once: a new formatter for every date is slow in a long list
+const monthAndDay = new Intl.DateTimeFormat(undefined, {month: 'short', day: 'numeric'}),
+  englishMonthAndDay = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric'});
 export const nice = (s: DateKey) => {
   const d = pd(s);
-  return WEEKDAYS[d.getDay()] + ', ' + d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+  return WEEKDAYS[d.getDay()] + ', ' + monthAndDay.format(d);
 };
 /** "Sat 19" */
 export const weekdayAndDayOfMonth = (s: DateKey) => WEEKDAYS[dow(s)] + ' ' + pd(s).getDate();
-export const shortDate = (s: DateKey) => pd(s).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+export const shortDate = (s: DateKey) => englishMonthAndDay.format(pd(s));
 export const timeLabel = (seconds: number) => Math.floor(seconds / 60) + ':' + pad(seconds % 60);

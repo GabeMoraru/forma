@@ -661,6 +661,47 @@ const check = (ok, name, info = '') => {
     'no swap once a set is logged there, or to an exercise that doesn’t fit',
     JSON.stringify(r),
   );
+  // a finished workout loaded from the device keeps a plain log (store.svelte.ts FinishedLog): changes still reach
+  // everything read from it, and the device copy
+  const saved = await p.evaluate(() => {
+    T.store.sess = {};
+    pastWorkout(
+      '2026-12-08',
+      [100, 95].map((load) => ({load, reps: 6, rir: 1, ts: 1})),
+    );
+    return JSON.stringify({cfg: T.store.cfg, sess: T.store.sess});
+  });
+  const reopened = await b.newPage();
+  await reopened.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
+  await reopened.addInitScript((json) => localStorage.setItem('wp1', json), saved);
+  await open(reopened, {settleMs: 400});
+  r = await reopened.evaluate(async () => {
+    const id = 'past2026-12-08',
+      station = T.stationKey(T.exAt(T.store.sess[id], 0), 'home'),
+      loads = async () => {
+        await Promise.resolve();
+        const kept = JSON.parse(localStorage.getItem('wp1')).sess[id].log['UA:0'];
+        return [T.exHistory(station)[0].sets.map((x) => x.load), kept.map((x) => x && x.load), T.points().xp];
+      };
+    const out = [await loads()];
+    T.correctSet(id, 0, 1, {load: 120, reps: 6, rir: 1});
+    out.push(await loads());
+    const undo = T.removeSet(id, 0, 0);
+    out.push(await loads());
+    undo();
+    out.push(await loads());
+    return out;
+  });
+  const [[, , xpAtFirst], [, , xpCorrected], [, , xpRemoved], [, , xpUndone]] = r;
+  check(
+    JSON.stringify(r.map(([history, kept]) => [history, kept])) ===
+      '[[[100,95],[100,95]],[[100,120],[100,120]],[[120],[null,120]],[[100,120],[100,120]]]' &&
+      xpCorrected === xpAtFirst &&
+      xpRemoved < xpAtFirst &&
+      xpUndone === xpAtFirst,
+    'a set corrected, removed and put back in a workout loaded from the device shows in history, XP and the device copy',
+    JSON.stringify(r),
+  );
   await b.close();
   process.exit(fail ? 1 : 0);
 })();
