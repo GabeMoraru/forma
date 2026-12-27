@@ -264,21 +264,33 @@ const shots = process.env.SHOTS;
             const box = await p.locator('#confirmFinish').boundingBox(),
               x = box.x + box.width / 2,
               y = box.y + box.height / 2;
-            await p.touchscreen.tap(x, y);
-            await p.touchscreen.tap(x, y);
-            await p.waitForSelector('#done');
+            // all from inside the page: over the test's connection a busy machine can take longer than a double tap lasts
             const arrival = await p.evaluate(
-              ({x, y}) => {
+              async ({x, y}) => {
                 const panel = document.getElementById('panel');
+                const tapOn = (el) =>
+                  el.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x, clientY: y}));
+                const arrived = new Promise((resolve) => {
+                  const observer = new MutationObserver(() => {
+                    const done = document.getElementById('done');
+                    if (!done) return;
+                    observer.disconnect();
+                    // the same second tap, on Done or on the backdrop
+                    tapOn(done);
+                    tapOn(panel);
+                    // once the sheet has started to grow
+                    setTimeout(resolve);
+                  });
+                  observer.observe(panel, {childList: true, subtree: true});
+                });
+                const finish = document.getElementById('confirmFinish');
+                tapOn(finish);
+                tapOn(finish);
+                await arrived;
                 // the sheet grows to the reward: on a phone it rises into place (transform), never animating its height
-                const keys = panel
-                  .getAnimations()
-                  .flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
-                // the same second tap, on Done or on the backdrop
-                const secondTap = () => new MouseEvent('click', {bubbles: true, clientX: x, clientY: y});
-                document.getElementById('done')?.dispatchEvent(secondTap());
-                panel.dispatchEvent(secondTap());
-                return {keys};
+                return {
+                  keys: panel.getAnimations().flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))),
+                };
               },
               {x, y},
             );

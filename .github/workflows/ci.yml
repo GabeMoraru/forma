@@ -60,5 +60,5 @@ jobs:
           files=$(node test/support/groups.js own)
           node --test --test-global-setup=test/support/setup.js $files
         env:
-          TAPS_PAGES: 3
+          TAPS_PAGES: 5
           TAPS_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

@@ -2,7 +2,7 @@
 // Tests run against one build of the app (`vite build --mode test`: the production bundle plus window.T), served statically.
 // A run builds it once for every test file (test/support/setup.js passes FORMA_TEST_URL); a file run on its own builds its own.
 // Served on 127.0.0.1, not localhost, so the app stays on the device unless a test supplies window.firebaseStandIn.
-import {mkdtempSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -39,10 +39,17 @@ const appUrl = async () => {
   return (await ownServer).url;
 };
 
+// Claude's cloud machines come with a Chromium that is not the build Playwright asks for, and can't download that one
+const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium_headless_shell';
+
 // CI has no GPU, so Chromium emulates one (SwiftShader) in a single process that every page's canvases queue for.
 // Without it, canvases draw on each page's own CPU thread and the 3D demos take their 2D fallback: several times faster.
 // Only test/form.js asks for the GPU, to check the WebGL renderer.
-export const launch = ({gpu = false} = {}) => chromium.launch({args: gpu ? [] : ['--disable-gpu', '--disable-webgl']});
+export const launch = ({gpu = false} = {}) =>
+  chromium.launch({
+    args: gpu ? [] : ['--disable-gpu', '--disable-webgl'],
+    executablePath: existsSync(CLOUD_CHROMIUM) ? CLOUD_CHROMIUM : undefined,
+  });
 
 // Every CSS, WAAPI and View Transition animation plays this many times faster, so a tap does not wait ~0.4-0.9 s for a
 // sliding sheet to settle (Playwright taps only still elements). Timers are untouched. motion.js measures at real speed (setAnimationSpeed).

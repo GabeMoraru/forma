@@ -13,7 +13,7 @@
     "format": "prettier --write --cache .",
     "format:check": "prettier --check --cache .",
     "check": "node scripts/parallel.js lint format:check typecheck build",
-    "test": "node scripts/parallel.js test:quick test:taps",
+    "test": "node scripts/parallel.js --cores=8 test:quick test:taps",
     "test:quick": "files=$(node test/support/groups.js quick) && node --test --test-global-setup=test/support/setup.js --test-concurrency=6 $files",
     "test:taps": "node --test --test-global-setup=test/support/setup.js $(node test/support/groups.js own)",
     "test:install": "playwright install chromium",

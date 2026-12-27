@@ -11,6 +11,8 @@
 
 ## Running
 
-- `npm test` all (about 45 s: `test:quick` and `test:taps` side by side), `npm run test:quick` all but `taps.js` (about 30 s), `node test/x.js` one file.
+- `npm test` all: `test:quick` and `test:taps`, side by side on 8 cores or more (about 45 s), else one after the other (about 2 min 15 s on a 4-core cloud machine). `npm run test:quick` all but `taps.js`, `node test/x.js` one file.
+- On a small machine never run `test:taps` beside other tests: it uses every core.
+- Claude's cloud machines: `export PATH=/opt/node24/bin:$PATH` first (their default Node is too old for the tests); `launch()` takes their Chromium.
 - CI splits `taps.js` over runners of its own (`TAPS_SHARD`: each crawls one `part` of its starting scenes, `TAPS_PAGES` pages at once) and the rest in the groups of `test/support/groups.js`: put a new test file in the lightest group (one in none fails CI).
 - Wait on what the page shows (`settled()` in `test/support/app.js`: a tap's motion is over), not a fixed time; an app delay (a poll, a debounce) is fired with `p.clock.fastForward` (`friends.js`).
