@@ -127,7 +127,11 @@ try {
         getNotifications: async () => [{close: () => (window.alertsClosed = (window.alertsClosed ?? 0) + 1)}],
       };
       Object.defineProperty(navigator, 'serviceWorker', {
-        value: {ready: Promise.resolve(registration), getRegistration: async () => registration},
+        value: {
+          ready: Promise.resolve(registration),
+          getRegistration: async () => registration,
+          addEventListener: () => {},
+        },
       });
     }, subscription);
     await open(p, {settleMs: 400});
