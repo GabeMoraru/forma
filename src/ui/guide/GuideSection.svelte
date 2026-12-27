@@ -2,7 +2,7 @@
 <script lang="ts">
   import '../../styles/guide.css';
   import Icon from '../Icon.svelte';
-  import {openGuideSection} from '../sheets/index.ts';
+  import {openGuideSection} from '../sheets/guide.ts';
   import {GUIDE, type GuideSection} from './content.ts';
 
   let {section}: {section: GuideSection} = $props();

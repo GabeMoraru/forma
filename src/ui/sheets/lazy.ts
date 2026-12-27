@@ -1,5 +1,5 @@
 /* Loading a sheet's code on first open. With the service worker, app/update.ts loads it all once the app is idle
-   (index.ts `warmLazySheets`), so a tap doesn't wait and it opens offline too. */
+   (`warmLazySheets`), so a tap doesn't wait and it opens offline too. */
 import {untrack} from 'svelte';
 import {openSheet, sheet} from '../../app/sheet.svelte.ts';
 import {ui} from '../../app/ui.svelte.ts';
@@ -36,3 +36,22 @@ export async function loadLazySheet<Module>(title: string, load: () => Promise<M
 }
 /** the everyday sheets the first screen doesn't need, in one file (moreSheets.ts) */
 export const loadMoreSheets = () => import('./moreSheets.ts');
+/** the Gyms screen (App.svelte) */
+export const loadSetupScreen = () => import('../screens/Setup.svelte');
+/** every lazy sheet's code, and what is drawn inside them: a new one that loads on its own goes here too */
+export const warmLazySheets = () =>
+  Promise.all([
+    loadSetupScreen(),
+    loadMoreSheets(),
+    import('../guide/GuideSheet.svelte'),
+    import('../guide/GuideSection.svelte'),
+    import('../guide/content.ts'),
+    import('./CompleteSheet.svelte'),
+    import('./ProgressSheet.svelte'),
+    import('./WeekRecapSheet.svelte'),
+    import('./BlockRecapSheet.svelte'),
+    import('../parts/BodyMap.svelte'),
+    import('../parts/Medal.svelte'),
+    import('../friends/FriendsSheet.svelte'),
+    import('../friends/FriendSheet.svelte'),
+  ]);

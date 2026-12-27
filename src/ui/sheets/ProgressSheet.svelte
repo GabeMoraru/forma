@@ -30,7 +30,9 @@
   import {badgeLook} from '../parts/medals.ts';
   import XpBar from '../parts/XpBar.svelte';
   import {canShare, friends, sharing, unseenCheers, waitingRequests} from '../../app/friends.svelte.ts';
-  import {openBlockRecap, openFriends, openGuideSection, openProgress} from './index.ts';
+  import {openFriends} from './friends.ts';
+  import {openGuideSection} from './guide.ts';
+  import {openBlockRecap, openProgress} from './progress.ts';
 
   const progress = $derived(points());
   const week = $derived(progress.week);

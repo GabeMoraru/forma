@@ -9,7 +9,7 @@
   import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import Switch from '../parts/Switch.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
-  import {canAddToHomeScreen, openHomeScreenGuide} from '../sheets/index.ts';
+  import {canAddToHomeScreen, openHomeScreenGuide} from '../sheets/homeScreen.ts';
   import {syncProblemMessage} from '../../app/sync.svelte.ts';
 
   // always: in Safari it is the way to add Forma; anywhere else (the Home Screen app, a desktop) the demo watched again
