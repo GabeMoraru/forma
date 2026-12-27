@@ -8,7 +8,7 @@
   import {animate, EASE} from '../../lib/motion.ts';
   import {points} from '../../model/points.svelte.ts';
   import {pulse} from '../motion.ts';
-  import {openProgress} from '../sheets/index.ts';
+  import {openProgress} from '../sheets/progress.ts';
   import {unseenCheers, waitingRequests} from '../../app/friends.svelte.ts';
 
   // new cheers and friend requests waiting: a dot on the ring

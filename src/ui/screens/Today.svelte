@@ -38,7 +38,9 @@
   import ExerciseRows from '../parts/ExerciseRows.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
-  import {openFinishSheet, openFriends, openProgress} from '../sheets/index.ts';
+  import {openFriends} from '../sheets/friends.ts';
+  import {openProgress} from '../sheets/progress.ts';
+  import {openFinishSheet} from '../sheets/workout.ts';
   import {openDay, openTimeOff, openWorkout} from '../sheets/schedule.ts';
   import PlanChange from '../parts/PlanChange.svelte';
   import CheerCard from '../friends/CheerCard.svelte';

@@ -49,6 +49,31 @@ export default ts.config(
   },
   // the model's Maps and Sets are scratch space inside one computation, never state to observe
   {files: ['src/model/**'], rules: {'svelte/prefer-svelte-reactivity': 'off'}},
+  // the layers (CLAUDE.md): lib < model < services < app < ui; ui reaches services only through app
+  ...Object.entries({
+    lib: ['model', 'services', 'app', 'ui'],
+    model: ['services', 'app', 'ui'],
+    services: ['app', 'ui'],
+    app: ['ui'],
+    ui: ['services'],
+  }).map(([layer, barred]) => ({
+    files: [`src/${layer}/**`],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: barred.map((l) => `**/${l}/**`),
+              message: `src/${layer}/ never imports these layers.`,
+              // the saved shapes (model/types.ts) are types everywhere
+              allowTypeImports: layer === 'lib',
+            },
+          ],
+        },
+      ],
+    },
+  })),
   // tests and scripts run in Node; the callbacks tests pass to page.evaluate run in the browser
   {
     files: ['test/**/*.js', 'scripts/**/*.js', 'functions/*.js', '*.config.*'],

@@ -45,14 +45,8 @@
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import {pairSetName, setName, setsLabel} from '../setName.ts';
-  import {
-    demoSheet,
-    finishWorkout,
-    openFinishSheet,
-    openJumpSheet,
-    openMachineSetup,
-    openSwapSheet,
-  } from '../sheets/index.ts';
+  import {demoSheet, openMachineSetup} from '../sheets/exercise.ts';
+  import {finishWorkout, openFinishSheet, openJumpSheet, openSwapSheet} from '../sheets/workout.ts';
   import {openExerciseSheet} from '../sheets/exercise.ts';
 
   const s = $derived(ui.session.id ? store.sess[ui.session.id] : undefined);

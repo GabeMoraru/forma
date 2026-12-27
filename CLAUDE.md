@@ -26,9 +26,9 @@ Each loads when Claude reads a file in its folder. Read it first when the work r
 
 ## Everywhere in src/
 
-- Layers: rules in `model/` (pure functions, one place, testable via `T`); state changes and side effects in `app/` (`app/session.ts`: start, `logSet`, `removeSet`, `swapExercise`, rest, `finish`; `app/planChanges.svelte.ts`: skip, another workout, time off, a date's gym); components render and wire events (focus, messages, animation) and open sheets via `ui/sheets/index.ts`.
+- Layers: rules in `model/` (pure functions, one place, testable via `T`); state changes and side effects in `app/` (`app/session.ts`: start, `logSet`, `removeSet`, `swapExercise`, rest, `finish`; `app/planChanges.svelte.ts`: skip, another workout, time off, a date's gym); components render and wire events (focus, messages, animation) and open sheets via the feature files in `src/ui/sheets/` (`workout.ts`, `friends.ts`, …).
   - A rule written in a component gets copied and drifts.
-  - `app/` never imports `ui/`.
+  - ESLint enforces who imports whom: `app/` never imports `ui/`, `model/` neither, `lib/` none of them.
   - Ids via `model/keys.ts`; counted words via `plural()` (`lib/format.ts`); UI text that states a rule's number reads its constant.
 - Screens never import `services/`: sign-in via `app/auth.ts`, friends via `app/friends.svelte.ts`.
 - `store` (`model/store.svelte.ts`) = `{cfg, sess}` deep `$state`.

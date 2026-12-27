@@ -9,7 +9,8 @@
   import SlotDetail from '../parts/SlotDetail.svelte';
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
-  import {openMachineSetup, openSlotSheet} from './index.ts';
+  import {openMachineSetup} from './exercise.ts';
+  import {openSlotSheet} from './workout.ts';
   import {setsLabel} from '../setName.ts';
 
   let {session, index, note}: {session: Session; index: number; note: string} = $props();
