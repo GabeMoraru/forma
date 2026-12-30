@@ -46,6 +46,8 @@ export function createFirebaseBackend(
   const app = initializeApp(config),
     auth = getAuth(app),
     google = new GoogleAuthProvider();
+  // else Google silently reuses the account it last signed in, and another can't be chosen
+  google.setCustomParameters({prompt: 'select_account'});
   // keeps the plan and logged sets usable without signal, shared across tabs
   const firestore = initializeFirestore(app, {
     localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()}),

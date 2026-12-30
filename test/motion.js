@@ -18,6 +18,8 @@ const shots = process.env.SHOTS;
           p.on('pageerror', (e) => errors.push(e.message));
           // signed in, every save echoes back as a snapshot, like the live app's database
           await p.addInitScript(fakeFirebase, {uid: 'u1'});
+          // mid-month: at a month's end the skipped workout moves off the calendar shown, so nothing slides
+          if (part === 'schedule') await p.clock.setFixedTime(new Date('2026-12-18T12:00:00'));
           await open(p);
           const tap = (s) => p.locator(s).first().tap();
           // once a tap's save has synced back and the motion it started (entrances, slides, fades) has ended;
